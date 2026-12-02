@@ -1,12 +1,18 @@
 package com.tftcomps.app;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -34,7 +40,47 @@ public class MainActivity extends Activity {
             }
         });
 
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void toggleOverlay() {
+                runOnUiThread(() -> toggleOverlayUi());
+            }
+
+            @JavascriptInterface
+            public void copyCode(String text) {
+                runOnUiThread(() -> {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("team code", text));
+                    }
+                    Toast.makeText(MainActivity.this, "Team code copied", Toast.LENGTH_SHORT).show();
+                });
+            }
+        }, "AndroidBridge");
+
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Starts the floating overlay, or sends the user to grant the permission first. */
+    private void toggleOverlayUi() {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this,
+                    "Allow 'Display over other apps' for TFT Comps, then tap Floating mode again",
+                    Toast.LENGTH_LONG).show();
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+            return;
+        }
+        Intent svc = new Intent(this, OverlayService.class);
+        if (Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(svc);
+        } else {
+            startService(svc);
+        }
+        Toast.makeText(this,
+                "Floating mode on — look for the app icon bubble on your screen",
+                Toast.LENGTH_LONG).show();
     }
 
     @Override
