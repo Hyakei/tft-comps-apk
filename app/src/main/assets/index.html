@@ -32,6 +32,10 @@
   .cname{font-weight:700;font-size:14.5px;flex:1}
   .citems{display:flex;gap:3px}
   .citems .it{width:20px;height:20px;border-radius:5px;border:1px solid #39415c}
+  .rtraits{display:flex;gap:5px;align-items:center;margin-left:2px}
+  .rt{position:relative;width:22px;height:22px;flex:none}
+  .rt img{width:22px;height:22px;border-radius:6px;display:block}
+  .rt b{position:absolute;right:-4px;bottom:-4px;background:#0d0f16;border:1px solid #39415c;color:#fff;font-size:8.5px;line-height:1.25;padding:0 3px;border-radius:6px}
   .cstrip{display:flex;flex-wrap:wrap;gap:3px;margin-top:7px}
   .cstrip .ch{width:32px;height:32px;border-radius:8px;border:1.5px solid #39415c;object-fit:cover}
   .crow small{display:block;color:var(--muted);margin-top:6px;font-size:11.5px}
@@ -158,8 +162,10 @@ function render(filter=""){
       if(g){
         const emb=g.board.flatMap(u=>u[2]).find(i=>i.includes('Emblem'));
         const reqIcons=[emb?`<img class="it" src="items/${emb}.webp" alt="">`:'',g.reqaug?`<img class="it" src="augments/${g.reqaug[0]}.webp" alt="">`:''].join('');
+        const rt=(g.traits||[]).filter(t=>t[2]>=2).sort((a,b)=>b[2]-a[2]).slice(0,6);
+        const rtHtml=rt.length?`<span class="rtraits">${rt.map(t=>`<span class="rt"><img src="traits/${t[0]}.webp" alt="${t[1]}"><b>${t[2]}</b></span>`).join('')}</span>`:'';
         b.className='crow';
-        b.innerHTML=`<div class="crowtop"><span class="cname">${name}</span>${reqIcons?`<span class="citems">${reqIcons}</span>`:''}</div><div class="cstrip">${g.board.map(u=>`<img class="ch" src="units/${u[1]}" alt="${u[0]}">`).join('')}</div><small>${g.style} • full guide in app</small>`;
+        b.innerHTML=`<div class="crowtop"><span class="cname">${name}</span>${reqIcons?`<span class="citems">${reqIcons}</span>`:''}${rtHtml}</div><div class="cstrip">${g.board.map(u=>`<img class="ch" src="units/${u[1]}" alt="${u[0]}">`).join('')}</div><small>${g.style} • Full Guide</small>`;
       }else{
         b.className='prow';
         b.innerHTML=`<span class="cname">${name}</span><span class="chev">›</span>`;
