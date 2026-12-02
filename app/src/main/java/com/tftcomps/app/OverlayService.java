@@ -179,7 +179,8 @@ public class OverlayService extends Service {
         int size = dp(54);
         bubbleParams = new WindowManager.LayoutParams(
                 size, size, overlayType(),
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT);
         bubbleParams.gravity = Gravity.TOP | Gravity.START;
         bubbleParams.x = dp(12);
@@ -407,8 +408,13 @@ public class OverlayService extends Service {
         boolean land0 = dm0.widthPixels > dm0.heightPixels;
         int w = (int) (dm0.widthPixels * (land0 ? 0.46 : 0.88));
         int h = (int) (dm0.heightPixels * (land0 ? 0.82 : 0.62));
+        // FLAG_NOT_TOUCH_MODAL is essential: without it the overlay is
+        // touch-modal and swallows every touch outside its bounds, so the
+        // game underneath can't be played while the float is open.
         panelParams = new WindowManager.LayoutParams(
-                w, h, overlayType(), 0, PixelFormat.TRANSLUCENT);
+                w, h, overlayType(),
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT);
         panelParams.gravity = Gravity.TOP | Gravity.START;
         panelParams.x = dp(10);
         panelParams.y = dp(90);
