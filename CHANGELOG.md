@@ -1,5 +1,28 @@
 # TFT Comps — Changelog
 
+## v2.0 — TFT_TESTING_9 (2026-12-03)
+
+### Comp list — redesigned
+- Compact slim header: plain "TFT Comps" title, patch as small text, icon-only Float button, slim search bar with icon
+- Cards with a tier-colored left edge, a big carry hexagon with cost ring, the comp's style line, and named trait chips for ALL active traits (count 2+)
+- Hexagon team strip with cost rings (same style as the guide pages), tier headers show comp counts
+- S tier is back: Ahri Alune promoted from Foxtrot Ahri's sub comps to the main list (rule: any S-tier sub comp becomes a main comp in every sync)
+
+### Unlock system (data: Mobalytics)
+- 42 of 46 guides flagged when they use an unlockable champion — gold padlock badge with count in the list, badges on positioning hexes
+- Guide "Needs unlock" section lists each champion with its exact unlock condition and level, from mobalytics.gg/tft/unlocks
+- (Earlier tip-text extraction was incomplete and has been replaced)
+
+### Floating mode — reworked
+- The bubble no longer overlaps the panel; it hides while the panel is open
+- Mini mode shows ONLY the mini bar: no native header, no clipping, no item icons; drag by the grip; expand is a proper button next to team-code and close
+- Tap the mini bar to expand the FULL guide (sub comps included), exactly like the main app; closing it returns to the mini bar
+- Full panel header is now an ultra-minimal 26dp strip (grip + collapse + close); the page header is hidden in floating mode
+
+### Data
+- Synced to TFT Academy's current tier list: 37 list comps + 9 variants = 46 guides (S tier empty on the site's main list; non-public comps kept by choice)
+- Team planner codes for all 46 guides
+
 ## v1.9 — TFT_TESTING_6 (2026-12-03)
 
 ### Positioning board — rebuilt to match TFT Academy
