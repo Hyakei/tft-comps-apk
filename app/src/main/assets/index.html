@@ -11,6 +11,13 @@
   header{position:sticky;top:0;background:rgba(15,17,23,.95);padding:16px 16px 10px;border-bottom:1px solid #262c3d;z-index:5}
   h1{font-size:20px;margin:0} .sub{color:var(--muted);font-size:13px;margin-top:4px}
   input{width:100%;margin-top:12px;padding:12px;border-radius:10px;border:1px solid #303850;background:var(--card);color:var(--text);font-size:15px}
+  #floatBtn{width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #39415c;background:var(--card2);color:var(--text);font-size:13.5px;font-weight:600}
+  #teamCard{background:var(--card);border:1px solid #2a3147;border-radius:12px;padding:12px 14px;margin-bottom:6px}
+  #teamCard h4{margin:0 0 6px;font-size:14px;color:var(--accent)}
+  #teamCard code{display:block;font-size:11.5px;word-break:break-all;color:#dde2ec;background:var(--card2);border:1px solid #39415c;border-radius:8px;padding:8px}
+  #tcCopy{margin-top:8px;width:100%;padding:9px;border-radius:9px;border:1px solid #39415c;background:var(--card2);color:var(--text);font-weight:600;font-size:13px}
+  .tcbox{display:block;font-size:11.5px;word-break:break-all;background:var(--card2);border:1px solid #39415c;border-radius:8px;padding:8px;color:#dde2ec}
+  .tcBtn{margin-top:8px;width:100%;padding:9px;border-radius:9px;border:1px solid #39415c;background:var(--card2);color:var(--text);font-weight:600;font-size:13px}
   main{padding:14px 14px 32px;max-width:720px;margin:0 auto}
   .tier{margin-top:20px} .tier h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 10px}
   .badge{display:inline-flex;min-width:30px;height:30px;padding:0 8px;align-items:center;justify-content:center;border-radius:8px;font-weight:800;color:#111}
@@ -53,8 +60,12 @@
   <h1>🏆 TFT Academy Comps</h1>
   <div class="sub">Set 19 &bull; Patch 18.7 &bull; Source: tftacademy.com/tierlist/comps</div>
   <input id="q" type="search" placeholder="Search a comp… e.g. Ahri, Viego, Reroll">
+  <button id="floatBtn" onclick="if(window.AndroidBridge)AndroidBridge.toggleOverlay()">🪟 Floating mode — display over other apps</button>
 </header>
-<main id="list"></main>
+<main>
+<section id="teamCard"><h4>Team Code — Set 19</h4><code id="tc">0240041142D4394013E941241942A000TFTSet19</code><button id="tcCopy">📋 Copy team code</button></section>
+<div id="list"></div>
+</main>
 <footer>Data from <a href="https://tftacademy.com/tierlist/comps">TFT Academy</a>. This is an unofficial companion app. Tap a comp for its guide.</footer>
 
 <dialog id="d"><div class="sheet">
@@ -67,6 +78,7 @@
 const BASE="https://tftacademy.com/tierlist/comps/";
 const GUIDES={
  "set-19-foxtrot-ahri":{style:"Choreographer Jazz Ahri",thumb:"units/DA_Ahri19.webp",board:[["Galio","DA_Galio19.webp",[]],["K'Sante","DA_KSante19.webp",[]],["Swain","DA_Swain19.webp",[]],["Viego","DA_Viego19.webp",[]],["Garen","DA_Garen19.webp",[]],["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]]],early:[["Nidalee","DA_Nidalee19.webp",[]],["Lillia","DA_Lillia19.webp",[]],["Neeko","DA_Neeko19.webp",["DA_SpearOfShojin","DA_JeweledGauntlet"]],["Gragas","DA_Gragas19.webp",[]],["Ekko","DA_Ekko19.webp",[]]],flex:[["Viego","DA_Viego19.webp",[]],["Rakan","DA_Rakan19.webp",[]],["Syndra","DA_Syndra19.webp",[]]],pos:[[null,["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]],["Swain","DA_Swain19.webp",[]],["Galio","DA_Galio19.webp",[]],["Garen","DA_Garen19.webp",[]],["K'Sante","DA_KSante19.webp",[]]],[null,null,null,null,null,null,null],[["Viego","DA_Viego19.webp",[]],null,null,null,null,null,null],[["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],null,["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],null,null,null,null]],body:`
+   <h4>Team Code — Foxtrot Ahri</h4><code class="tcbox">0240041142D4394013E941241942A000TFTSet19</code><button class="tcBtn" onclick="copyTeamCode('0240041142D4394013E941241942A000TFTSet19')">📋 Copy team code</button>
    <h4>Stage 2</h4><p>Open with any upgraded AP opener and slam items for Ahri / Mel. If you hit a good Ahri or Mel collab, it may be worth fielding for Sona later.</p>
    <h4>Stage 3</h4><p>Add more Arcanists and frontline as you level up. This comp doesn't need any 1 or 2 costs in the end game, so slam flexibly and sell them later.</p>
    <h4>Stage 4 — Level 8 rolldown</h4><p>Level to 8 and roll for Ahri 2, Leona 2, and Mel. Once stable, push 9 for Smeech. Save a Viego on bench for post-Smeech.</p>
@@ -117,7 +129,12 @@ function openComp(name,tier,slug){
   document.getElementById('dLink').href=BASE+slug;
   document.getElementById('d').showModal();
 }
+function copyTeamCode(code){
+  if(window.AndroidBridge&&AndroidBridge.copyCode){AndroidBridge.copyCode(code);}
+  else if(navigator.clipboard){navigator.clipboard.writeText(code);}
+}
 document.getElementById('q').addEventListener('input',e=>render(e.target.value));
+document.getElementById('tcCopy').addEventListener('click',()=>copyTeamCode(document.getElementById('tc').textContent.trim()));
 render();
 </script>
 </body>
