@@ -303,6 +303,16 @@ public class OverlayService extends Service {
         };
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(0xFF14161D);
+        // Rounded corners for the whole floating window: clip the panel
+        // (handle strip + WebView) to a round-rect outline; the window is
+        // translucent, so the corners show the game through them.
+        panel.setClipToOutline(true);
+        panel.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(16));
+            }
+        });
 
         handle = new LinearLayout(this);
         handle.setOrientation(LinearLayout.HORIZONTAL);
