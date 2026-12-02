@@ -79,7 +79,6 @@
 </header>
 <div id="mini"></div>
 <main>
-<section id="teamCard"><div class="tcRow"><span class="tcLabel">Team Code — Foxtrot Ahri</span><button class="tcIcon" id="tcCopy" title="Copy team code">📋</button></div></section>
 <div id="list"></div>
 </main>
 <footer>Data from <a href="https://tftacademy.com/tierlist/comps">TFT Academy</a>. This is an unofficial companion app. Tap a comp for its guide.</footer>
@@ -182,7 +181,6 @@ function copyTeamCode(code){
   else if(navigator.clipboard){navigator.clipboard.writeText(code);}
 }
 document.getElementById('q').addEventListener('input',e=>render(e.target.value));
-document.getElementById('tcCopy').addEventListener('click',()=>copyTeamCode('0240041142D4394013E941241942A000TFTSet19'));
 render();
   /* Live data sync: comp data lives in data.json in the GitHub repo.
      On launch the app fetches it and swaps it in; the bundled copy above
@@ -191,8 +189,8 @@ render();
   if(window.fetch){fetch(DATA_URL+"?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(d=>{ 
       if(d&&d.tiers&&d.guides){TIERS=d.tiers;GUIDES=d.guides;SUBS=d.subs||{}; 
                                    if(d.patch)document.getElementById('patchLbl').textContent="Patch "+d.patch; 
-                                   render(document.getElementById('q').value||"");} }
-                    ).catch(()=>{});}
+                                   render(document.getElementById('q').value||"");}
+}).catch(()=>{});}
 </script>
 </body>
 </html>
