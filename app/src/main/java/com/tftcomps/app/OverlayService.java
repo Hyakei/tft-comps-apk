@@ -113,14 +113,24 @@ public class OverlayService extends Service {
 
     private void showBubble() {
         bubble = new ImageView(this);
-        bubble.setImageResource(R.mipmap.ic_launcher);
-        // Show exactly what the launcher shows: the adaptive icon's centre
-        // (the launcher's mask area is the middle 72 of the 108 canvas, so
-        // zoom 1.5x) clipped to a circle.
+        bubble.setImageResource(R.mipmap.ic_launcher_foreground);
+        // Show what the launcher shows: the adaptive foreground's centre
+        // (the launcher mask area is the middle 72 of the 108 canvas, so a
+        // 1.5x zoom), centred on the bubble and clipped to a circle. The
+        // matrix must translate as well as scale — scaling about the view
+        // centre alone leaves the drawable anchored to the top-left, which
+        // framed the bubble on the character's hair instead of her face.
         bubble.setScaleType(ImageView.ScaleType.MATRIX);
         bubble.post(() -> {
+            if (bubble.getDrawable() == null) return;
+            float dw = bubble.getDrawable().getIntrinsicWidth();
+            float dh = bubble.getDrawable().getIntrinsicHeight();
+            float vw = bubble.getWidth(), vh = bubble.getHeight();
+            if (dw <= 0 || dh <= 0 || vw <= 0 || vh <= 0) return;
+            float s = Math.max(vw / dw, vh / dh) * 1.5f;
             android.graphics.Matrix m = new android.graphics.Matrix();
-            m.setScale(1.5f, 1.5f, bubble.getWidth() / 2f, bubble.getHeight() / 2f);
+            m.setScale(s, s);
+            m.postTranslate((vw - dw * s) / 2f, (vh - dh * s) / 2f);
             bubble.setImageMatrix(m);
         });
         bubble.setClipToOutline(true);

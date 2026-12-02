@@ -1,6 +1,6 @@
 # TFT Comps — Changelog
 
-## Unreleased (local, not yet pushed — on top of v1.8)
+## v1.9 — TFT_TESTING_6 (2026-12-03)
 
 ### Positioning board — rebuilt to match TFT Academy
 - Item icons on the positioning board as mini-hexagon fans at the bottom edge of each hex (side items raised, middle lower; 1- and 2-item fans sit level)
