@@ -2,17 +2,20 @@ plugins {
     id 'com.android.application'
 }
 
+
 android {
     namespace 'com.tftcomps.app'
     compileSdk 34
+
 
     defaultConfig {
         applicationId "com.tftcomps.app"
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName "1.3"
+        versionCode 5
+        versionName "1.4"
     }
+
 
     signingConfigs {
         fixed {
@@ -22,6 +25,7 @@ android {
             keyPassword 'android'
         }
     }
+
 
     buildTypes {
         debug {
