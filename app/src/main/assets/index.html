@@ -70,6 +70,7 @@
   #mini .grip{color:#5b6480;font-size:17px;line-height:1;padding:4px 1px;touch-action:none}
   #mini .mbtns{margin-left:auto;display:flex;gap:6px;align-items:center}
   #mini .mbtns .tcIcon{padding:3px 9px;font-size:13px}
+  #mini .mbtns .xBtn svg{display:block}
   #mini .mbtns .xBtn{padding:3px 9px}
   .xBtn{background:var(--card2);color:var(--text);border:1px solid #39415c;border-radius:8px;padding:5px 10px;font-size:13px}
   body.miniMode header,body.miniMode main,body.miniMode footer{display:none}
@@ -205,7 +206,7 @@ function render(filter=""){
 function showMini(name,tier,g,slug){
   CUR={name,tier,slug};
   const m=document.getElementById('mini');
-  m.innerHTML=`<div class="crowtop"><span class="grip" id="miniGrip">⠿</span><span class="badge ${tier}">${tier}</span><span class="cname">${name}</span><span class="mbtns"><button class="xBtn" onclick="expandGuide()" title="Open full guide">⤢</button>${g.teamcode?`<button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')">📋</button>`:''}<button class="xBtn" onclick="miniToList()" title="Back to comp list">☰</button></span></div><div class="cstrip">${hexStrip(g.board)}</div>`;
+  m.innerHTML=`<div class="crowtop"><span class="grip" id="miniGrip">⠿</span><span class="badge ${tier}">${tier}</span><span class="cname">${name}</span><span class="mbtns"><button class="xBtn" onclick="expandGuide()" title="Open full guide"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f2f4f8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 13 11"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/></svg></button>${g.teamcode?`<button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')">📋</button>`:''}<button class="xBtn" onclick="miniToList()" title="Back to comp list">☰</button></span></div><div class="cstrip">${hexStrip(g.board)}</div>`;
   m.className='on';
   const grip=document.getElementById('miniGrip');
   if(grip&&window.AndroidBridge&&AndroidBridge.moveBy){
