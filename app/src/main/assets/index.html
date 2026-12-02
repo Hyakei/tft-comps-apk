@@ -12,12 +12,12 @@
   h1{font-size:20px;margin:0} .sub{color:var(--muted);font-size:13px;margin-top:4px}
   input{width:100%;margin-top:12px;padding:12px;border-radius:10px;border:1px solid #303850;background:var(--card);color:var(--text);font-size:15px}
   #floatBtn{width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #39415c;background:var(--card2);color:var(--text);font-size:13.5px;font-weight:600}
-  #teamCard{background:var(--card);border:1px solid #2a3147;border-radius:12px;padding:12px 14px;margin-bottom:6px}
-  #teamCard h4{margin:0 0 6px;font-size:14px;color:var(--accent)}
-  #teamCard code{display:block;font-size:11.5px;word-break:break-all;color:#dde2ec;background:var(--card2);border:1px solid #39415c;border-radius:8px;padding:8px}
-  #tcCopy{margin-top:8px;width:100%;padding:9px;border-radius:9px;border:1px solid #39415c;background:var(--card2);color:var(--text);font-weight:600;font-size:13px}
-  .tcbox{display:block;font-size:11.5px;word-break:break-all;background:var(--card2);border:1px solid #39415c;border-radius:8px;padding:8px;color:#dde2ec}
-  .tcBtn{margin-top:8px;width:100%;padding:9px;border-radius:9px;border:1px solid #39415c;background:var(--card2);color:var(--text);font-weight:600;font-size:13px}
+  #teamCard{background:var(--card);border:1px solid #2a3147;border-radius:12px;padding:10px 14px;margin-bottom:6px}
+  .tcRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .tcLabel{font-size:14px;font-weight:700;color:var(--accent)}
+  .tcIcon{background:var(--card2);border:1px solid #39415c;border-radius:9px;padding:7px 12px;font-size:16px;color:var(--text)}
+  .tcHead{display:flex;align-items:center;justify-content:space-between;margin:16px 0 6px}
+  .tcHead span{font-size:15px;font-weight:700;color:var(--accent)}
   main{padding:14px 14px 32px;max-width:720px;margin:0 auto}
   .tier{margin-top:20px} .tier h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 10px}
   .badge{display:inline-flex;min-width:30px;height:30px;padding:0 8px;align-items:center;justify-content:center;border-radius:8px;font-weight:800;color:#111}
@@ -63,7 +63,7 @@
   <button id="floatBtn" onclick="if(window.AndroidBridge)AndroidBridge.toggleOverlay()">🪟 Floating mode — display over other apps</button>
 </header>
 <main>
-<section id="teamCard"><h4>Team Code — Set 19</h4><code id="tc">0240041142D4394013E941241942A000TFTSet19</code><button id="tcCopy">📋 Copy team code</button></section>
+<section id="teamCard"><div class="tcRow"><span class="tcLabel">Team Code — Foxtrot Ahri</span><button class="tcIcon" id="tcCopy" title="Copy team code">📋</button></div></section>
 <div id="list"></div>
 </main>
 <footer>Data from <a href="https://tftacademy.com/tierlist/comps">TFT Academy</a>. This is an unofficial companion app. Tap a comp for its guide.</footer>
@@ -77,8 +77,7 @@
 <script>
 const BASE="https://tftacademy.com/tierlist/comps/";
 const GUIDES={
- "set-19-foxtrot-ahri":{style:"Choreographer Jazz Ahri",thumb:"units/DA_Ahri19.webp",board:[["Galio","DA_Galio19.webp",[]],["K'Sante","DA_KSante19.webp",[]],["Swain","DA_Swain19.webp",[]],["Viego","DA_Viego19.webp",[]],["Garen","DA_Garen19.webp",[]],["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]]],early:[["Nidalee","DA_Nidalee19.webp",[]],["Lillia","DA_Lillia19.webp",[]],["Neeko","DA_Neeko19.webp",["DA_SpearOfShojin","DA_JeweledGauntlet"]],["Gragas","DA_Gragas19.webp",[]],["Ekko","DA_Ekko19.webp",[]]],flex:[["Viego","DA_Viego19.webp",[]],["Rakan","DA_Rakan19.webp",[]],["Syndra","DA_Syndra19.webp",[]]],pos:[[null,["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]],["Swain","DA_Swain19.webp",[]],["Galio","DA_Galio19.webp",[]],["Garen","DA_Garen19.webp",[]],["K'Sante","DA_KSante19.webp",[]]],[null,null,null,null,null,null,null],[["Viego","DA_Viego19.webp",[]],null,null,null,null,null,null],[["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],null,["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],null,null,null,null]],body:`
-   <h4>Team Code — Foxtrot Ahri</h4><code class="tcbox">0240041142D4394013E941241942A000TFTSet19</code><button class="tcBtn" onclick="copyTeamCode('0240041142D4394013E941241942A000TFTSet19')">📋 Copy team code</button>
+ "set-19-foxtrot-ahri":{style:"Choreographer Jazz Ahri",thumb:"units/DA_Ahri19.webp",board:[["Galio","DA_Galio19.webp",[]],["K'Sante","DA_KSante19.webp",[]],["Swain","DA_Swain19.webp",[]],["Viego","DA_Viego19.webp",[]],["Garen","DA_Garen19.webp",[]],["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]]],early:[["Nidalee","DA_Nidalee19.webp",[]],["Lillia","DA_Lillia19.webp",[]],["Neeko","DA_Neeko19.webp",["DA_SpearOfShojin","DA_JeweledGauntlet"]],["Gragas","DA_Gragas19.webp",[]],["Ekko","DA_Ekko19.webp",[]]],flex:[["Viego","DA_Viego19.webp",[]],["Rakan","DA_Rakan19.webp",[]],["Syndra","DA_Syndra19.webp",[]]],pos:[[null,["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]],["Swain","DA_Swain19.webp",[]],["Galio","DA_Galio19.webp",[]],["Garen","DA_Garen19.webp",[]],["K'Sante","DA_KSante19.webp",[]]],[null,null,null,null,null,null,null],[["Viego","DA_Viego19.webp",[]],null,null,null,null,null,null],[["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],null,["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],null,null,null,null]],teamcode:"0240041142D4394013E941241942A000TFTSet19",body:`
    <h4>Stage 2</h4><p>Open with any upgraded AP opener and slam items for Ahri / Mel. If you hit a good Ahri or Mel collab, it may be worth fielding for Sona later.</p>
    <h4>Stage 3</h4><p>Add more Arcanists and frontline as you level up. This comp doesn't need any 1 or 2 costs in the end game, so slam flexibly and sell them later.</p>
    <h4>Stage 4 — Level 8 rolldown</h4><p>Level to 8 and roll for Ahri 2, Leona 2, and Mel. Once stable, push 9 for Smeech. Save a Viego on bench for post-Smeech.</p>
@@ -94,8 +93,9 @@ const GUIDES={
 const TIERS=[
  ["S",[["Foxtrot Ahri","set-19-foxtrot-ahri"],["Goth Baddie","set-19-goth-baddie"]]],
  ["A",[["Ionic Spazz","set-19-ionic-spazz"],["K/DA Reroll","set-19-kda-reroll"],["Hyperpop Reroll","set-19-hyperpop-reroll"],["AD Juggs Vayne","set-19-ad-juggs-vayne"],["Pentakayle","set-19-pentakayle"],["Jhin Flex","set-19-jhin-flex"],["Beach Rock","set-19-beach-rock"]]],
- ["B",[["Ionic Spark","set-19-ionic-spark"],["Backstage Access","set-19-backstage-access"],["Slayer Viego","set-19-slayer-viego"],["Sad Sax","set-19-sad-sax"],["Renata Guards","set-19-renata-guards"],["Draven Viego","set-19-draven-viego"],["Malzahar Prodigy","set-19-malzahar-prodigy"],["Lucian Ez","set-19-lucian-ez"],["Heartsteel","set-19-heartsteel"],["Firestarter","set-19-firestarter"]]],
- ["C",[["Samira Qiyana","set-19-samira-qiyana"],["Gu Damage","set-19-gu-damage"],["Kaynarina","set-19-kaynarina"],["Senna Steel","set-19-senna-steel"],["Ashe Reroll","set-19-ashe-reroll"],["Jugg Karthus","set-19-jugg-karthus"]]]
+ ["B",[["Backstage Access","set-19-backstage-access"],["Slayer Viego","set-19-slayer-viego"],["Sad Sax","set-19-sad-sax"],["Renata Guards","set-19-renata-guards"],["Draven Viego","set-19-draven-viego"],["Malzahar Prodigy","set-19-malzahar-prodigy"],["Lucian Ez","set-19-lucian-ez"],["Heartsteel","set-19-heartsteel"],["Ionic Spark","set-19-ionic-spark"],["Firestarter","set-19-firestarter"]]],
+ ["C",[["Samira Qiyana","set-19-samira-qiyana"],["Gu Damage","set-19-gu-damage"],["Kaynarina","set-19-kaynarina"],["Senna Steel","set-19-senna-steel"],["Ashe Reroll","set-19-ashe-reroll"],["Jugg Karthus","set-19-jugg-karthus"]]],
+ ["X",[["Lifeguard on Duty Renekton","set-19-lifeguard-on-duty-renekton"],["Punch Line Sett","set-19-punch-line-sett"],["Axe Crescendo Olaf","set-19-axe-crescendo-olaf"],["Gu Feng","set-19-gu-feng"],["Dancin' n' Prancin' Lillia","set-19-dancin-n-prancin-lillia"],["Bite Marks Elise","set-19-bite-marks-elise"],["He's Electric Kennen","set-19-hes-electric-kennen"],["Tibbers, I Can't See the Stage Annie","set-19-tibbers-i-cant-see-the-stage-annie"]]]
 ];
 const list=document.getElementById('list');
 function render(filter=""){
@@ -124,7 +124,8 @@ function openComp(name,tier,slug){
   const tile=([n,f,items])=>`<div class="bunit"><img class="u" src="units/${f}" alt="${n}"><span class="nm">${n}</span><div class="bitems">${(items||[]).map(i=>`<img src="items/${i}.webp" alt="">`).join('')}</div></div>`;
   const sec=(title,arr)=>arr?`<h4>${title}</h4><div class="board">${arr.map(tile).join('')}</div>`:'';
   const hexb=(pos)=>`<div class="hexboard">${pos.map((row,ri)=>`<div class="hrow${ri%2?' off':''}">${row.map((c,ci)=>{const coord=String.fromCharCode(65+ri)+(ci+1);return `<div class="hcell">${c?`<div class="hex"><div class="in"><img src="units/${c[1]}" alt="${c[0]}"></div><span class="coord">${coord}</span></div>`:`<div class="hex"><div class="in"><span class="ecoord">${coord}</span></div></div>`}</div>`}).join('')}</div>`).join('')}</div>`;
-  const boardHtml=g?sec('Final Board',g.board)+(g.pos?`<h4>Positioning</h4>`+hexb(g.pos):'')+sec('Early Units',g.early)+sec('Flex Units',g.flex):'';
+  const tcHtml=g&&g.teamcode?`<div class="tcHead"><span>Team Code</span><button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')" title="Copy team code">📋</button></div>` :'';
+  const boardHtml=g?tcHtml+sec('Final Board',g.board)+(g.pos?`<h4>Positioning</h4>`+hexb(g.pos):'')+sec('Early Units',g.early)+sec('Flex Units',g.flex):'';
   document.getElementById('dBody').innerHTML=boardHtml+(g?g.body:`<p>No in-app guide for this comp yet. Tap below to open its full guide on TFT Academy.</p>`);
   document.getElementById('dLink').href=BASE+slug;
   document.getElementById('d').showModal();
@@ -134,7 +135,7 @@ function copyTeamCode(code){
   else if(navigator.clipboard){navigator.clipboard.writeText(code);}
 }
 document.getElementById('q').addEventListener('input',e=>render(e.target.value));
-document.getElementById('tcCopy').addEventListener('click',()=>copyTeamCode(document.getElementById('tc').textContent.trim()));
+document.getElementById('tcCopy').addEventListener('click',()=>copyTeamCode('0240041142D4394013E941241942A000TFTSet19'));
 render();
 </script>
 </body>
