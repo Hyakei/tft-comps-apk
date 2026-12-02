@@ -318,6 +318,9 @@ class OverlayService : Service() {
         }
 
         @JavascriptInterface
+        fun getMonet(): String = monetJson(this@OverlayService)
+
+        @JavascriptInterface
         fun setMini(mini: Boolean) {
             Handler(Looper.getMainLooper()).post {
                 if (panel == null || panelParams == null) return@post
@@ -366,7 +369,7 @@ class OverlayService : Service() {
         val p = PanelLayout()
         panel = p
         p.orientation = LinearLayout.VERTICAL
-        p.setBackgroundColor(0xFF14161D.toInt())
+        p.setBackgroundColor(0xFF1D2026.toInt())
         // Rounded corners for the whole floating window: clip the panel
         // (handle strip + WebView) to a round-rect outline; the window is
         // translucent, so the corners show the game through them.
@@ -380,7 +383,7 @@ class OverlayService : Service() {
         val h = LinearLayout(this)
         handle = h
         h.orientation = LinearLayout.HORIZONTAL
-        h.setBackgroundColor(0xEB222839.toInt())
+        h.setBackgroundColor(0xEB262B33.toInt())
         h.gravity = Gravity.CENTER_VERTICAL
 
         // Ultra-minimal strip: just a grip hint on the left, collapse and

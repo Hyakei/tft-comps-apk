@@ -2,6 +2,7 @@ package com.tftcomps.app
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -14,6 +15,30 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+
+/**
+ * Monet (Material You) palette for the page, as CSS variables, read from
+ * Android 12+'s wallpaper-derived system colors. Returns "" before API 31
+ * (and on any failure), in which case the page keeps its built-in
+ * Material palette. Tier colors are not part of this — they never change.
+ */
+internal fun monetJson(ctx: Context): String {
+    if (Build.VERSION.SDK_INT < 31) return ""
+    fun col(id: Int): String {
+        val c = ctx.resources.getColor(id, ctx.theme)
+        return String.format("#%06X", 0xFFFFFF and c)
+    }
+    return try {
+        "{\"--bg\":\"${col(android.R.color.system_neutral1_950)}\"," +
+            "\"--card\":\"${col(android.R.color.system_neutral1_900)}\"," +
+            "\"--card2\":\"${col(android.R.color.system_neutral1_800)}\"," +
+            "\"--pcont\":\"${col(android.R.color.system_accent1_700)}\"," +
+            "\"--onpcont\":\"${col(android.R.color.system_accent1_100)}\"," +
+            "\"--primary\":\"${col(android.R.color.system_accent1_200)}\"}"
+    } catch (e: Exception) {
+        ""
+    }
+}
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -46,6 +71,9 @@ class MainActivity : ComponentActivity() {
             fun toggleOverlay() {
                 runOnUiThread { toggleOverlayUi() }
             }
+
+            @JavascriptInterface
+            fun getMonet(): String = monetJson(this@MainActivity)
 
             @JavascriptInterface
             fun copyCode(text: String) {

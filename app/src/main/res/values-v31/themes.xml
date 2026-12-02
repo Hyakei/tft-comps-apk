@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ (API 31): tint the native shell with the Monet
+         dynamic colors generated from the user's wallpaper. -->
+    <style name="Theme.TftComps" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#111318</item>
+        <item name="android:statusBarColor">#111318</item>
+        <item name="android:navigationBarColor">#111318</item>
+        <item name="android:colorPrimary">@android:color/system_accent1_200</item>
+        <item name="android:colorAccent">@android:color/system_accent1_200</item>
+    </style>
+</resources>

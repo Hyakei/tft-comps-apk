@@ -5,33 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TFT Academy Comps — Set 19 Patch 18.7</title>
 <style>
-  :root{--bg:#0b0d12;--card:#141824;--card2:#1d2334;--text:#f2f4f8;--muted:#9aa3b5;--accent:#c8aa6e;
+  :root{--bg:#111318;--card:#1D2026;--card2:#262B33;--text:#E3E5EA;--muted:#9AA0A8;--accent:#c8aa6e;
+    --pcont:#004A77;--onpcont:#C2E7FF;--primary:#A8C7FA;--outline:#3A3F47;
     --s:#FE3E4B;--a:#ff8d1b;--b:#f2e82f;--c:#b7ff3b;--x:#12ffdd}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
-  header{position:sticky;top:0;background:rgba(11,13,18,.95);padding:10px 16px;border-bottom:1px solid #262c3d;z-index:5}
+  header{position:sticky;top:0;background:rgba(17,19,24,.97);padding:10px 16px;z-index:5}
   h1{font-size:15px;margin:0} .hdrow{display:flex;align-items:center;gap:8px}
   .patchtxt{color:var(--muted);font-size:11.5px;white-space:nowrap}
   input{width:100%;margin-top:10px;padding:11px 12px;border-radius:12px;border:1px solid #262d42;background:#151924;color:var(--text);font-size:15px}
-  .qwrap{display:flex;align-items:center;gap:8px;background:#151924;border:1px solid #262d42;border-radius:10px;padding:0 12px;margin-top:9px}
+  .qwrap{display:flex;align-items:center;gap:8px;background:var(--card2);border:none;border-radius:999px;padding:2px 14px;margin-top:9px}
   .qwrap svg{flex:none}
-  .qwrap input{flex:1;width:auto;margin:0;padding:8px 0;border:none;background:transparent;border-radius:0;font-size:14px}
-  #floatBtn{flex:none;margin-left:auto;width:30px;height:30px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid #39415c;background:var(--card2);color:var(--text)}
+  .qwrap input{flex:1;width:auto;margin:0;padding:8px 0;border:none;background:transparent;border-radius:0;font-size:14px;outline:none}
+  #floatBtn{flex:none;margin-left:auto;width:40px;height:40px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:12px;border:none;background:var(--pcont);color:var(--onpcont)}
   #teamCard{background:var(--card);border:1px solid #2a3147;border-radius:12px;padding:10px 14px;margin-bottom:6px}
   .tcRow{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .tcLabel{font-size:14px;font-weight:700;color:var(--accent)}
-  .tcIcon{background:var(--card2);border:1px solid #39415c;border-radius:9px;padding:7px 12px;font-size:16px;color:var(--text)}
+  .tcIcon{background:var(--pcont);border:none;border-radius:999px;padding:7px 14px;font-size:16px;color:var(--onpcont);position:relative;overflow:hidden}
   .tcHead{display:flex;align-items:center;justify-content:space-between;margin:16px 0 6px}
   .tcHead .augIco{width:24px;height:24px;border-radius:6px;margin-right:8px}
   .tcHead:has(.augIco){justify-content:flex-start;font-weight:600}
   .tcHead span{font-size:15px;font-weight:700;color:var(--accent)}
-  .subrow{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid #39415c;border-radius:10px;padding:9px 10px;margin-bottom:6px;text-decoration:none;color:var(--text)}
+  .subrow{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--outline);border-radius:12px;padding:9px 10px;margin-bottom:6px;text-decoration:none;color:var(--text);position:relative;overflow:hidden}
   main{padding:14px 14px 32px;max-width:720px;margin:0 auto}
   .tier{margin-top:20px} .tier h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 10px}
   .tier h2 .tcount{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400}
   .badge{display:inline-flex;min-width:30px;height:30px;padding:0 8px;align-items:center;justify-content:center;border-radius:8px;font-weight:800;color:#111}
   .S{background:var(--s)} .A{background:var(--a)} .B{background:var(--b)} .C{background:var(--c)} .X{background:var(--x)}
   .rows{display:flex;flex-direction:column;gap:8px}
-  .crow{display:block;width:100%;text-align:left;background:var(--card);border:1px solid #252b3e;border-left:3px solid #252b3e;border-radius:14px;padding:11px 12px;color:var(--text)}
+  .crow{display:block;width:100%;text-align:left;background:var(--card);border:none;border-left:3px solid #252b3e;border-radius:16px;padding:11px 12px;color:var(--text);position:relative;overflow:hidden}
   .crow:active{background:var(--card2)}
   .crowtop{display:flex;align-items:flex-start;gap:11px}
   .cmeta{flex:1;min-width:0}
@@ -41,11 +42,11 @@
   .citems{display:flex;gap:3px;margin-left:auto}
   .citems .it{width:20px;height:20px;border-radius:5px;border:1px solid #39415c}
   .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-  .chip{display:inline-flex;align-items:center;gap:4px;background:#1d2334;border:1px solid #2c3449;border-radius:999px;padding:2px 7px 2px 3px;font-size:11px;color:#c6ccdc}
+  .chip{display:inline-flex;align-items:center;gap:4px;background:transparent;border:1px solid var(--outline);border-radius:8px;padding:2px 7px 2px 3px;font-size:11px;color:#c6ccdc}
   .chip img{width:15px;height:15px;border-radius:50%}
   .chip b{color:#ffd76a}
   .ubadge{background:#3a2c14;border:1px solid #8a6d1f;color:#ffd76a;border-radius:999px;padding:2px 8px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
-  .unlBox{margin:16px 0 6px;background:var(--card2);border:1px solid #2c3449;border-radius:12px;padding:10px 12px}
+  .unlBox{margin:16px 0 6px;background:var(--card2);border:1px solid var(--outline);border-radius:16px;padding:10px 12px}
   .unlT{font-weight:700;font-size:13.5px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
   .unlRow{display:flex;gap:9px;align-items:center;padding:4px 0}
   .unlTx{display:flex;flex-direction:column;min-width:0}
@@ -59,7 +60,7 @@
   .rhex.big{width:52px;height:59px}
   .cstrip{display:flex;gap:4px;margin-top:10px;flex-wrap:nowrap}
   .cstrip .rhex{flex:1 1 0;min-width:0;aspect-ratio:30/34}
-  .prow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--card);border:1px solid #252b3e;border-left:3px solid #252b3e;border-radius:14px;padding:12px 10px;color:var(--text)}
+  .prow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--card);border:none;border-left:3px solid #252b3e;border-radius:16px;padding:12px 10px;color:var(--text);position:relative;overflow:hidden}
   .prow:active{background:var(--card2)}
   .chev{color:var(--muted);font-size:18px}
   #mini{display:none;background:var(--card);padding:8px 10px}
@@ -72,7 +73,9 @@
   #mini .mbtns .tcIcon{padding:3px 9px;font-size:13px}
   #mini .mbtns .xBtn svg{display:block}
   #mini .mbtns .xBtn{padding:3px 9px}
-  .xBtn{background:var(--card2);color:var(--text);border:1px solid #39415c;border-radius:8px;padding:5px 10px;font-size:13px}
+  .xBtn{background:var(--card2);color:var(--text);border:none;border-radius:999px;padding:5px 10px;font-size:13px;position:relative;overflow:hidden}
+  .rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.14);transform:scale(0);animation:ripA .6s ease-out forwards;pointer-events:none;z-index:1}
+  @keyframes ripA{to{transform:scale(1);opacity:0}}
   body.miniMode header,body.miniMode main,body.miniMode footer{display:none}
   body.ovl header{display:none}
   body.ovl main{padding:10px 10px 24px}
@@ -86,18 +89,18 @@
   body.ovl .prow{padding:9px 10px}
   footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
   a{color:var(--accent)}
-  dialog{border:none;border-radius:16px 16px 0 0;padding:0;width:100%;max-width:720px;margin:auto auto 0;background:var(--card);color:var(--text);max-height:88vh}
+  dialog{border:none;border-radius:24px 24px 0 0;padding:0;width:100%;max-width:720px;margin:auto auto 0;background:var(--card);color:var(--text);max-height:88vh}
   dialog::backdrop{background:rgba(0,0,0,.6)}
   .sheet{padding:20px;overflow-y:auto;max-height:88vh}
   .sheet h3{margin:0 24px 4px 0;font-size:19px} .sheet h4{margin:16px 0 6px;font-size:15px;color:var(--accent)}
   .sheet p,.sheet li{font-size:14px;line-height:1.55;color:#dde2ec}
-  .close{float:right;background:var(--card2);color:var(--text);border:1px solid #39415c;border-radius:8px;padding:6px 10px}
-  .btn{display:inline-block;margin-top:14px;background:var(--accent);color:#111;font-weight:700;padding:11px 14px;border-radius:10px;text-decoration:none}
+  .close{float:right;background:var(--card2);color:var(--text);border:none;border-radius:999px;padding:6px 12px}
+  .btn{display:inline-block;margin-top:14px;background:var(--pcont);color:var(--onpcont);font-weight:700;padding:11px 18px;border-radius:999px;text-decoration:none}
   .diff{font-size:12px;color:#111;background:var(--s);border-radius:6px;padding:2px 7px;font-weight:700}
   .thumb{width:46px;height:46px;border-radius:9px;float:right;margin-left:8px;border:1px solid #39415c}
   .board{display:flex;flex-wrap:wrap;gap:9px;margin:8px 0 2px}
   .bunit{width:64px;text-align:center}
-  .lvlup{display:flex;flex-wrap:wrap;gap:9px;align-items:flex-start;background:#171a21;border:1px solid #262b38;border-radius:12px;padding:10px 12px;margin:14px 0 4px}
+  .lvlup{display:flex;flex-wrap:wrap;gap:9px;align-items:flex-start;background:var(--card2);border:none;border-radius:16px;padding:10px 12px;margin:14px 0 4px}
   .lvplus{width:22px;height:22px;border-radius:50%;background:#3a3f4d;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:none;margin-top:18px}
   .lvpill{position:absolute;top:-6px;right:-4px;background:#3a3f4d;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:99px;border:1px solid #4a5064;z-index:6}
   .bunit .u{width:60px;height:60px;border-radius:12px;border:2px solid #39415c;background:var(--card2)}
@@ -127,7 +130,7 @@
   .swt.on .knob{left:18px}
   .hitems{position:absolute;left:50%;transform:translateX(-50%);bottom:-4px;z-index:4;display:flex;gap:0}
   .traits{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
-  .tchip{display:inline-flex;align-items:center;gap:5px;background:#171a21;border:1px solid #2c3242;border-radius:99px;padding:3px 10px 3px 4px;font-size:12px;color:#8b94a7}
+  .tchip{display:inline-flex;align-items:center;gap:5px;background:var(--card2);border:1px solid #2c3242;border-radius:8px;padding:3px 10px 3px 4px;font-size:12px;color:#8b94a7}
   .tchip img{width:20px;height:20px;border-radius:50%;background:#262b38;padding:2px;box-sizing:border-box}
   .tchip b{color:#eef1f6}
   .tchip.tc1{border-color:#b0763a;color:#e8c9a8}
@@ -167,6 +170,13 @@
 const BASE="https://tftacademy.com/tierlist/comps/";
 const IN_OVERLAY=new URLSearchParams(location.search).has('overlay');
 const PARENT_INFO={'set-19-foxtrot-ahri':['Foxtrot Ahri','A'],'set-19-goth-baddie':['Goth Baddie','A'],'set-19-ad-juggs-vayne':['AD Juggs Vayne','A'],'set-19-pentakayle':['Pentakayle','A'],'set-19-beach-rock':['Beach Rock','A'],'set-19-draven-viego':['Draven Viego','B'],'set-19-ap-juggs-yuumi':['AP Juggs Yuumi','B']};
+// Monet (Material You): on Android 12+ the native side hands us the
+// wallpaper-derived palette; adopt it into the Material CSS variables.
+// Tier colors are information and never follow the wallpaper.
+function applyMonet(){try{if(window.AndroidBridge&&AndroidBridge.getMonet){var m=JSON.parse(AndroidBridge.getMonet());if(m){var st=document.documentElement.style;for(var k in m)st.setProperty(k,m[k]);}}}catch(e){}}
+applyMonet();
+// Material ripple on rows and pill buttons.
+document.addEventListener('pointerdown',function(e){var t=e.target.closest?e.target.closest('.crow,.prow,.subrow,.tcIcon,.xBtn'):null;if(!t)return;var b=t.getBoundingClientRect();var d=Math.max(b.width,b.height)*2;var r=document.createElement('span');r.className='rip';r.style.width=d+'px';r.style.height=d+'px';r.style.left=(e.clientX-b.left-d/2)+'px';r.style.top=(e.clientY-b.top-d/2)+'px';t.appendChild(r);setTimeout(function(){r.remove();},650);});
 function setMode(m){ if(window.AndroidBridge&&AndroidBridge.setMode)AndroidBridge.setMode(m); else if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(m==='mini'); }
 if(IN_OVERLAY){document.body.classList.add('ovl'); setMode('list');}
 const TIERC={S:'#FE3E4B',A:'#ff8d1b',B:'#f2e82f',C:'#b7ff3b',X:'#12ffdd'};

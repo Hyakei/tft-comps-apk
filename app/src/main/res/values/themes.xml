@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App theme: dark platform Material theme matched to the web UI
-         palette (bg #0B0D12), no action bar (the WebView is the UI). -->
+         palette (bg #111318), no action bar (the WebView is the UI). -->
     <style name="Theme.TftComps" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0B0D12</item>
-        <item name="android:statusBarColor">#0B0D12</item>
-        <item name="android:navigationBarColor">#0B0D12</item>
+        <item name="android:windowBackground">#111318</item>
+        <item name="android:statusBarColor">#111318</item>
+        <item name="android:navigationBarColor">#111318</item>
     </style>
 
     <!-- Splash screen (Android 12+ SplashScreen API, backported by
          core-splashscreen): launcher icon on the app background, then
          hands over to the app theme. -->
     <style name="Theme.TftComps.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#0B0D12</item>
+        <item name="windowSplashScreenBackground">#111318</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="postSplashScreenTheme">@style/Theme.TftComps</item>
     </style>
