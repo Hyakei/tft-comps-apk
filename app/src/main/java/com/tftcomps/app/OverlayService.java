@@ -47,9 +47,9 @@ public class OverlayService extends Service {
     private boolean miniActive = false;
     private String curMode = "list";
 
-    // Sizes the panel window for the page's current mode. The list is a
-    // compact corner panel (LoLCHESS-style) in landscape, the guide keeps
-    // the large readable size, and the mini bar is a slim strip.
+    // Sizes the panel window for the page's current mode. List and guide
+    // share a compact corner-panel footprint (LoLCHESS-style) in
+    // landscape; the mini bar is a slim strip.
     private void applyMode(String mode) {
         curMode = mode;
         miniActive = "mini".equals(mode);
@@ -64,12 +64,13 @@ public class OverlayService extends Service {
         if (miniActive) {
             panelParams.width = (int) (dm.widthPixels * (land ? 0.52 : 0.80));
             panelParams.height = dp(100);
-        } else if ("list".equals(mode)) {
+        } else {
+            // "list" and "guide" share the same compact footprint — the
+            // user asked for the expanded guide to match the list panel's
+            // size (their screenshot of the list) instead of the old,
+            // much wider 86% x 60%.
             panelParams.width = (int) (dm.widthPixels * (land ? 0.46 : 0.88));
             panelParams.height = (int) (dm.heightPixels * (land ? 0.82 : 0.62));
-        } else {
-            panelParams.width = (int) (dm.widthPixels * 0.86);
-            panelParams.height = (int) (dm.heightPixels * 0.60);
         }
         if (panelShown && panel != null) {
             wm.updateViewLayout(panel, panelParams);
