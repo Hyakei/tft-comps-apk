@@ -85,10 +85,19 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
-        }
+        // If a comp guide (the modal dialog) is open, the back gesture closes
+        // the guide and returns to the list instead of closing the app.
+        webView.evaluateJavascript(
+                "(function(){var d=document.getElementById('d');if(d&&d.open){d.close();return 1;}return 0;})()",
+                value -> {
+                    if ("1".equals(value)) {
+                        return; // guide closed, stay in the app
+                    }
+                    if (webView.canGoBack()) {
+                        webView.goBack();
+                    } else {
+                        MainActivity.super.onBackPressed();
+                    }
+                });
     }
 }

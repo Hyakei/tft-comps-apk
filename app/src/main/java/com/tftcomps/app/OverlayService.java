@@ -9,6 +9,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Outline;
 import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Build;
@@ -16,6 +17,7 @@ import android.os.IBinder;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -112,6 +114,22 @@ public class OverlayService extends Service {
     private void showBubble() {
         bubble = new ImageView(this);
         bubble.setImageResource(R.mipmap.ic_launcher);
+        // Show exactly what the launcher shows: the adaptive icon's centre
+        // (the launcher's mask area is the middle 72 of the 108 canvas, so
+        // zoom 1.5x) clipped to a circle.
+        bubble.setScaleType(ImageView.ScaleType.MATRIX);
+        bubble.post(() -> {
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(1.5f, 1.5f, bubble.getWidth() / 2f, bubble.getHeight() / 2f);
+            bubble.setImageMatrix(m);
+        });
+        bubble.setClipToOutline(true);
+        bubble.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View view, Outline outline) {
+                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+            }
+        });
         int size = dp(54);
         bubbleParams = new WindowManager.LayoutParams(
                 size, size, overlayType(),
@@ -209,9 +227,28 @@ public class OverlayService extends Service {
             }
 
             @JavascriptInterface
-            public void setMini(boolean mini) { new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (panel == null || panelParams == null) { return; } android.util.DisplayMetrics dm = getResources().getDisplayMetrics(); if (mini) { panelParams.width = (int) (dm.widthPixels * 0.92); panelParams.height = dp(128); } else { panelParams.width = (int) (dm.widthPixels * 0.94); panelParams.height = (int) (dm.heightPixels * 0.72); } if (panelShown) { wm.updateViewLayout(panel, panelParams); } }); } @JavascriptInterface public void copyCode(String text) {
+            public void setMini(boolean mini) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    if (panel == null || panelParams == null) {
+                        return;
+                    }
+                    android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+                    if (mini) {
+                        panelParams.width = (int) (dm.widthPixels * 0.92);
+                        panelParams.height = dp(128);
+                    } else {
+                        panelParams.width = (int) (dm.widthPixels * 0.94);
+                        panelParams.height = (int) (dm.heightPixels * 0.72);
+                    }
+                    if (panelShown) {
+                        wm.updateViewLayout(panel, panelParams);
+                    }
+                });
+            }
+
+            @JavascriptInterface
+            public void copyCode(String text) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                
                 if (cm != null) {
                     cm.setPrimaryClip(ClipData.newPlainText("team code", text));
                 }

@@ -1,0 +1,68 @@
+# TFT Comps — Changelog
+
+## Unreleased (local, not yet pushed — on top of v1.8)
+
+### Positioning board — rebuilt to match TFT Academy
+- Item icons on the positioning board as mini-hexagon fans at the bottom edge of each hex (side items raised, middle lower; 1- and 2-item fans sit level)
+- Hex rings colored by champion cost using the site's exact color table; hexagon shape and portrait inset match the site
+- Real gaps between hexes — rows no longer nest or overlap
+- Coordinates (A1–D7) removed; empty hexes are faint dark shapes
+- "Show names" toggle under the board — names sit on the hex, clear of the item fans
+- Star data is stored per unit but badges are not shown (removed by choice)
+
+### Guides
+- **Item Priority** section for all 40 comps (the site's carousel order), shown as item icons with separators; the old text item-priority lines were removed
+- Section order now matches the site: Final Board → Level-Up Units → Traits → Early Units → Item Priority → Positioning → Flex Units → Alt Builds
+- **Level-Up Units**: the flexible Lv 8/9/10 additions shown in a "+" box under the Final Board, as hexagon tiles with a level pill (26 comps) — items included where the site gives them
+- **Traits** section for all 40 comps: every trait the final board activates, computed from the site's champion trait data plus board emblems; chips show icon + count + name, bordered by the breakpoint tier reached (bronze / silver / gold / prismatic), inactive traits dimmed
+- **Alt Builds** section for the 22 comps that have one (mostly artifact builds); 25 new artifact/radiant item icons bundled
+- **Required Augment** for 9 comps (the 7 X-tier hero augments, Gu Feng — The Immortal Journey, Kaynarina — Early Learnings): icon on the list row and a labeled header in the guide; new `augments/` icon set (9 icons)
+- All unit displays are now hexagon tiles with cost rings and on-hex names: Final Board, Early Units, Flex Units, Level-Up Units, Alt Builds
+
+### Comp list
+- The 3 key-item icons were removed from comp rows
+- A row now shows only the trait **emblem** (6 comps whose final board uses one) and/or the **required augment** icon (9 comps)
+
+### App fixes
+- **Back gesture** now closes an open guide and returns to the list instead of closing the app (MainActivity asks the page first, then falls back to history/exit)
+- **Launcher icon** is now a proper adaptive icon — the artwork fills the whole icon shape instead of sitting small on a white plate (full-bleed foregrounds in 5 densities + background color)
+- **Floating bubble** is a circle showing exactly the launcher icon (same image, same center crop as the launcher's mask, 1.5× center zoom + circular clip)
+
+### Data / assets
+- `data.json` regenerated (88 KB): positioning cells carry cost + stars, guides carry `iprio`, `reqaug`, `lvlup`, `alt`, `traits`
+- New icons: 7 item components, 25 artifact/radiant items, 9 augments, 42 traits (74 item icons total)
+
+## v1.8 — TFT_TESTING_5 (2026-12-03)
+- In-app guides for all 33 comps (previously only the two S comps); sub comps (7 variants) open in-app — 40 guides total
+- Live data sync verified working (app fetches `data.json` from the repo, bundled copy as offline fallback)
+- 98 unit icons + 42 item icons bundled
+
+## v1.7 — TFT_TESTING_4 (2026-12-03)
+- Live data sync introduced: comp data moved to `data.json` in the repo; patch updates no longer need an APK rebuild
+- Main-list "Team Code — Foxtrot Ahri" card removed (team code remains in the guide and the overlay mini bar)
+- Build workflow switched to manual trigger only
+
+## v1.6 — TFT_TESTING_3 (2026-12-03)
+- DAK.GG-style comp list rows; X Tier (Situational) added — 33 comps total
+- Overlay mini mode (compact bar while a guide is open in the floating panel)
+- Sub comps section in guides; team code shown icon-only
+
+## v1.5 — TFT_TESTING_2 (2026-12-03)
+- Floating overlay ("display over other apps"): draggable bubble → floating guide panel
+- Foxtrot Ahri team code with copy button
+
+## v1.4 — TFT_TESTING_1 (2026-12-03)
+- Hex positioning board (original design with coordinates)
+
+## v1.3 (2026-12-02)
+- Positioning section added to guides with the site's exact placements
+
+## v1.2 (2026-12-02)
+- App icon (Golden Spatula artwork) in all densities
+
+## v1.1 (2026-12-02)
+- Fixed signing keystore — updates install in place from this build on
+- Full final boards with item icons for the S-tier guides
+
+## v1.0 (2026-12-02)
+- First build: Set 19 / Patch 18.7 tier list (25 comps), in-app guides for Foxtrot Ahri and Goth Baddie
