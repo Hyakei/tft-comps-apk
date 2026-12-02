@@ -29,9 +29,9 @@ internal fun monetJson(ctx: Context): String {
         return String.format("#%06X", 0xFFFFFF and c)
     }
     return try {
-        "{\"--bg\":\"${col(android.R.color.system_neutral1_950)}\"," +
-            "\"--card\":\"${col(android.R.color.system_neutral1_900)}\"," +
-            "\"--card2\":\"${col(android.R.color.system_neutral1_800)}\"," +
+        "{\"--bg\":\"${col(android.R.color.system_neutral1_900)}\"," +
+            "\"--card\":\"${col(android.R.color.system_neutral1_800)}\"," +
+            "\"--card2\":\"${col(android.R.color.system_neutral1_700)}\"," +
             "\"--pcont\":\"${col(android.R.color.system_accent1_700)}\"," +
             "\"--onpcont\":\"${col(android.R.color.system_accent1_100)}\"," +
             "\"--primary\":\"${col(android.R.color.system_accent1_200)}\"}"
