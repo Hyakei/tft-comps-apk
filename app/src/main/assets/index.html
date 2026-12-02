@@ -18,14 +18,29 @@
   .tcIcon{background:var(--card2);border:1px solid #39415c;border-radius:9px;padding:7px 12px;font-size:16px;color:var(--text)}
   .tcHead{display:flex;align-items:center;justify-content:space-between;margin:16px 0 6px}
   .tcHead span{font-size:15px;font-weight:700;color:var(--accent)}
+  .subrow{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid #39415c;border-radius:10px;padding:9px 10px;margin-bottom:6px;text-decoration:none;color:var(--text)}
   main{padding:14px 14px 32px;max-width:720px;margin:0 auto}
   .tier{margin-top:20px} .tier h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 10px}
   .badge{display:inline-flex;min-width:30px;height:30px;padding:0 8px;align-items:center;justify-content:center;border-radius:8px;font-weight:800;color:#111}
   .S{background:var(--s)} .A{background:var(--a)} .B{background:var(--b)} .C{background:var(--c)} .X{background:var(--x)}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .comp{background:var(--card);border:1px solid #2a3147;border-radius:12px;padding:14px;text-align:left;color:var(--text);font-size:15px;font-weight:600;width:100%}
-  .comp small{display:block;color:var(--muted);font-weight:400;margin-top:4px;font-size:12px}
-  .comp:active{background:var(--card2)}
+  .rows{display:flex;flex-direction:column;gap:8px}
+  .crow{display:block;width:100%;text-align:left;background:var(--card);border:1px solid #2a3147;border-radius:12px;padding:9px 10px;color:var(--text)}
+  .crow:active{background:var(--card2)}
+  .crowtop{display:flex;align-items:center;gap:8px}
+  .cname{font-weight:700;font-size:14.5px;flex:1}
+  .citems{display:flex;gap:3px}
+  .citems .it{width:20px;height:20px;border-radius:5px;border:1px solid #39415c}
+  .cstrip{display:flex;flex-wrap:wrap;gap:3px;margin-top:7px}
+  .cstrip .ch{width:32px;height:32px;border-radius:8px;border:1.5px solid #39415c;object-fit:cover}
+  .crow small{display:block;color:var(--muted);margin-top:6px;font-size:11.5px}
+  .prow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--card);border:1px solid #2a3147;border-radius:12px;padding:12px 10px;color:var(--text)}
+  .prow:active{background:var(--card2)}
+  .chev{color:var(--muted);font-size:18px}
+  #mini{display:none;background:var(--card);padding:8px 10px}
+  #mini.on{display:block}
+  #mini .cstrip .ch{width:28px;height:28px}
+  .xBtn{background:var(--card2);color:var(--text);border:1px solid #39415c;border-radius:8px;padding:5px 10px;font-size:13px}
+  body.miniMode header,body.miniMode main,body.miniMode footer{display:none}
   footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
   a{color:var(--accent)}
   dialog{border:none;border-radius:16px 16px 0 0;padding:0;width:100%;max-width:720px;margin:auto auto 0;background:var(--card);color:var(--text);max-height:88vh}
@@ -62,6 +77,7 @@
   <input id="q" type="search" placeholder="Search a comp… e.g. Ahri, Viego, Reroll">
   <button id="floatBtn" onclick="if(window.AndroidBridge)AndroidBridge.toggleOverlay()">🪟 Floating mode — display over other apps</button>
 </header>
+<div id="mini"></div>
 <main>
 <section id="teamCard"><div class="tcRow"><span class="tcLabel">Team Code — Foxtrot Ahri</span><button class="tcIcon" id="tcCopy" title="Copy team code">📋</button></div></section>
 <div id="list"></div>
@@ -76,6 +92,7 @@
 
 <script>
 const BASE="https://tftacademy.com/tierlist/comps/";
+const IN_OVERLAY=new URLSearchParams(location.search).has('overlay');
 const GUIDES={
  "set-19-foxtrot-ahri":{style:"Choreographer Jazz Ahri",thumb:"units/DA_Ahri19.webp",board:[["Galio","DA_Galio19.webp",[]],["K'Sante","DA_KSante19.webp",[]],["Swain","DA_Swain19.webp",[]],["Viego","DA_Viego19.webp",[]],["Garen","DA_Garen19.webp",[]],["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]]],early:[["Nidalee","DA_Nidalee19.webp",[]],["Lillia","DA_Lillia19.webp",[]],["Neeko","DA_Neeko19.webp",["DA_SpearOfShojin","DA_JeweledGauntlet"]],["Gragas","DA_Gragas19.webp",[]],["Ekko","DA_Ekko19.webp",[]]],flex:[["Viego","DA_Viego19.webp",[]],["Rakan","DA_Rakan19.webp",[]],["Syndra","DA_Syndra19.webp",[]]],pos:[[null,["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]],["Swain","DA_Swain19.webp",[]],["Galio","DA_Galio19.webp",[]],["Garen","DA_Garen19.webp",[]],["K'Sante","DA_KSante19.webp",[]]],[null,null,null,null,null,null,null],[["Viego","DA_Viego19.webp",[]],null,null,null,null,null,null],[["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],null,["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],null,null,null,null]],teamcode:"0240041142D4394013E941241942A000TFTSet19",body:`
    <h4>Stage 2</h4><p>Open with any upgraded AP opener and slam items for Ahri / Mel. If you hit a good Ahri or Mel collab, it may be worth fielding for Sona later.</p>
@@ -89,6 +106,14 @@ const GUIDES={
    <h4>Stage 3</h4><p>Maintain your win streak. Goal: get to Stage 4 healthy and trade HP while skipping level 8. Look for econ augments to early level, or item augments.</p>
    <h4>Stage 4 — Fast 9</h4><p>If healthy, sac Stage 4 and push level 9 by 5-1 / 5-2, aiming for around 70+ gold for the rolldown. Look for 9 traits to unlock Smeech.</p>
    <h4>Frontline</h4><p>Tank with Leona or Galio 2 until you scale Mundo 2 with max HP. Use Gragas + any Heartsteel / R&amp;B unit to unlock Smeech at 9.</p>`}
+};
+const SUBS={
+ "set-19-foxtrot-ahri":[["Ahri Alune","S","set-19-ahri-alune"],["Ahri Yuumi","A","set-19-ahri-yuumi"]],
+ "set-19-goth-baddie":[["Goth Vladdies","A","set-19-vlad-romance"]],
+ "set-19-ad-juggs-vayne":[["Rock Idol","B","set-19-rock-idol"]],
+ "set-19-pentakayle":[["Jazz Kayle","B","set-19-jazz-pentakill"]],
+ "set-19-beach-rock":[["ReneGraves","B","set-19-graves-juggs"]],
+ "set-19-draven-viego":[["Draven Kai'Sa","B","set-19-draven-kaisa"]]
 };
 const TIERS=[
  ["S",[["Foxtrot Ahri","set-19-foxtrot-ahri"],["Goth Baddie","set-19-goth-baddie"]]],
@@ -105,11 +130,18 @@ function render(filter=""){
     if(!shown.length) return;
     const sec=document.createElement('section'); sec.className='tier';
     sec.innerHTML=`<h2><span class="badge ${tier}">${tier}</span> Tier</h2>`;
-    const grid=document.createElement('div'); grid.className='grid';
+    const grid=document.createElement('div'); grid.className='rows';
     shown.forEach(([name,slug])=>{
       const g=GUIDES[slug];
-      const b=document.createElement('button'); b.className='comp';
-      b.innerHTML=(g&&g.thumb?`<img class="thumb" src="${g.thumb}" alt="">`:'')+`${name}<small>${g?g.style+' • full guide in app':'Tap for TFT Academy guide'}</small>`;
+      const b=document.createElement('button');
+      if(g){
+        const keyItems=[...new Set(g.board.flatMap(u=>u[2]))].slice(0,3);
+        b.className='crow';
+        b.innerHTML=`<div class="crowtop"><span class="cname">${name}</span><span class="citems">${keyItems.map(i=>`<img class="it" src="items/${i}.webp" alt="">`).join('')}</span></div><div class="cstrip">${g.board.map(u=>`<img class="ch" src="units/${u[1]}" alt="${u[0]}">`).join('')}</div><small>${g.style} • full guide in app</small>`;
+      }else{
+        b.className='prow';
+        b.innerHTML=`<span class="cname">${name}</span><span class="chev">›</span>`;
+      }
       b.onclick=()=>openComp(name,tier,slug);
       grid.appendChild(b);
     });
@@ -117,16 +149,31 @@ function render(filter=""){
   });
   if(!list.children.length) list.innerHTML='<p style="color:var(--muted)">No comp matches your search.</p>';
 }
+function showMini(name,tier,g){
+  const keyItems=[...new Set(g.board.flatMap(u=>u[2]))].slice(0,3);
+  const m=document.getElementById('mini');
+  m.innerHTML=`<div class="crowtop"><span class="badge ${tier}">${tier}</span><span class="cname">${name}</span><span class="citems">${keyItems.map(i=>`<img class="it" src="items/${i}.webp" alt="">`).join('')}</span>${g.teamcode?`<button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')">📋</button>`:''}<button class="xBtn" onclick="hideMini()">✕</button></div><div class="cstrip">${g.board.map(u=>`<img class="ch" src="units/${u[1]}" alt="${u[0]}">`).join('')}</div>`;
+  m.className='on';
+  document.body.classList.add('miniMode');
+  if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(true);
+}
+function hideMini(){
+  document.getElementById('mini').className='';
+  document.body.classList.remove('miniMode');
+  if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(false);
+}
 function openComp(name,tier,slug){
   const g=GUIDES[slug];
+  if(IN_OVERLAY&&g){showMini(name,tier,g);return;}
   document.getElementById('dTitle').textContent=name;
   document.getElementById('dMeta').innerHTML=`${tier} Tier • Set 19 • Patch 18.7 `+(g&&g.hard?'• <span class="diff">HARD — Fast 9</span>':'');
   const tile=([n,f,items])=>`<div class="bunit"><img class="u" src="units/${f}" alt="${n}"><span class="nm">${n}</span><div class="bitems">${(items||[]).map(i=>`<img src="items/${i}.webp" alt="">`).join('')}</div></div>`;
   const sec=(title,arr)=>arr?`<h4>${title}</h4><div class="board">${arr.map(tile).join('')}</div>`:'';
-  const hexb=(pos)=>`<div class="hexboard">${pos.map((row,ri)=>`<div class="hrow${ri%2?' off':''}">${row.map((c,ci)=>{const coord=String.fromCharCode(65+ri)+(ci+1);return `<div class="hcell">${c?`<div class="hex"><div class="in"><img src="units/${c[1]}" alt="${c[0]}"></div><span class="coord">${coord}</span></div>`:`<div class="hex"><div class="in"><span class="ecoord">${coord}</span></div></div>`}</div>`}).join('')}</div>`).join('')}</div>`;
-  const tcHtml=g&&g.teamcode?`<div class="tcHead"><span>Team Code</span><button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')" title="Copy team code">📋</button></div>` :'';
-  const boardHtml=g?tcHtml+sec('Final Board',g.board)+(g.pos?`<h4>Positioning</h4>`+hexb(g.pos):'')+sec('Early Units',g.early)+sec('Flex Units',g.flex):'';
-  document.getElementById('dBody').innerHTML=boardHtml+(g?g.body:`<p>No in-app guide for this comp yet. Tap below to open its full guide on TFT Academy.</p>`);
+  const hexb=(pos)=>`<div class="hexboard">${pos.map((row,ri)=>`<div class="hrow${ri%2?' off':''}">${row.map((c,ci)=>{const coord=String.fromCharCode(65+ri)+(ci+1);return `<div class="hcell">${c?`<div class="hex"><div class="in"><img src="units/${c[1]}" alt="${c[0]}"></div><span class="coord">${coord}</span></div>`:`<div class="hex"><div class="in"><span class="ecoord">${coord}</span></div></div>`}</div>`}).join('')}</div>`).join('')}</di>`;
+  const tcHtml=g&&g.teamcode?`<div class="tcHead"><span>Team Code</span><button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')" title="Copy team code">📋</button></div>`:'';
+  const subsHtml=SUBS[slug]?`<h4>Sub Comps</h4>`+SUBS[slug].map(([n,t,s])=>`<a class="subrow" href="${BASE}${s}" target="_blank" rel="noopener"><span class="badge ${t}">${t}</span><span class="cname">${n}</span><span class="chev">›</span></a>`).join(''):'';
+  const boardHtml=g?tcHtml+subsHtml+sec('Final Board',g.board)+(g.pos?`<h4>Positioning</h4>`+hexb(g.pos):'')+sec('Early Units',g.early)+sec('Flex Units',g.flex):'';
+  document.getElementById('dBody').innerHTML=boardHtml+(g?g.body:subsHtml+`<p>No in-app guide for this comp yet. Tap below to open its full guide on TFT Academy.</p>`);
   document.getElementById('dLink').href=BASE+slug;
   document.getElementById('d').showModal();
 }
