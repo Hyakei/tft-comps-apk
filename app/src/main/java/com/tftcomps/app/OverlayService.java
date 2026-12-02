@@ -238,7 +238,67 @@ public class OverlayService extends Service {
     }
 
     private void buildPanel() {
-        panel = new LinearLayout(this);
+        // In mini mode the window drags NATIVELY from the mini bar's grip
+        // zone (left part of the title row): the old JS-bridge drag lagged
+        // and stuttered behind the finger. Drags are intercepted once they
+        // pass a small slop, so taps and the bar's buttons still work.
+        panel = new LinearLayout(this) {
+            private float dragStartX, dragStartY;
+            private int dragWinX, dragWinY;
+            private boolean dragCandidate, dragging;
+
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (!miniActive) {
+                    return super.onInterceptTouchEvent(ev);
+                }
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        dragCandidate = ev.getX() < getWidth() * 0.32f && ev.getY() < dp(52);
+                        dragging = false;
+                        dragStartX = ev.getRawX();
+                        dragStartY = ev.getRawY();
+                        if (panelParams != null) {
+                            dragWinX = panelParams.x;
+                            dragWinY = panelParams.y;
+                        }
+                        return false;
+                    case MotionEvent.ACTION_MOVE:
+                        if (dragCandidate && !dragging
+                                && (Math.abs(ev.getRawX() - dragStartX) > dp(6)
+                                || Math.abs(ev.getRawY() - dragStartY) > dp(6))) {
+                            dragging = true;
+                            return true;
+                        }
+                        return false;
+                    default:
+                        return false;
+                }
+            }
+
+            @Override
+            public boolean onTouchEvent(MotionEvent ev) {
+                if (dragging) {
+                    switch (ev.getActionMasked()) {
+                        case MotionEvent.ACTION_MOVE:
+                            panelParams.x = dragWinX + Math.round(ev.getRawX() - dragStartX);
+                            panelParams.y = dragWinY + Math.round(ev.getRawY() - dragStartY);
+                            if (panelShown) {
+                                wm.updateViewLayout(this, panelParams);
+                            }
+                            return true;
+                        case MotionEvent.ACTION_UP:
+                        case MotionEvent.ACTION_CANCEL:
+                            dragging = false;
+                            dragCandidate = false;
+                            return true;
+                        default:
+                            return true;
+                    }
+                }
+                return super.onTouchEvent(ev);
+            }
+        };
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(0xFF14161D);
 
