@@ -66,7 +66,7 @@
   #mini.on{display:block}
   #mini .cstrip{margin-top:6px}
   #mini .crowtop{align-items:center;gap:8px}
-  #mini .cname{font-size:14.5px}
+  #mini .cname{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #mini .grip{color:#5b6480;font-size:17px;line-height:1;padding:4px 1px;touch-action:none}
   #mini .mbtns{margin-left:auto;display:flex;gap:6px;align-items:center}
   #mini .mbtns .tcIcon{padding:3px 9px;font-size:13px}
@@ -206,7 +206,7 @@ function render(filter=""){
 function showMini(name,tier,g,slug){
   CUR={name,tier,slug};
   const m=document.getElementById('mini');
-  m.innerHTML=`<div class="crowtop"><span class="grip" id="miniGrip">⠿</span><span class="badge ${tier}">${tier}</span><span class="cname">${name}</span><span class="mbtns"><button class="xBtn" onclick="expandGuide()" title="Open full guide"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f2f4f8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 13 11"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/></svg></button>${g.teamcode?`<button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')">📋</button>`:''}<button class="xBtn" onclick="miniToList()" title="Back to comp list">☰</button></span></div><div class="cstrip">${hexStrip(g.board)}</div>`;
+  m.innerHTML=`<div class="crowtop"><span class="grip" id="miniGrip">⠿</span><span class="badge ${tier}">${tier}</span><span class="cname">${name}</span><span class="mbtns"><button class="xBtn" onclick="expandGuide()" title="Open full guide"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f2f4f8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 13 11"/><path d="M10 20H4v-6"/><path d="M4 20l7-7"/></svg></button>${g.teamcode?`<button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')">📋</button>`:''}<button class="xBtn" onclick="miniToList()" title="Back to comp list">☰</button><button class="xBtn" onclick="miniMinimize()" title="Minimize to bubble">—</button></span></div><div class="cstrip">${hexStrip(g.board)}</div>`;
   m.className='on';
   const grip=document.getElementById('miniGrip');
   if(grip&&window.AndroidBridge&&AndroidBridge.moveBy){
@@ -238,6 +238,7 @@ function hideMini(){
   if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(false);
 }
 function miniToList(){ hideMini(); if(window.scrollTo)window.scrollTo(0,0); }
+function miniMinimize(){ if(window.AndroidBridge&&AndroidBridge.collapsePanel)AndroidBridge.collapsePanel(); }
 function openComp(name,tier,slug){
   const g=GUIDES[slug];
   if(IN_OVERLAY&&g&&!GUIDE_OPEN){showMini(name,tier,g,slug);return;}

@@ -273,8 +273,8 @@ public class OverlayService extends Service {
                     }
                     android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
                     if (mini) {
-                        panelParams.width = (int) (dm.widthPixels * 0.92);
-                        panelParams.height = dp(128);
+                        panelParams.width = (int) (dm.widthPixels * 0.80);
+                        panelParams.height = dp(100);
                     } else {
                         panelParams.width = (int) (dm.widthPixels * 0.86);
                         panelParams.height = (int) (dm.heightPixels * 0.60);
@@ -307,6 +307,11 @@ public class OverlayService extends Service {
                 }
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
                         Toast.makeText(OverlayService.this, "Team code copied", Toast.LENGTH_SHORT).show());
+            }
+
+            @JavascriptInterface
+            public void collapsePanel() {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> hidePanel());
             }
         }, "AndroidBridge");
         web.loadUrl("file:///android_asset/index.html?overlay=1");
