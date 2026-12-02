@@ -60,7 +60,7 @@
   .thumb{width:46px;height:46px;border-radius:9px;float:right;margin-left:8px;border:1px solid #39415c}
   .board{display:flex;flex-wrap:wrap;gap:9px;margin:8px 0 2px}
   .bunit{width:64px;text-align:center}
-  .lvlup{display:flex;flex-wrap:wrap;gap:9px;align-items:flex-start;background:#171a21;border:1px solid #262b38;border-radius:12px;padding:10px 12px;margin:2px 0 4px}
+  .lvlup{display:flex;flex-wrap:wrap;gap:9px;align-items:flex-start;background:#171a21;border:1px solid #262b38;border-radius:12px;padding:10px 12px;margin:14px 0 4px}
   .lvplus{width:22px;height:22px;border-radius:50%;background:#3a3f4d;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex:none;margin-top:18px}
   .lvpill{position:absolute;top:-6px;right:-4px;background:#3a3f4d;color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:99px;border:1px solid #4a5064;z-index:6}
   .bunit .u{width:60px;height:60px;border-radius:12px;border:2px solid #39415c;background:var(--card2)}
@@ -73,6 +73,8 @@
   .hcell{grid-column:span 2}
   .hrow.off .hcell:first-child{grid-column:2/span 2}
   .hex{position:relative;width:100%;aspect-ratio:1;clip-path:polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%);background:#17191f}
+  .hex.emp{background:#46506b}
+  .hex.emp .in{width:90%;height:90%;background:#222839}
   .hex .in{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:85%;height:85%;clip-path:polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%);background:#0d1017;display:flex;align-items:center;justify-content:center;overflow:hidden}
   .hex .in img{width:100%;height:100%;object-fit:cover;display:block}
   .hcell{position:relative}
@@ -198,7 +200,7 @@ function openComp(name,tier,slug){
   const tile=([n,f,items,cost])=>`<div class="fcell big"><div class="hex" style="background:${COSTC[cost]||'#acacac'}"><div class="in"><img src="units/${f}" alt="${n}"></div></div>${(items&&items.length)?`<div class="hitems">${items.map(i=>`<img src="items/${i}.webp" alt="">`).join('')}</div>`:''}<div class="fname">${n}</div></div>`;
   const sec=(title,arr)=>arr?`<h4>${title}</h4><div class="board">${arr.map(tile).join('')}</div>`:'';
   const COSTC={0:'#acacac',1:'#acacac',2:'#22c55e',3:'#0090ff',4:'#a855f7',5:'#eab308',6:'linear-gradient(180deg, rgba(213,68,183,1) 0%, rgba(252,244,196,1) 50%, rgba(240,237,249,1) 100%)',7:'#add8e6',8:'#eab308',11:'#eab308'};
-  const hexb=(pos)=>`<div class="hexboard${SHOW_NAMES?' names-on':''}">${pos.map((row,ri)=>`<div class="hrow${ri%2?' off':''}">${row.map((c,ci)=>{const coord=String.fromCharCode(65+ri)+(ci+1);return `<div class="hcell">${c?`<div class="hex" style="background:${COSTC[c[3]]||'#acacac'}"><div class="in"><img src="units/${c[1]}" alt="${c[0]}"></div></div>${(c[2]&&c[2].length)?`<div class="hitems">${c[2].map(i=>`<img src="items/${i}.webp" alt="">`).join('')}</div>`:''}<div class="hname">${c[0]}</div>`:`<div class="hex"></div>`}</div>`}).join('')}</div>`).join('')}</div>`;
+  const hexb=(pos)=>`<div class="hexboard${SHOW_NAMES?' names-on':''}">${pos.map((row,ri)=>`<div class="hrow${ri%2?' off':''}">${row.map((c,ci)=>{const coord=String.fromCharCode(65+ri)+(ci+1);return `<div class="hcell">${c?`<div class="hex" style="background:${COSTC[c[3]]||'#acacac'}"><div class="in"><img src="units/${c[1]}" alt="${c[0]}"></div></div>${(c[2]&&c[2].length)?`<div class="hitems">${c[2].map(i=>`<img src="items/${i}.webp" alt="">`).join('')}</div>`:''}<div class="hname">${c[0]}</div>`:`<div class="hex emp"><div class="in"></div></div>`}</div>`}).join('')}</div>`).join('')}</div>`;
   const tcHtml=g&&g.teamcode?`<div class="tcHead"><span>Team Code</span><button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')" title="Copy team code">📋</button></div>`:'';
   const augHtml=g&&g.reqaug?`<div class="tcHead"><img class="augIco" src="augments/${g.reqaug[0]}.webp" alt=""><span>Required Augment: ${g.reqaug[1]}</span></div>`:'';
   let fam=null;
