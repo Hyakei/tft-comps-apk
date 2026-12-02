@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TFT Academy Comps — Set 19 Patch 18.7</title>
+<style>
+  :root{--bg:#0f1117;--card:#1a1e2a;--card2:#222839;--text:#f2f4f8;--muted:#9aa3b5;--accent:#c8aa6e;
+    --s:#ff7f8a;--a:#ffc46b;--b:#7fd08c;--c:#6bb8ff;--x:#c792ff}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{position:sticky;top:0;background:rgba(15,17,23,.95);padding:16px 16px 10px;border-bottom:1px solid #262c3d;z-index:5}
+  h1{font-size:20px;margin:0} .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  input{width:100%;margin-top:12px;padding:12px;border-radius:10px;border:1px solid #303850;background:var(--card);color:var(--text);font-size:15px}
+  main{padding:14px 14px 32px;max-width:720px;margin:0 auto}
+  .tier{margin-top:20px} .tier h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 10px}
+  .badge{display:inline-flex;min-width:30px;height:30px;padding:0 8px;align-items:center;justify-content:center;border-radius:8px;font-weight:800;color:#111}
+  .S{background:var(--s)} .A{background:var(--a)} .B{background:var(--b)} .C{background:var(--c)} .X{background:var(--x)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .comp{background:var(--card);border:1px solid #2a3147;border-radius:12px;padding:14px;text-align:left;color:var(--text);font-size:15px;font-weight:600;width:100%}
+  .comp small{display:block;color:var(--muted);font-weight:400;margin-top:4px;font-size:12px}
+  .comp:active{background:var(--card2)}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
+  a{color:var(--accent)}
+  dialog{border:none;border-radius:16px 16px 0 0;padding:0;width:100%;max-width:720px;margin:auto auto 0;background:var(--card);color:var(--text);max-height:88vh}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  .sheet{padding:20px;overflow-y:auto;max-height:88vh}
+  .sheet h3{margin:0 24px 4px 0;font-size:19px} .sheet h4{margin:16px 0 6px;font-size:15px;color:var(--accent)}
+  .sheet p,.sheet li{font-size:14px;line-height:1.55;color:#dde2ec}
+  .close{float:right;background:var(--card2);color:var(--text);border:1px solid #39415c;border-radius:8px;padding:6px 10px}
+  .btn{display:inline-block;margin-top:14px;background:var(--accent);color:#111;font-weight:700;padding:11px 14px;border-radius:10px;text-decoration:none}
+  .diff{font-size:12px;color:#111;background:var(--s);border-radius:6px;padding:2px 7px;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏆 TFT Academy Comps</h1>
+  <div class="sub">Set 19 &bull; Patch 18.7 &bull; Source: tftacademy.com/tierlist/comps</div>
+  <input id="q" type="search" placeholder="Search a comp… e.g. Ahri, Viego, Reroll">
+</header>
+<main id="list"></main>
+<footer>Data from <a href="https://tftacademy.com/tierlist/comps">TFT Academy</a>. This is an unofficial companion app. Tap a comp for its guide.</footer>
+
+<dialog id="d"><div class="sheet">
+  <button class="close" onclick="document.getElementById('d').close()">✕</button>
+  <h3 id="dTitle"></h3><div id="dMeta" class="sub"></div><div id="dBody"></div>
+  <a class="btn" id="dLink" href="#" target="_blank" rel="noopener">Open full guide on TFT Academy ↗</a>
+</div></dialog>
+
+<script>
+const BASE="https://tftacademy.com/tierlist/comps/";
+const GUIDES={
+ "set-19-foxtrot-ahri":{style:"Choreographer Jazz Ahri",body:`
+   <h4>Stage 2</h4><p>Open with any upgraded AP opener and slam items for Ahri / Mel. If you hit a good Ahri or Mel collab, it may be worth fielding for Sona later.</p>
+   <h4>Stage 3</h4><p>Add more Arcanists and frontline as you level up. This comp doesn't need any 1 or 2 costs in the end game, so slam flexibly and sell them later.</p>
+   <h4>Stage 4 — Level 8 rolldown</h4><p>Level to 8 and roll for Ahri 2, Leona 2, and Mel. Once stable, push 9 for Smeech. Save a Viego on bench for post-Smeech.</p>
+   <h4>Level 9 cap</h4><p>Viego only goes in on 9 after you unlock Smeech. On level 8, play a different Jazz unit or another Choreographer. Rakan and Sona are the mega max cap of the board.</p>`},
+ "set-19-goth-baddie":{style:"EDM Zeri Vi Jazz — Fast 9",hard:true,body:`
+   <h4>Augments</h4><p>Econ / late-game: Carve a Path, Luxury Subscription, Birthday Reunion, Birthday Present, Late Game Specialist, Late Game Scaling, Duo Queue, Level Up.</p>
+   <h4>Items</h4><p>Item priority: Spear of Shojin. Components: B.F. Sword &gt; Sparring Gloves &gt; Recurve Bow. Zeri: Shojin / Infinity Edge / Last Whisper. Vi: Sterak's Gage / Bloodthirster. Mundo (scaled tank): Warmog's Armor / Dragon's Claw / Bramble Vest. Nunu holds utility / mana items.</p>
+   <h4>Stage 2</h4><p>Play for win streak around 2-star upgraded units. Slam anything usable, heavy priority on Sword components.</p>
+   <h4>Stage 3</h4><p>Maintain your win streak. Goal: get to Stage 4 healthy and trade HP while skipping level 8. Look for econ augments to early level, or item augments.</p>
+   <h4>Stage 4 — Fast 9</h4><p>If healthy, sac Stage 4 and push level 9 by 5-1 / 5-2, aiming for around 70+ gold for the rolldown. Look for 9 traits to unlock Smeech.</p>
+   <h4>Frontline</h4><p>Tank with Leona or Galio 2 until you scale Mundo 2 with max HP. Use Gragas + any Heartsteel / R&amp;B unit to unlock Smeech at 9.</p>`}
+};
+const TIERS=[
+ ["S",[["Foxtrot Ahri","set-19-foxtrot-ahri"],["Goth Baddie","set-19-goth-baddie"]]],
+ ["A",[["Ionic Spazz","set-19-ionic-spazz"],["K/DA Reroll","set-19-kda-reroll"],["Hyperpop Reroll","set-19-hyperpop-reroll"],["AD Juggs Vayne","set-19-ad-juggs-vayne"],["Pentakayle","set-19-pentakayle"],["Jhin Flex","set-19-jhin-flex"],["Beach Rock","set-19-beach-rock"]]],
+ ["B",[["Ionic Spark","set-19-ionic-spark"],["Backstage Access","set-19-backstage-access"],["Slayer Viego","set-19-slayer-viego"],["Sad Sax","set-19-sad-sax"],["Renata Guards","set-19-renata-guards"],["Draven Viego","set-19-draven-viego"],["Malzahar Prodigy","set-19-malzahar-prodigy"],["Lucian Ez","set-19-lucian-ez"],["Heartsteel","set-19-heartsteel"],["Firestarter","set-19-firestarter"]]],
+ ["C",[["Samira Qiyana","set-19-samira-qiyana"],["Gu Damage","set-19-gu-damage"],["Kaynarina","set-19-kaynarina"],["Senna Steel","set-19-senna-steel"],["Ashe Reroll","set-19-ashe-reroll"],["Jugg Karthus","set-19-jugg-karthus"]]]
+];
+const list=document.getElementById('list');
+function render(filter=""){
+  list.innerHTML="";
+  TIERS.forEach(([tier,comps])=>{
+    const shown=comps.filter(([n])=>n.toLowerCase().includes(filter.toLowerCase()));
+    if(!shown.length) return;
+    const sec=document.createElement('section'); sec.className='tier';
+    sec.innerHTML=`<h2><span class="badge ${tier}">${tier}</span> Tier</h2>`;
+    const grid=document.createElement('div'); grid.className='grid';
+    shown.forEach(([name,slug])=>{
+      const g=GUIDES[slug];
+      const b=document.createElement('button'); b.className='comp';
+      b.innerHTML=`${name}<small>${g?g.style+' • full guide in app':'Tap for TFT Academy guide'}</small>`;
+      b.onclick=()=>openComp(name,tier,slug);
+      grid.appendChild(b);
+    });
+    sec.appendChild(grid); list.appendChild(sec);
+  });
+  if(!list.children.length) list.innerHTML='<p style="color:var(--muted)">No comp matches your search.</p>';
+}
+function openComp(name,tier,slug){
+  const g=GUIDES[slug];
+  document.getElementById('dTitle').textContent=name;
+  document.getElementById('dMeta').innerHTML=`${tier} Tier • Set 19 • Patch 18.7 `+(g&&g.hard?'• <span class="diff">HARD — Fast 9</span>':'');
+  document.getElementById('dBody').innerHTML=g?g.body:`<p>No in-app guide for this comp yet. Tap below to open its full guide on TFT Academy.</p>`;
+  document.getElementById('dLink').href=BASE+slug;
+  document.getElementById('d').showModal();
+}
+document.getElementById('q').addEventListener('input',e=>render(e.target.value));
+render();
+</script>
+</body>
+</html>
