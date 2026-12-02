@@ -45,6 +45,36 @@ public class OverlayService extends Service {
     private WebView webView;
     private boolean bubbleAttached = false;
     private boolean miniActive = false;
+    private String curMode = "list";
+
+    // Sizes the panel window for the page's current mode. The list is a
+    // compact corner panel (LoLCHESS-style) in landscape, the guide keeps
+    // the large readable size, and the mini bar is a slim strip.
+    private void applyMode(String mode) {
+        curMode = mode;
+        miniActive = "mini".equals(mode);
+        if (handle != null) {
+            handle.setVisibility(miniActive ? View.GONE : View.VISIBLE);
+        }
+        if (panelParams == null) {
+            return;
+        }
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        boolean land = dm.widthPixels > dm.heightPixels;
+        if (miniActive) {
+            panelParams.width = (int) (dm.widthPixels * (land ? 0.52 : 0.80));
+            panelParams.height = dp(100);
+        } else if ("list".equals(mode)) {
+            panelParams.width = (int) (dm.widthPixels * (land ? 0.46 : 0.88));
+            panelParams.height = (int) (dm.heightPixels * (land ? 0.82 : 0.62));
+        } else {
+            panelParams.width = (int) (dm.widthPixels * 0.86);
+            panelParams.height = (int) (dm.heightPixels * 0.60);
+        }
+        if (panelShown && panel != null) {
+            wm.updateViewLayout(panel, panelParams);
+        }
+    }
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -171,6 +201,7 @@ public class OverlayService extends Service {
             buildPanel();
         }
         if (!panelShown) {
+            applyMode(curMode);
             // The bubble must not overlap the panel (it used to cover the
             // mini bar's badge and first hex); it comes back on collapse.
             if (bubble != null && bubbleAttached) {
@@ -264,24 +295,17 @@ public class OverlayService extends Service {
                     if (panel == null || panelParams == null) {
                         return;
                     }
-                    miniActive = mini;
-                    // Mini mode shows ONLY the mini bar: the native handle
-                    // bar goes away, and the whole window height belongs to
-                    // the bar (with the handle it clipped the hex strip).
-                    if (handle != null) {
-                        handle.setVisibility(mini ? View.GONE : View.VISIBLE);
+                    applyMode(mini ? "mini" : "guide");
+                });
+            }
+
+            @JavascriptInterface
+            public void setMode(String mode) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    if (panel == null || panelParams == null) {
+                        return;
                     }
-                    android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-                    if (mini) {
-                        panelParams.width = (int) (dm.widthPixels * 0.80);
-                        panelParams.height = dp(100);
-                    } else {
-                        panelParams.width = (int) (dm.widthPixels * 0.86);
-                        panelParams.height = (int) (dm.heightPixels * 0.60);
-                    }
-                    if (panelShown) {
-                        wm.updateViewLayout(panel, panelParams);
-                    }
+                    applyMode(mode);
                 });
             }
 
@@ -318,8 +342,10 @@ public class OverlayService extends Service {
         panel.addView(web, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.86);
-        int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.60);
+        android.util.DisplayMetrics dm0 = getResources().getDisplayMetrics();
+        boolean land0 = dm0.widthPixels > dm0.heightPixels;
+        int w = (int) (dm0.widthPixels * (land0 ? 0.46 : 0.88));
+        int h = (int) (dm0.heightPixels * (land0 ? 0.82 : 0.62));
         panelParams = new WindowManager.LayoutParams(
                 w, h, overlayType(), 0, PixelFormat.TRANSLUCENT);
         panelParams.gravity = Gravity.TOP | Gravity.START;

@@ -75,6 +75,15 @@
   .xBtn{background:var(--card2);color:var(--text);border:1px solid #39415c;border-radius:8px;padding:5px 10px;font-size:13px}
   body.miniMode header,body.miniMode main,body.miniMode footer{display:none}
   body.ovl header{display:none}
+  body.ovl main{padding:10px 10px 24px}
+  body.ovl .tier h2{font-size:13px;margin:10px 2px 6px}
+  body.ovl .crow{padding:8px 10px;border-radius:12px}
+  body.ovl .crow .rhex.big{display:none}
+  body.ovl .crow .chips{display:none}
+  body.ovl .crow .cname{font-size:13.5px}
+  body.ovl .crow .cstyle{font-size:11px}
+  body.ovl .crow .cstrip{margin-top:6px;gap:3px}
+  body.ovl .prow{padding:9px 10px}
   footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
   a{color:var(--accent)}
   dialog{border:none;border-radius:16px 16px 0 0;padding:0;width:100%;max-width:720px;margin:auto auto 0;background:var(--card);color:var(--text);max-height:88vh}
@@ -157,7 +166,8 @@
 <script>
 const BASE="https://tftacademy.com/tierlist/comps/";
 const IN_OVERLAY=new URLSearchParams(location.search).has('overlay');
-if(IN_OVERLAY){document.body.classList.add('ovl');}
+function setMode(m){ if(window.AndroidBridge&&AndroidBridge.setMode)AndroidBridge.setMode(m); else if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(m==='mini'); }
+if(IN_OVERLAY){document.body.classList.add('ovl'); setMode('list');}
 const TIERC={S:'#FE3E4B',A:'#ff8d1b',B:'#f2e82f',C:'#b7ff3b',X:'#12ffdd'};
 const RINGC={0:'#acacac',1:'#acacac',2:'#22c55e',3:'#0090ff',4:'#a855f7',5:'#eab308',6:'#e879c6',7:'#add8e6',8:'#eab308',11:'#eab308'};
 const hexStrip=board=>board.map(u=>`<span class="rhex" style="background:${RINGC[u[3]]||'#acacac'}"><span class="rin"><img src="units/${u[1]}" alt="${u[0]}"></span></span>`).join('');
@@ -216,14 +226,14 @@ function showMini(name,tier,g,slug){
   }
   m.onclick=e=>{ if(e.target.closest('button')||e.target.closest('.grip'))return; expandGuide(); };
   document.body.classList.add('miniMode');
-  if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(true);
+  setMode('mini');
 }
 function expandGuide(){
   if(!CUR)return;
   GUIDE_OPEN=true;
   document.getElementById('mini').className='';
   document.body.classList.remove('miniMode');
-  if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(false);
+  setMode('guide');
   openComp(CUR.name,CUR.tier,CUR.slug);
 }
 document.getElementById('d').addEventListener('close',()=>{
@@ -235,7 +245,7 @@ document.getElementById('d').addEventListener('close',()=>{
 function hideMini(){
   document.getElementById('mini').className='';
   document.body.classList.remove('miniMode');
-  if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(false);
+  setMode('list');
 }
 function miniToList(){ hideMini(); if(window.scrollTo)window.scrollTo(0,0); }
 function miniMinimize(){ if(window.AndroidBridge&&AndroidBridge.collapsePanel)AndroidBridge.collapsePanel(); }
