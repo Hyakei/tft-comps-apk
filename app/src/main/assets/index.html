@@ -205,7 +205,7 @@ function render(filter=""){
 function showMini(name,tier,g,slug){
   CUR={name,tier,slug};
   const m=document.getElementById('mini');
-  m.innerHTML=`<div class="crowtop"><span class="grip" id="miniGrip">⠿</span><span class="badge ${tier}">${tier}</span><span class="cname">${name}</span><span class="mbtns"><button class="xBtn" onclick="expandGuide()" title="Open full guide">⤢</button>${g.teamcode?`<button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')">📋</button>`:''}<button class="xBtn" onclick="hideMini()">✕</button></span></div><div class="cstrip">${hexStrip(g.board)}</div>`;
+  m.innerHTML=`<div class="crowtop"><span class="grip" id="miniGrip">⠿</span><span class="badge ${tier}">${tier}</span><span class="cname">${name}</span><span class="mbtns"><button class="xBtn" onclick="expandGuide()" title="Open full guide">⤢</button>${g.teamcode?`<button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')">📋</button>`:''}<button class="xBtn" onclick="miniToList()" title="Back to comp list">☰</button></span></div><div class="cstrip">${hexStrip(g.board)}</div>`;
   m.className='on';
   const grip=document.getElementById('miniGrip');
   if(grip&&window.AndroidBridge&&AndroidBridge.moveBy){
@@ -236,6 +236,7 @@ function hideMini(){
   document.body.classList.remove('miniMode');
   if(window.AndroidBridge&&AndroidBridge.setMini)AndroidBridge.setMini(false);
 }
+function miniToList(){ hideMini(); if(window.scrollTo)window.scrollTo(0,0); }
 function openComp(name,tier,slug){
   const g=GUIDES[slug];
   if(IN_OVERLAY&&g&&!GUIDE_OPEN){showMini(name,tier,g,slug);return;}

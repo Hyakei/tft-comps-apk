@@ -276,8 +276,8 @@ public class OverlayService extends Service {
                         panelParams.width = (int) (dm.widthPixels * 0.92);
                         panelParams.height = dp(128);
                     } else {
-                        panelParams.width = (int) (dm.widthPixels * 0.94);
-                        panelParams.height = (int) (dm.heightPixels * 0.72);
+                        panelParams.width = (int) (dm.widthPixels * 0.86);
+                        panelParams.height = (int) (dm.heightPixels * 0.60);
                     }
                     if (panelShown) {
                         wm.updateViewLayout(panel, panelParams);
@@ -313,8 +313,8 @@ public class OverlayService extends Service {
         panel.addView(web, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.94);
-        int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.72);
+        int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.86);
+        int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.60);
         panelParams = new WindowManager.LayoutParams(
                 w, h, overlayType(), 0, PixelFormat.TRANSLUCENT);
         panelParams.gravity = Gravity.TOP | Gravity.START;
