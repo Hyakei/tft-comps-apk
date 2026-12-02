@@ -199,10 +199,10 @@ public class OverlayService extends Service {
     private TextView handleButton(String text) {
         TextView v = new TextView(this);
         v.setText(text);
-        v.setTextColor(0xFFF2F4F8);
-        v.setTextSize(16);
+        v.setTextColor(0xFFC6CCDC);
+        v.setTextSize(13);
         v.setGravity(Gravity.CENTER);
-        v.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(40)));
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(26)));
         return v;
     }
 
@@ -213,14 +213,16 @@ public class OverlayService extends Service {
 
         handle = new LinearLayout(this);
         handle.setOrientation(LinearLayout.HORIZONTAL);
-        handle.setBackgroundColor(0xFF222839);
+        handle.setBackgroundColor(0xEB222839);
         handle.setGravity(Gravity.CENTER_VERTICAL);
 
+        // Ultra-minimal strip: just a grip hint on the left, collapse and
+        // close on the right. The whole strip is the drag target.
         TextView title = new TextView(this);
-        title.setText("  TFT Comps — drag to move");
-        title.setTextColor(0xFFF2F4F8);
-        title.setTextSize(13);
-        title.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
+        title.setText("  ⠿");
+        title.setTextColor(0xFF8B93A7);
+        title.setTextSize(12);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, dp(26), 1f));
 
         TextView collapse = handleButton("—");
         collapse.setOnClickListener(v -> hidePanel());
