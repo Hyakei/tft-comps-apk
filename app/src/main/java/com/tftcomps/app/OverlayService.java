@@ -209,8 +209,9 @@ public class OverlayService extends Service {
             }
 
             @JavascriptInterface
-            public void copyCode(String text) {
+            public void setMini(boolean mini) { new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> { if (panel == null || panelParams == null) { return; } android.util.DisplayMetrics dm = getResources().getDisplayMetrics(); if (mini) { panelParams.width = (int) (dm.widthPixels * 0.92); panelParams.height = dp(128); } else { panelParams.width = (int) (dm.widthPixels * 0.94); panelParams.height = (int) (dm.heightPixels * 0.72); } if (panelShown) { wm.updateViewLayout(panel, panelParams); } }); } @JavascriptInterface public void copyCode(String text) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                
                 if (cm != null) {
                     cm.setPrimaryClip(ClipData.newPlainText("team code", text));
                 }
@@ -218,7 +219,7 @@ public class OverlayService extends Service {
                         Toast.makeText(OverlayService.this, "Team code copied", Toast.LENGTH_SHORT).show());
             }
         }, "AndroidBridge");
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl("file:///android_asset/index.html?overlay=1");
         panel.addView(web, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
