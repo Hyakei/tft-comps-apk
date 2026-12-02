@@ -157,7 +157,10 @@ function openComp(name,tier,slug){
   const sec=(title,arr)=>arr?`<h4>${title}</h4><div class="board">${arr.map(tile).join('')}</div>`:'';
   const hexb=(pos)=>`<div class="hexboard">${pos.map((row,ri)=>`<div class="hrow${ri%2?' off':''}">${row.map((c,ci)=>{const coord=String.fromCharCode(65+ri)+(ci+1);return `<div class="hcell">${c?`<div class="hex"><div class="in"><img src="units/${c[1]}" alt="${c[0]}"></div><span class="coord">${coord}</span></div>`:`<div class="hex"><div class="in"><span class="ecoord">${coord}</span></div></div>`}</div>`}).join('')}</div>`).join('')}</div>`;
   const tcHtml=g&&g.teamcode?`<div class="tcHead"><span>Team Code</span><button class="tcIcon" onclick="copyTeamCode('${g.teamcode}')" title="Copy team code">📋</button></div>`:'';
-  const subsHtml=SUBS[slug]?`<h4>Sub Comps</h4>`+SUBS[slug].map(([n,t,s])=>`<a class="subrow" href="#" onclick="openComp('${n.replace(/'/g,"\\'")}','${t}','${s}');return false"><span class="badge ${t}">${t}</span><span class="cname">${n}</span><span class="chev">›</span></a>`).join(''):'';
+  let fam=null;
+  if(SUBS[slug])fam=[[name,tier,slug],...SUBS[slug]];
+  else{for(const p in SUBS){if(SUBS[p].some(v=>v[2]===slug)){let pn=p,pt='';for(const [tt,cc] of TIERS){const f=cc.find(c=>c[1]===p);if(f){pn=f[0];pt=tt;break;}}fam=[[pn,pt,p],...SUBS[p]];break;}}}
+  const subsHtml=fam?`<h4>Sub Comps</h4>`+fam.filter(([, ,s])=>s!==slug).map(([n,t,s])=>`<a class="subrow" href="#" onclick="openComp('${n.replace(/'/g,"\\'")}','${t}','${s}');return false"><span class="badge ${t}">${t}</span><span class="cname">${n}</span><span class="chev">›</span></a>`).join(''):'';
   const boardHtml=g?tcHtml+subsHtml+sec('Final Board',g.board)+(g.pos?`<h4>Positioning</h4>`+hexb(g.pos):'')+sec('Early Units',g.early)+sec('Flex Units',g.flex):'';
   document.getElementById('dBody').innerHTML=boardHtml+(g?g.body:subsHtml+`<p>No in-app guide for this comp yet. Tap below to open its full guide on TFT Academy.</p>`);
   document.getElementById('dLink').href=BASE+slug;
