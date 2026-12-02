@@ -73,7 +73,7 @@
 <body>
 <header>
   <h1>🏆 TFT Academy Comps</h1>
-  <div class="sub">Set 19 &bull; Patch 18.7 &bull; Source: tftacademy.com/tierlist/comps</div>
+  <div class="sub">Set 19 &bull; <span id="patchLbl">Patch 18.7</span> &bull; Source: tftacademy.com/tierlist/comps</div>
   <input id="q" type="search" placeholder="Search a comp… e.g. Ahri, Viego, Reroll">
   <button id="floatBtn" onclick="if(window.AndroidBridge)AndroidBridge.toggleOverlay()">🪟 Floating mode — display over other apps</button>
 </header>
@@ -93,7 +93,7 @@
 <script>
 const BASE="https://tftacademy.com/tierlist/comps/";
 const IN_OVERLAY=new URLSearchParams(location.search).has('overlay');
-const GUIDES={
+let GUIDES={
  "set-19-foxtrot-ahri":{style:"Choreographer Jazz Ahri",thumb:"units/DA_Ahri19.webp",board:[["Galio","DA_Galio19.webp",[]],["K'Sante","DA_KSante19.webp",[]],["Swain","DA_Swain19.webp",[]],["Viego","DA_Viego19.webp",[]],["Garen","DA_Garen19.webp",[]],["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]]],early:[["Nidalee","DA_Nidalee19.webp",[]],["Lillia","DA_Lillia19.webp",[]],["Neeko","DA_Neeko19.webp",["DA_SpearOfShojin","DA_JeweledGauntlet"]],["Gragas","DA_Gragas19.webp",[]],["Ekko","DA_Ekko19.webp",[]]],flex:[["Viego","DA_Viego19.webp",[]],["Rakan","DA_Rakan19.webp",[]],["Syndra","DA_Syndra19.webp",[]]],pos:[[null,["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]],["Swain","DA_Swain19.webp",[]],["Galio","DA_Galio19.webp",[]],["Garen","DA_Garen19.webp",[]],["K'Sante","DA_KSante19.webp",[]]],[null,null,null,null,null,null,null],[["Viego","DA_Viego19.webp",[]],null,null,null,null,null,null],[["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],null,["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],null,null,null,null]],teamcode:"0240041142D4394013E941241942A000TFTSet19",body:`
    <h4>Stage 2</h4><p>Open with any upgraded AP opener and slam items for Ahri / Mel. If you hit a good Ahri or Mel collab, it may be worth fielding for Sona later.</p>
    <h4>Stage 3</h4><p>Add more Arcanists and frontline as you level up. This comp doesn't need any 1 or 2 costs in the end game, so slam flexibly and sell them later.</p>
@@ -107,7 +107,7 @@ const GUIDES={
    <h4>Stage 4 — Fast 9</h4><p>If healthy, sac Stage 4 and push level 9 by 5-1 / 5-2, aiming for around 70+ gold for the rolldown. Look for 9 traits to unlock Smeech.</p>
    <h4>Frontline</h4><p>Tank with Leona or Galio 2 until you scale Mundo 2 with max HP. Use Gragas + any Heartsteel / R&amp;B unit to unlock Smeech at 9.</p>`}
 };
-const SUBS={
+let SUBS={
  "set-19-foxtrot-ahri":[["Ahri Alune","S","set-19-ahri-alune"],["Ahri Yuumi","A","set-19-ahri-yuumi"]],
  "set-19-goth-baddie":[["Goth Vladdies","A","set-19-vlad-romance"]],
  "set-19-ad-juggs-vayne":[["Rock Idol","B","set-19-rock-idol"]],
@@ -115,7 +115,7 @@ const SUBS={
  "set-19-beach-rock":[["ReneGraves","B","set-19-graves-juggs"]],
  "set-19-draven-viego":[["Draven Kai'Sa","B","set-19-draven-kaisa"]]
 };
-const TIERS=[
+let TIERS=[
  ["S",[["Foxtrot Ahri","set-19-foxtrot-ahri"],["Goth Baddie","set-19-goth-baddie"]]],
  ["A",[["Ionic Spazz","set-19-ionic-spazz"],["K/DA Reroll","set-19-kda-reroll"],["Hyperpop Reroll","set-19-hyperpop-reroll"],["AD Juggs Vayne","set-19-ad-juggs-vayne"],["Pentakayle","set-19-pentakayle"],["Jhin Flex","set-19-jhin-flex"],["Beach Rock","set-19-beach-rock"]]],
  ["B",[["Backstage Access","set-19-backstage-access"],["Slayer Viego","set-19-slayer-viego"],["Sad Sax","set-19-sad-sax"],["Renata Guards","set-19-renata-guards"],["Draven Viego","set-19-draven-viego"],["Malzahar Prodigy","set-19-malzahar-prodigy"],["Lucian Ez","set-19-lucian-ez"],["Heartsteel","set-19-heartsteel"],["Ionic Spark","set-19-ionic-spark"],["Firestarter","set-19-firestarter"]]],
@@ -184,6 +184,15 @@ function copyTeamCode(code){
 document.getElementById('q').addEventListener('input',e=>render(e.target.value));
 document.getElementById('tcCopy').addEventListener('click',()=>copyTeamCode('0240041142D4394013E941241942A000TFTSet19'));
 render();
+  /* Live data sync: comp data lives in data.json in the GitHub repo.
+     On launch the app fetches it and swaps it in; the bundled copy above
+        is the offline fallback, so a patch update needs no new APK. */
+  const DATA_URL="https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/data.json";
+  if(window.fetch){fetch(DATA_URL+"?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(d=>{ 
+      if(d&&d.tiers&&d.guides){TIERS=d.tiers;GUIDES=d.guides;SUBS=d.subs||{}; 
+                                   if(d.patch)document.getElementById('patchLbl').textContent="Patch "+d.patch; 
+                                   render(document.getElementById('q').value||"");} }
+                    ).catch(()=>{});}
 </script>
 </body>
 </html>
