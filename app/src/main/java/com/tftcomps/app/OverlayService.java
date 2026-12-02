@@ -41,6 +41,10 @@ public class OverlayService extends Service {
     private LinearLayout panel;
     private WindowManager.LayoutParams panelParams;
     private boolean panelShown = false;
+    private LinearLayout handle;
+    private WebView webView;
+    private boolean bubbleAttached = false;
+    private boolean miniActive = false;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -66,8 +70,9 @@ public class OverlayService extends Service {
             wm.removeView(panel);
             panelShown = false;
         }
-        if (bubble != null) {
+        if (bubble != null && bubbleAttached) {
             wm.removeView(bubble);
+            bubbleAttached = false;
             bubble = null;
         }
         super.onDestroy();
@@ -150,6 +155,7 @@ public class OverlayService extends Service {
         bubbleParams.y = dp(160);
         bubble.setOnTouchListener(new DragTouch(bubbleParams, bubble, this::togglePanel));
         wm.addView(bubble, bubbleParams);
+        bubbleAttached = true;
     }
 
     private void togglePanel() {
@@ -165,6 +171,12 @@ public class OverlayService extends Service {
             buildPanel();
         }
         if (!panelShown) {
+            // The bubble must not overlap the panel (it used to cover the
+            // mini bar's badge and first hex); it comes back on collapse.
+            if (bubble != null && bubbleAttached) {
+                wm.removeView(bubble);
+                bubbleAttached = false;
+            }
             wm.addView(panel, panelParams);
             panelShown = true;
         }
@@ -172,8 +184,15 @@ public class OverlayService extends Service {
 
     private void hidePanel() {
         if (panelShown) {
+            if (miniActive && webView != null) {
+                webView.evaluateJavascript("hideMini()", null);
+            }
             wm.removeView(panel);
             panelShown = false;
+            if (bubble != null && !bubbleAttached) {
+                wm.addView(bubble, bubbleParams);
+                bubbleAttached = true;
+            }
         }
     }
 
@@ -192,7 +211,7 @@ public class OverlayService extends Service {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(0xFF14161D);
 
-        LinearLayout handle = new LinearLayout(this);
+        handle = new LinearLayout(this);
         handle.setOrientation(LinearLayout.HORIZONTAL);
         handle.setBackgroundColor(0xFF222839);
         handle.setGravity(Gravity.CENTER_VERTICAL);
@@ -214,6 +233,7 @@ public class OverlayService extends Service {
         panel.addView(handle);
 
         WebView web = new WebView(this);
+        webView = web;
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -242,6 +262,13 @@ public class OverlayService extends Service {
                     if (panel == null || panelParams == null) {
                         return;
                     }
+                    miniActive = mini;
+                    // Mini mode shows ONLY the mini bar: the native handle
+                    // bar goes away, and the whole window height belongs to
+                    // the bar (with the handle it clipped the hex strip).
+                    if (handle != null) {
+                        handle.setVisibility(mini ? View.GONE : View.VISIBLE);
+                    }
                     android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
                     if (mini) {
                         panelParams.width = (int) (dm.widthPixels * 0.92);
@@ -250,6 +277,20 @@ public class OverlayService extends Service {
                         panelParams.width = (int) (dm.widthPixels * 0.94);
                         panelParams.height = (int) (dm.heightPixels * 0.72);
                     }
+                    if (panelShown) {
+                        wm.updateViewLayout(panel, panelParams);
+                    }
+                });
+            }
+
+            @JavascriptInterface
+            public void moveBy(int dx, int dy) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                    if (panel == null || panelParams == null) {
+                        return;
+                    }
+                    panelParams.x += dx;
+                    panelParams.y += dy;
                     if (panelShown) {
                         wm.updateViewLayout(panel, panelParams);
                     }
