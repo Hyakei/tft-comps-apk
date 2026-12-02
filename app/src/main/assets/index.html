@@ -30,10 +30,12 @@
   .btn{display:inline-block;margin-top:14px;background:var(--accent);color:#111;font-weight:700;padding:11px 14px;border-radius:10px;text-decoration:none}
   .diff{font-size:12px;color:#111;background:var(--s);border-radius:6px;padding:2px 7px;font-weight:700}
   .thumb{width:46px;height:46px;border-radius:9px;float:right;margin-left:8px;border:1px solid #39415c}
-  .units{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0 2px}
-  .unit{width:54px;text-align:center}
-  .unit img{width:52px;height:52px;border-radius:11px;border:1px solid #39415c;background:var(--card2)}
-  .unit span{display:block;font-size:10px;color:var(--muted);margin-top:3px;line-height:1.2}
+  .board{display:flex;flex-wrap:wrap;gap:9px;margin:8px 0 2px}
+  .bunit{width:64px;text-align:center}
+  .bunit .u{width:60px;height:60px;border-radius:12px;border:2px solid #39415c;background:var(--card2)}
+  .bunit .nm{display:block;font-size:10px;color:var(--muted);margin-top:3px;line-height:1.2}
+  .bitems{display:flex;gap:2px;justify-content:center;margin-top:3px;min-height:18px}
+  .bitems img{width:18px;height:18px;border-radius:4px;border:1px solid #39415c}
 </style>
 </head>
 <body>
@@ -54,12 +56,12 @@
 <script>
 const BASE="https://tftacademy.com/tierlist/comps/";
 const GUIDES={
- "set-19-foxtrot-ahri":{style:"Choreographer Jazz Ahri",thumb:"units/DA_Ahri19.webp",units:[["Ahri","DA_Ahri19.webp"],["Mel","DA_Mel19.webp"],["Leona","DA_Leona19.webp"],["Smeech","DA_Smeech19.webp"],["Viego","DA_Viego19.webp"],["Rakan","DA_Rakan19.webp"],["Sona","DA_Sona19.webp"]],body:`
+ "set-19-foxtrot-ahri":{style:"Choreographer Jazz Ahri",thumb:"units/DA_Ahri19.webp",board:[["Galio","DA_Galio19.webp",[]],["K'Sante","DA_KSante19.webp",[]],["Swain","DA_Swain19.webp",[]],["Viego","DA_Viego19.webp",[]],["Garen","DA_Garen19.webp",[]],["Ahri","DA_Ahri19.webp",["DA_SpearOfShojin","DA_RabadonsDeathcap","DA_JeweledGauntlet"]],["Leona","DA_Leona19.webp",["DA_WarmogsArmor","DA_ProtectorsVow","DA_GargoyleStoneplate"]],["Mel","DA_Mel19.webp",["DA_VoidStaff","DA_Morellonomicon","DA_SpearOfShojin"]],["Smeech","DA_Smeech19.webp",["DA_SteraksGage","DA_Bloodthirster"]]],early:[["Nidalee","DA_Nidalee19.webp",[]],["Lillia","DA_Lillia19.webp",[]],["Neeko","DA_Neeko19.webp",["DA_SpearOfShojin","DA_JeweledGauntlet"]],["Gragas","DA_Gragas19.webp",[]],["Ekko","DA_Ekko19.webp",[]]],flex:[["Viego","DA_Viego19.webp",[]],["Rakan","DA_Rakan19.webp",[]],["Syndra","DA_Syndra19.webp",[]]],body:`
    <h4>Stage 2</h4><p>Open with any upgraded AP opener and slam items for Ahri / Mel. If you hit a good Ahri or Mel collab, it may be worth fielding for Sona later.</p>
    <h4>Stage 3</h4><p>Add more Arcanists and frontline as you level up. This comp doesn't need any 1 or 2 costs in the end game, so slam flexibly and sell them later.</p>
    <h4>Stage 4 — Level 8 rolldown</h4><p>Level to 8 and roll for Ahri 2, Leona 2, and Mel. Once stable, push 9 for Smeech. Save a Viego on bench for post-Smeech.</p>
    <h4>Level 9 cap</h4><p>Viego only goes in on 9 after you unlock Smeech. On level 8, play a different Jazz unit or another Choreographer. Rakan and Sona are the mega max cap of the board.</p>`},
- "set-19-goth-baddie":{style:"EDM Zeri Vi Jazz — Fast 9",hard:true,thumb:"units/DA_Zeri19.webp",units:[["Zeri","DA_Zeri19.webp"],["Vi","DA_Vi19.webp"],["Mundo","DA_DrMundo19.webp"],["Nunu","DA_Nunu19.webp"],["Leona","DA_Leona19.webp"],["Galio","DA_Galio19.webp"],["Gragas","DA_Gragas19.webp"],["Smeech","DA_Smeech19.webp"],["Rell","DA_Rell19.webp"],["Jax","DA_Jax19.webp"],["Bard","DA_Bard19.webp"]],body:`
+ "set-19-goth-baddie":{style:"EDM Zeri Vi Jazz — Fast 9",hard:true,thumb:"units/DA_Zeri19.webp",board:[["Jax","DA_Jax19.webp",[]],["Bard","DA_Bard19.webp",[]],["Galio","DA_Galio19.webp",[]],["Leona","DA_Leona19.webp",[]],["Vi","DA_Vi19.webp",["DA_SteraksGage","DA_Bloodthirster"]],["Mundo","DA_DrMundo19.webp",["DA_WarmogsArmor","DA_DragonsClaw","DA_BrambleVest"]],["Nunu","DA_Nunu19.webp",["DA_Morellonomicon","DA_IonicSpark","DA_AdaptiveHelm"]],["Zeri","DA_Zeri19.webp",["DA_SpearOfShojin","DA_InfinityEdge","DA_LastWhisper"]],["Smeech","DA_Smeech19.webp",[]],["Rell","DA_Rell19.webp",[]]],early:[["Elise","DA_Elise19.webp",[]],["Sett","DA_Sett19.webp",[]],["Lucian","DA_Lucian19.webp",[]],["Ezreal","DA_Ezreal19.webp",["DA_SpearOfShojin","DA_InfinityEdge"]]],flex:[["Gragas","DA_Gragas19.webp",[]],["Alistar","DA_Alistar19.webp",[]],["Rakan","DA_Rakan19.webp",[]]],body:`
    <h4>Augments</h4><p>Econ / late-game: Carve a Path, Luxury Subscription, Birthday Reunion, Birthday Present, Late Game Specialist, Late Game Scaling, Duo Queue, Level Up.</p>
    <h4>Items</h4><p>Item priority: Spear of Shojin. Components: B.F. Sword &gt; Sparring Gloves &gt; Recurve Bow. Zeri: Shojin / Infinity Edge / Last Whisper. Vi: Sterak's Gage / Bloodthirster. Mundo (scaled tank): Warmog's Armor / Dragon's Claw / Bramble Vest. Nunu holds utility / mana items.</p>
    <h4>Stage 2</h4><p>Play for win streak around 2-star upgraded units. Slam anything usable, heavy priority on Sword components.</p>
@@ -97,8 +99,10 @@ function openComp(name,tier,slug){
   const g=GUIDES[slug];
   document.getElementById('dTitle').textContent=name;
   document.getElementById('dMeta').innerHTML=`${tier} Tier • Set 19 • Patch 18.7 `+(g&&g.hard?'• <span class="diff">HARD — Fast 9</span>':'');
-  const unitsHtml=(g&&g.units)?`<h4>Units</h4><div class="units">${g.units.map(([n,f])=>`<div class="unit"><img src="units/${f}" alt="${n}"><span>${n}</span></div>`).join('')}</div>`:'';
-  document.getElementById('dBody').innerHTML=unitsHtml+(g?g.body:`<p>No in-app guide for this comp yet. Tap below to open its full guide on TFT Academy.</p>`);
+  const tile=([n,f,items])=>`<div class="bunit"><img class="u" src="units/${f}" alt="${n}"><span class="nm">${n}</span><div class="bitems">${(items||[]).map(i=>`<img src="items/${i}.webp" alt="">`).join('')}</div></div>`;
+  const sec=(title,arr)=>arr?`<h4>${title}</h4><div class="board">${arr.map(tile).join('')}</div>`:'';
+  const boardHtml=g?sec('Final Board',g.board)+sec('Early Units',g.early)+sec('Flex Units',g.flex):'';
+  document.getElementById('dBody').innerHTML=boardHtml+(g?g.body:`<p>No in-app guide for this comp yet. Tap below to open its full guide on TFT Academy.</p>`);
   document.getElementById('dLink').href=BASE+slug;
   document.getElementById('d').showModal();
 }
