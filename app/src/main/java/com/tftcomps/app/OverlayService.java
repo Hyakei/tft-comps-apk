@@ -1,0 +1,280 @@
+package com.tftcomps.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.PixelFormat;
+import android.net.Uri;
+import android.os.Build;
+import android.os.IBinder;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/**
+ * Floating overlay: a draggable bubble that opens the comp guide
+ * (the same bundled index.html) in a window drawn over other apps,
+ * e.g. over the TFT game. Requires the "Display over other apps"
+ * permission (SYSTEM_ALERT_WINDOW), granted by the user in Settings.
+ */
+public class OverlayService extends Service {
+    private WindowManager wm;
+    private ImageView bubble;
+    private WindowManager.LayoutParams bubbleParams;
+    private LinearLayout panel;
+    private WindowManager.LayoutParams panelParams;
+    private boolean panelShown = false;
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        startAsForeground();
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        showBubble();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        if (panelShown && panel != null) {
+            wm.removeView(panel);
+            panelShown = false;
+        }
+        if (bubble != null) {
+            wm.removeView(bubble);
+            bubble = null;
+        }
+        super.onDestroy();
+    }
+
+    private void startAsForeground() {
+        String channelId = "overlay";
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(
+                    channelId, "Floating mode", NotificationManager.IMPORTANCE_LOW);
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.createNotificationChannel(ch);
+            }
+        }
+        Intent open = new Intent(this, MainActivity.class);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, channelId)
+                : new Notification.Builder(this);
+        Notification n = builder
+                .setContentTitle("TFT Comps floating mode")
+                .setContentText("Tap the bubble to open your comp guide over the game.")
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentIntent(pi)
+                .build();
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(7, n);
+        }
+    }
+
+    private int overlayType() {
+        return Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density);
+    }
+
+    private void showBubble() {
+        bubble = new ImageView(this);
+        bubble.setImageResource(R.mipmap.ic_launcher);
+        int size = dp(54);
+        bubbleParams = new WindowManager.LayoutParams(
+                size, size, overlayType(),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT);
+        bubbleParams.gravity = Gravity.TOP | Gravity.START;
+        bubbleParams.x = dp(12);
+        bubbleParams.y = dp(160);
+        bubble.setOnTouchListener(new DragTouch(bubbleParams, bubble, this::togglePanel));
+        wm.addView(bubble, bubbleParams);
+    }
+
+    private void togglePanel() {
+        if (panelShown) {
+            hidePanel();
+        } else {
+            showPanel();
+        }
+    }
+
+    private void showPanel() {
+        if (panel == null) {
+            buildPanel();
+        }
+        if (!panelShown) {
+            wm.addView(panel, panelParams);
+            panelShown = true;
+        }
+    }
+
+    private void hidePanel() {
+        if (panelShown) {
+            wm.removeView(panel);
+            panelShown = false;
+        }
+    }
+
+    private TextView handleButton(String text) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextColor(0xFFF2F4F8);
+        v.setTextSize(16);
+        v.setGravity(Gravity.CENTER);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(40)));
+        return v;
+    }
+
+    private void buildPanel() {
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(0xFF14161D);
+
+        LinearLayout handle = new LinearLayout(this);
+        handle.setOrientation(LinearLayout.HORIZONTAL);
+        handle.setBackgroundColor(0xFF222839);
+        handle.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText("  TFT Comps — drag to move");
+        title.setTextColor(0xFFF2F4F8);
+        title.setTextSize(13);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, dp(40), 1f));
+
+        TextView collapse = handleButton("—");
+        collapse.setOnClickListener(v -> hidePanel());
+        TextView stop = handleButton("✕");
+        stop.setOnClickListener(v -> stopSelf());
+
+        handle.addView(title);
+        handle.addView(collapse);
+        handle.addView(stop);
+        panel.addView(handle);
+
+        WebView web = new WebView(this);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url.startsWith("file:")) {
+                    return false;
+                }
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return true;
+            }
+        });
+        // Inside the overlay, the page's Floating mode button stops the overlay.
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void toggleOverlay() {
+                stopSelf();
+            }
+
+            @JavascriptInterface
+            public void copyCode(String text) {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("team code", text));
+                }
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                        Toast.makeText(OverlayService.this, "Team code copied", Toast.LENGTH_SHORT).show());
+            }
+        }, "AndroidBridge");
+        web.loadUrl("file:///android_asset/index.html");
+        panel.addView(web, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        int w = (int) (getResources().getDisplayMetrics().widthPixels * 0.94);
+        int h = (int) (getResources().getDisplayMetrics().heightPixels * 0.72);
+        panelParams = new WindowManager.LayoutParams(
+                w, h, overlayType(), 0, PixelFormat.TRANSLUCENT);
+        panelParams.gravity = Gravity.TOP | Gravity.START;
+        panelParams.x = dp(10);
+        panelParams.y = dp(90);
+        handle.setOnTouchListener(new DragTouch(panelParams, panel, null));
+    }
+
+    /** Drags a window by its LayoutParams; a small quick touch counts as a tap. */
+    private class DragTouch implements View.OnTouchListener {
+        private final WindowManager.LayoutParams params;
+        private final View view;
+        private final Runnable onTap;
+        private int startX;
+        private int startY;
+        private float downX;
+        private float downY;
+        private long downT;
+
+        DragTouch(WindowManager.LayoutParams p, View v, Runnable r) {
+            params = p;
+            view = v;
+            onTap = r;
+        }
+
+        @Override
+        public boolean onTouch(View v, MotionEvent e) {
+            switch (e.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    startX = params.x;
+                    startY = params.y;
+                    downX = e.getRawX();
+                    downY = e.getRawY();
+                    downT = System.currentTimeMillis();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    params.x = startX + (int) (e.getRawX() - downX);
+                    params.y = startY + (int) (e.getRawY() - downY);
+                    wm.updateViewLayout(view, params);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (onTap != null
+                            && Math.abs(e.getRawX() - downX) < dp(8)
+                            && Math.abs(e.getRawY() - downY) < dp(8)
+                            && System.currentTimeMillis() - downT < 350) {
+                        onTap.run();
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        }
+    }
+}
