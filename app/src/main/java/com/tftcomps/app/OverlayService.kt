@@ -608,7 +608,7 @@ class OverlayService : Service() {
         cv.setViewTreeViewModelStoreOwner(own)
         cv.setViewTreeSavedStateRegistryOwner(own)
         cv.setContent {
-            TftTheme { OverlayContent() }
+            TftTheme(dynamic = Prefs.monet(this@OverlayService)) { OverlayContent() }
         }
         p.addView(
             cv, LinearLayout.LayoutParams(

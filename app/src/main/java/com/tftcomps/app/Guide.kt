@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -330,7 +331,8 @@ private fun TraitChips(traits: List<TraitEntry>) {
 
 @Composable
 private fun PositioningBoard(guide: Guide) {
-    var namesOn by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var namesOn by remember { mutableStateOf(Prefs.boardNames(ctx)) }
     val unlockNames = remember(guide) { guide.unlock.map { it.name }.toSet() }
     Row(
         Modifier.fillMaxWidth().padding(bottom = 4.dp),

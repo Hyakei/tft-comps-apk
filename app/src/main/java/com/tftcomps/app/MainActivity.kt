@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -48,13 +51,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
         setContent {
-            TftTheme {
+            var monetOn by remember { mutableStateOf(Prefs.monet(this@MainActivity)) }
+            TftTheme(dynamic = monetOn) {
                 var data by remember { mutableStateOf<CompData?>(null) }
                 var query by remember { mutableStateOf("") }
                 var selected by remember { mutableStateOf<Triple<String, String, String>?>(null) }
                 var crashText by remember { mutableStateOf<String?>(null) }
+                var showSettings by remember { mutableStateOf(false) }
+                var syncing by remember { mutableStateOf(false) }
+                val scope = rememberCoroutineScope()
 
                 LaunchedEffect(Unit) {
+                    if (Prefs.autoFloat(this@MainActivity) &&
+                        Settings.canDrawOverlays(this@MainActivity)
+                    ) {
+                        startOverlayService()
+                    }
                     crashText = withContext(Dispatchers.IO) {
                         CrashLog.pending(this@MainActivity)
                     }
@@ -62,8 +74,10 @@ class MainActivity : ComponentActivity() {
                         DataRepo.loadBundled(this@MainActivity)
                     }
                     if (data == null) data = bundled
-                    val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
-                    if (remote != null) data = remote
+                    if (Prefs.autoSync(this@MainActivity)) {
+                        val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
+                        if (remote != null) data = remote
+                    }
                 }
 
                 val ct = crashText
@@ -117,6 +131,41 @@ class MainActivity : ComponentActivity() {
                             onCopy = { copyCode(it) }
                         )
                     }
+                    showSettings -> {
+                        BackHandler { showSettings = false }
+                        SettingsScreen(
+                            d,
+                            monet = monetOn,
+                            onMonetChange = {
+                                monetOn = it
+                                Prefs.set(this@MainActivity, Prefs.MONET, it)
+                            },
+                            syncing = syncing,
+                            onSyncNow = {
+                                scope.launch {
+                                    syncing = true
+                                    val remote = withContext(Dispatchers.IO) {
+                                        DataRepo.fetchRemote()
+                                    }
+                                    if (remote != null) {
+                                        data = remote
+                                        Toast.makeText(
+                                            this@MainActivity, "Comp data updated",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Sync failed — check your connection",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    syncing = false
+                                }
+                            },
+                            onBack = { showSettings = false }
+                        )
+                    }
                     else -> CompList(
                         d, query, { query = it },
                         onOpen = { n, t, s -> selected = Triple(n, t, s) },
@@ -148,6 +197,19 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Box(
                                     Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { showSettings = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Settings, "Settings",
+                                        Modifier.size(19.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.size(8.dp))
+                                Box(
+                                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
                                         .background(MaterialTheme.colorScheme.primaryContainer)
                                         .clickable { toggleOverlay() },
                                     contentAlignment = Alignment.Center
@@ -172,6 +234,15 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, "Team code copied", Toast.LENGTH_SHORT).show()
     }
 
+    private fun startOverlayService() {
+        val svc = Intent(this, OverlayService::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(svc)
+        } else {
+            startService(svc)
+        }
+    }
+
     /** Starts the floating overlay, or sends the user to grant the permission first. */
     private fun toggleOverlay() {
         if (!Settings.canDrawOverlays(this)) {
@@ -187,12 +258,7 @@ class MainActivity : ComponentActivity() {
             startActivity(i)
             return
         }
-        val svc = Intent(this, OverlayService::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
-            startForegroundService(svc)
-        } else {
-            startService(svc)
-        }
+        startOverlayService()
         Toast.makeText(
             this,
             "Floating mode on — look for the app icon bubble on your screen",

@@ -79,9 +79,9 @@ private val StaticDark = darkColorScheme(
 )
 
 @Composable
-fun TftTheme(content: @Composable () -> Unit) {
+fun TftTheme(dynamic: Boolean = true, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    val scheme = if (Build.VERSION.SDK_INT >= 31) {
+    val scheme = if (dynamic && Build.VERSION.SDK_INT >= 31) {
         dynamicDarkColorScheme(ctx)
     } else {
         StaticDark
