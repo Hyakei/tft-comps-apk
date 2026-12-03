@@ -601,6 +601,15 @@ class OverlayService : Service() {
                         Box(
                             Modifier.size(30.dp).clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { dock() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Minus, null, Modifier.size(16.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { closeGuide() },
                             contentAlignment = Alignment.Center
                         ) {
