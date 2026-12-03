@@ -50,6 +50,9 @@ object AppIcons {
     val Chevron: ImageVector by lazy {
         matIcon("AppChevron", "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z")
     }
+    val Back: ImageVector by lazy {
+        matIcon("AppBack", "M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z")
+    }
     val Globe: ImageVector by lazy {
         matIcon(
             "AppGlobe",

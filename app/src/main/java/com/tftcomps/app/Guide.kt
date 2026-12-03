@@ -63,7 +63,8 @@ fun GuideScreen(
     onOpenComp: (String, String, String) -> Unit,
     onCopy: (String) -> Unit,
     topBar: (@Composable () -> Unit)? = null,
-    stats: StatsData? = null
+    stats: StatsData? = null,
+    onBack: (() -> Unit)? = null
 ) {
     val guide = data.guides[slug]
     var drawerUnit by remember { mutableStateOf<UnitEntry?>(null) }
@@ -80,6 +81,9 @@ fun GuideScreen(
         if (guide == null) {
             Text("Guide not available offline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
+        }
+        if (onBack != null) {
+            Spacer(Modifier.height(38.dp))
         }
         // Title row
         Row(verticalAlignment = Alignment.Top) {
@@ -278,6 +282,17 @@ fun GuideScreen(
         BodySections(guide.body)
 
         Spacer(Modifier.height(28.dp))
+    }
+    if (onBack != null) {
+        Box(
+            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp)
+                .size(30.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { onBack() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(AppIcons.Back, null, Modifier.size(18.dp))
+        }
     }
     val du = drawerUnit
     val duStats = if (du != null) stats?.units?.get(du.icon) else null

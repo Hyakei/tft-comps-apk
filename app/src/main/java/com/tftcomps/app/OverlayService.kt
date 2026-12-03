@@ -599,7 +599,8 @@ class OverlayService : Service() {
                 d, cur.first, cur.second, cur.third,
                 onOpenComp = { n, t, s -> current = Triple(n, t, s) },
                 onCopy = { copyFromOverlay(it) },
-                stats = stats
+                stats = stats,
+                onBack = { closeGuide() }
             )
             curMode == "mini" && cur != null -> MiniBar(
                 d, cur.first, cur.second, cur.third,
