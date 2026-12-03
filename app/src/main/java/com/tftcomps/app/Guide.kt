@@ -569,8 +569,30 @@ fun MiniBar(
         if (guide != null && guide.board.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
                 guide.board.forEach { e ->
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                         HexUnit(unitPath(e.icon), e.cost, 24.dp)
+                        if (e.items.isNotEmpty()) {
+                            // Item build: the unit's items fanned across
+                            // the bottom of its hex, like the comp rows.
+                            Row(
+                                Modifier.align(Alignment.BottomCenter)
+                                    .offset(y = 4.dp),
+                                horizontalArrangement =
+                                    Arrangement.spacedBy((-3).dp)
+                            ) {
+                                e.items.forEach { item ->
+                                    AssetImage(
+                                        itemPath(item),
+                                        Modifier.size(10.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .border(
+                                                0.75.dp, Color(0xFF0B0C0E),
+                                                RoundedCornerShape(3.dp)
+                                            )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
