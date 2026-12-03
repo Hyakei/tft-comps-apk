@@ -1,0 +1,82 @@
+package com.tftcomps.app
+
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.util.Date
+
+/**
+ * Minimal crash reporting: an uncaught-exception handler saves the
+ * stack trace (plus app/device info) to a file; on the next launch the
+ * main activity offers to share it via the system share sheet or
+ * dismiss it. Nothing is sent anywhere automatically.
+ */
+object CrashLog {
+    private const val FILE_NAME = "last_crash.txt"
+
+    @Volatile
+    private var installed = false
+
+    fun install(ctx: Context) {
+        if (installed) return
+        installed = true
+        val appCtx = ctx.applicationContext
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                write(appCtx, thread, error)
+            } catch (e: Exception) {
+                // Never let reporting crash the crash path.
+            }
+            prev?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun file(ctx: Context) = File(ctx.filesDir, FILE_NAME)
+
+    private fun write(ctx: Context, thread: Thread, error: Throwable) {
+        val sw = StringWriter()
+        error.printStackTrace(PrintWriter(sw))
+        val version = try {
+            val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+            val code = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+            "${pi.versionName} ($code)"
+        } catch (e: Exception) {
+            "unknown"
+        }
+        val text = buildString {
+            append("TFT Comps crash report\n")
+            append("Time: ${Date()}\n")
+            append("App version: $version\n")
+            append("Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
+            append("Thread: ${thread.name}\n\n")
+            append(sw.toString())
+        }
+        file(ctx).writeText(text)
+    }
+
+    /** The saved crash report, if the app crashed on a previous run. */
+    fun pending(ctx: Context): String? = try {
+        val f = file(ctx)
+        if (f.exists()) f.readText().ifBlank { null } else null
+    } catch (e: Exception) {
+        null
+    }
+
+    fun clear(ctx: Context) {
+        try {
+            file(ctx).delete()
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    fun shareIntent(text: String): Intent =
+        Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "TFT Comps crash log")
+            .putExtra(Intent.EXTRA_TEXT, text)
+}

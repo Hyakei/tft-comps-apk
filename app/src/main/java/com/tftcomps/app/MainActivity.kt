@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,19 +46,60 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         setContent {
             TftTheme {
                 var data by remember { mutableStateOf<CompData?>(null) }
                 var query by remember { mutableStateOf("") }
                 var selected by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+                var crashText by remember { mutableStateOf<String?>(null) }
 
                 LaunchedEffect(Unit) {
+                    crashText = withContext(Dispatchers.IO) {
+                        CrashLog.pending(this@MainActivity)
+                    }
                     val bundled = withContext(Dispatchers.IO) {
                         DataRepo.loadBundled(this@MainActivity)
                     }
                     if (data == null) data = bundled
                     val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
                     if (remote != null) data = remote
+                }
+
+                val ct = crashText
+                if (ct != null) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            CrashLog.clear(this@MainActivity)
+                            crashText = null
+                        },
+                        title = { Text("The app crashed last time") },
+                        text = {
+                            Text(
+                                "Share the crash log and I'll fix it. " +
+                                    "Nothing is sent unless you share it.\n\n" +
+                                    ct.take(500),
+                                fontSize = 12.sp
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                startActivity(
+                                    Intent.createChooser(
+                                        CrashLog.shareIntent(ct), "Share crash log"
+                                    )
+                                )
+                                CrashLog.clear(this@MainActivity)
+                                crashText = null
+                            }) { Text("Share crash log") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                CrashLog.clear(this@MainActivity)
+                                crashText = null
+                            }) { Text("Dismiss") }
+                        }
+                    )
                 }
 
                 val d = data

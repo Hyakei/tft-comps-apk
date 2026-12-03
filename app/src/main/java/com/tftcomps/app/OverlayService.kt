@@ -119,6 +119,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         startAsForeground()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         showBubble()
