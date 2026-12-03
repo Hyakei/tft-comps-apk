@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.math.hypot
 
 // ---------- Theme: Material 3, Monet dynamic color on Android 12+ ----------
 
@@ -123,6 +125,39 @@ object HexShape : Shape {
     }
 }
 
+/** Same hexagon with subtly rounded corners, like the site's SVG hexes. */
+object RoundedHexShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val w = size.width
+        val h = size.height
+        val pts = listOf(
+            Offset(w * 0.50f, 0f),
+            Offset(w, h * 0.25f),
+            Offset(w, h * 0.75f),
+            Offset(w * 0.50f, h),
+            Offset(0f, h * 0.75f),
+            Offset(0f, h * 0.25f)
+        )
+        val r = minOf(w, h) * 0.09f
+        fun cut(a: Offset, b: Offset, d: Float): Offset {
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val len = hypot(dx, dy)
+            return Offset(a.x + dx / len * d, a.y + dy / len * d)
+        }
+        val p = Path()
+        for (i in pts.indices) {
+            val v = pts[i]
+            val p1 = cut(v, pts[(i + pts.size - 1) % pts.size], r)
+            val p2 = cut(v, pts[(i + 1) % pts.size], r)
+            if (i == 0) p.moveTo(p1.x, p1.y) else p.lineTo(p1.x, p1.y)
+            p.quadraticBezierTo(v.x, v.y, p2.x, p2.y)
+        }
+        p.close()
+        return Outline.Generic(p)
+    }
+}
+
 // ---------- Asset images ----------
 
 @Composable
@@ -156,14 +191,16 @@ fun HexUnit(
     cost: Int,
     size: Dp,
     unlockBadge: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shape: Shape = HexShape,
+    inner: Float = 0.86f
 ) {
     Box(modifier.size(size, size * 1.155f), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.fillMaxSize().clip(HexShape).background(ringColor(cost)),
+            Modifier.fillMaxSize().clip(shape).background(ringColor(cost)),
             contentAlignment = Alignment.Center
         ) {
-            AssetImage(iconPath, Modifier.fillMaxSize(0.86f).clip(HexShape))
+            AssetImage(iconPath, Modifier.fillMaxSize(inner).clip(shape))
         }
         if (unlockBadge) {
             Box(

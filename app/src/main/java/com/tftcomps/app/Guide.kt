@@ -39,14 +39,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 // ---------- Guide screen (main app + expanded overlay share this) ----------
@@ -357,15 +360,24 @@ private fun PositioningBoard(guide: Guide) {
         Switch(checked = namesOn, onCheckedChange = { namesOn = it })
         Spacer(Modifier.weight(1f))
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val hexW = maxWidth / 7.55f
-        val hexH = hexW * 1.155f
-        // Academy gap: rows nest into each other (pitch ~0.77 of the hex
-        // height) instead of stacking with space between them.
-        val pitch = hexH * 0.77f
+    // The board sits on its own near-black panel, like the site.
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF121212)).padding(10.dp)
+    ) {
+        // Board geometry from the site's formulas:
+        //   H = W x 1.1547, gap G = 0.11W, column pitch = W + G,
+        //   even-row offset = half the column pitch,
+        //   row pitch = 0.75H + 0.866G (rows pulled up -0.25H + 0.866G).
+        // Total span of an offset row: 0.5(W+G) + 7W + 6G = 8.215W.
+        val w = maxWidth / 8.215f
+        val h = w * 1.155f
+        val g = w * 0.11f
+        val colPitch = w + g
+        val rowPitch = h * 0.75f + g * 0.866f
         Box(
             Modifier.fillMaxWidth()
-                .height(hexH + pitch * (guide.pos.size - 1) + 8.dp)
+                .height(h + rowPitch * (guide.pos.size - 1) + h * 0.22f)
         ) {
             // Bottom row first, so upper rows (and their item fans) draw
             // on top where the rows interlock.
@@ -373,75 +385,104 @@ private fun PositioningBoard(guide: Guide) {
                 val row = guide.pos[r]
                 Row(
                     Modifier.offset(
-                        x = if (r % 2 == 1) hexW / 2 else 0.dp,
-                        y = pitch * r
+                        x = if (r % 2 == 1) colPitch / 2 else 0.dp,
+                        y = rowPitch * r
                     )
                 ) {
                     row.forEach { cell ->
-                        Box(Modifier.width(hexW).padding(horizontal = 1.dp)) {
+                        Box(Modifier.width(colPitch)) {
                             if (cell == null) {
-                                // Empty hex: flat and dark, just a faint rim.
+                                // Empty hex: solid fill, no outline.
                                 Box(
-                                    Modifier.fillMaxWidth()
-                                        .height((hexW - 2.dp) * 1.155f).clip(HexShape)
-                                        .background(Color(0xFF272E40)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        Modifier.fillMaxSize(0.92f).clip(HexShape)
-                                            .background(Color(0xFF1B202D))
-                                    )
-                                }
+                                    Modifier.width(w).height(h)
+                                        .clip(RoundedHexShape)
+                                        .background(Color(0xFF262629))
+                                )
                             } else {
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(Modifier.width(w).height(h)) {
                                     HexUnit(
-                                        unitPath(cell.icon), cell.cost, hexW - 2.dp,
-                                        unlockBadge = unlockNames.contains(cell.name)
+                                        unitPath(cell.icon), cell.cost, w,
+                                        unlockBadge = unlockNames.contains(cell.name),
+                                        shape = RoundedHexShape, inner = 0.93f
+                                    )
+                                    // Vignette over the portrait's lower
+                                    // half, under the name.
+                                    Box(
+                                        Modifier.align(Alignment.Center)
+                                            .size(w * 0.93f, h * 0.93f)
+                                            .clip(RoundedHexShape)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    colorStops = arrayOf(
+                                                        0f to Color.Transparent,
+                                                        0.45f to Color.Transparent,
+                                                        0.7525f to Color(0x33000000),
+                                                        1f to Color(0xBF000000)
+                                                    )
+                                                )
+                                            )
                                     )
                                     if (cell.items.isNotEmpty()) {
-                                        // Like the site: mini hexagons with a
-                                        // violet rim, centred on the hex's
-                                        // bottom vertex, half hanging below.
-                                        val itemSize = (hexW - 2.dp) * 0.32f
-                                        Row(
-                                            Modifier.align(Alignment.BottomCenter)
-                                                .offset(y = itemSize * 0.58f),
-                                            horizontalArrangement =
-                                                Arrangement.spacedBy(-(itemSize * 0.18f))
-                                        ) {
-                                            cell.items.forEach { api ->
-                                                Box(
-                                                    Modifier
-                                                        .size(itemSize, itemSize * 1.155f)
-                                                        .clip(HexShape)
-                                                        .background(Color(0xFFA855F7)),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    AssetImage(
-                                                        itemPath(api),
-                                                        Modifier.fillMaxSize(0.84f)
-                                                            .clip(HexShape)
-                                                    )
-                                                }
+                                        // V-fan: mini hexagons hugging the
+                                        // bottom diagonals — the middle one
+                                        // centred on the bottom vertex, the
+                                        // side ones raised 0.12H up the
+                                        // diagonal edges, edges touching.
+                                        val iw = w * 0.36f
+                                        val ih = iw * 1.155f
+                                        val sideY = ih * 0.5f - h * 0.12f
+                                        val placed = when (cell.items.size) {
+                                            1 -> listOf(
+                                                Triple(cell.items[0], 0.dp, ih * 0.5f)
+                                            )
+                                            2 -> listOf(
+                                                Triple(cell.items[0], -(w * 0.34f), sideY),
+                                                Triple(cell.items[1], w * 0.34f, sideY)
+                                            )
+                                            else -> listOf(
+                                                Triple(cell.items[0], -(w * 0.34f), sideY),
+                                                Triple(cell.items[1], 0.dp, ih * 0.5f),
+                                                Triple(cell.items[2], w * 0.34f, sideY)
+                                            )
+                                        }
+                                        placed.forEach { (api, xo, yo) ->
+                                            Box(
+                                                Modifier.align(Alignment.BottomCenter)
+                                                    .offset(x = xo, y = yo)
+                                                    .size(iw, ih).clip(RoundedHexShape)
+                                                    .background(Color(0xFF7E22CE)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                AssetImage(
+                                                    itemPath(api),
+                                                    Modifier.fillMaxSize(0.80f)
+                                                        .clip(RoundedHexShape)
+                                                )
                                             }
                                         }
                                     }
                                     if (namesOn) {
                                         Text(
-                                            cell.name, fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White, textAlign = TextAlign.Center,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            cell.name,
+                                            fontSize = with(LocalDensity.current) {
+                                                (w * if (cell.name.length >= 7) 0.19f else 0.24f).toSp()
+                                            },
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = (-0.02f).em,
+                                            color = Color.White,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             style = TextStyle(
                                                 shadow = Shadow(
-                                                    Color.Black.copy(alpha = 0.9f),
-                                                    Offset(0f, 1.5f), 3f
+                                                    Color.Black.copy(alpha = 0.95f),
+                                                    Offset(0f, 1.5f), 4f
                                                 )
                                             ),
                                             modifier = Modifier.fillMaxWidth()
                                                 .padding(horizontal = 2.dp)
                                                 .align(Alignment.Center)
-                                                .offset(y = hexW * 0.14f)
+                                                .offset(y = h * 0.08f)
                                         )
                                     }
                                 }
