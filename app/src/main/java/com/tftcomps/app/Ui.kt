@@ -356,8 +356,6 @@ fun CompList(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
 /** Small pill showing the comp's play style (Fast 8, 1-Cost Reroll…). */
 @Composable
 fun PlayChip(play: String) {
@@ -373,6 +371,8 @@ fun PlayChip(play: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun CompRow(
     data: CompData,
     name: String,
