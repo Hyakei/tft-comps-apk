@@ -3,9 +3,12 @@ package com.tftcomps.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -296,27 +299,30 @@ private val TRAIT_LEVEL_COLORS = listOf(
     Color(0xFFC9D4E0), Color(0xFFE5C15A), Color(0xFFEAB308)
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TraitChips(traits: List<TraitEntry>) {
-    Column {
-        traits.chunked(3).forEach { rowTraits ->
-            Row(Modifier.padding(bottom = 6.dp)) {
-                rowTraits.forEach { t ->
-                    val border = TRAIT_LEVEL_COLORS.getOrElse(t.level) { TRAIT_LEVEL_COLORS[0] }
-                    Row(
-                        Modifier.clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .border(1.dp, border, RoundedCornerShape(8.dp))
-                            .padding(start = 4.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AssetImage(traitPath(t.api), Modifier.size(20.dp).clip(CircleShape))
-                        Spacer(Modifier.width(5.dp))
-                        Text("${t.name} ", fontSize = 12.sp, color = Color(0xFFB9C0CE))
-                        Text(t.count.toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.width(6.dp))
-                }
+    // FlowRow: chips keep their natural width and wrap as whole chips —
+    // the old fixed 3-per-row chunking squeezed long names ("Bodyguard")
+    // until the text itself wrapped inside the chip.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        traits.forEach { t ->
+            val border = TRAIT_LEVEL_COLORS.getOrElse(t.level) { TRAIT_LEVEL_COLORS[0] }
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .border(1.dp, border, RoundedCornerShape(8.dp))
+                    .padding(start = 4.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AssetImage(traitPath(t.api), Modifier.size(20.dp).clip(CircleShape))
+                Spacer(Modifier.width(5.dp))
+                Text(t.name, fontSize = 12.sp, color = Color(0xFFB9C0CE), maxLines = 1)
+                Spacer(Modifier.width(4.dp))
+                Text(t.count.toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
     }
