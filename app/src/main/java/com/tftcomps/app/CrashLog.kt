@@ -35,7 +35,33 @@ object CrashLog {
         }
     }
 
-    private fun file(ctx: Context) = File(ctx.filesDir, FILE_NAME)
+    /**
+     * Where the report is written: the app's external files folder
+     * (Android/data/com.tftcomps.app/files/), which the user can browse
+     * from a PC over USB. Falls back to internal storage if external
+     * storage is unavailable.
+     */
+    private fun file(ctx: Context): File {
+        val ext = try {
+            ctx.getExternalFilesDir(null)
+        } catch (e: Exception) {
+            null
+        }
+        return if (ext != null) File(ext, FILE_NAME) else File(ctx.filesDir, FILE_NAME)
+    }
+
+    /** Every location a report may live in (external first, then the
+     *  internal path used by older builds). */
+    private fun allFiles(ctx: Context): List<File> {
+        val list = mutableListOf<File>()
+        try {
+            ctx.getExternalFilesDir(null)?.let { list.add(File(it, FILE_NAME)) }
+        } catch (e: Exception) {
+            // ignore
+        }
+        list.add(File(ctx.filesDir, FILE_NAME))
+        return list.distinctBy { it.absolutePath }
+    }
 
     private fun write(ctx: Context, thread: Thread, error: Throwable) {
         val sw = StringWriter()
@@ -59,18 +85,27 @@ object CrashLog {
     }
 
     /** The saved crash report, if the app crashed on a previous run. */
-    fun pending(ctx: Context): String? = try {
-        val f = file(ctx)
-        if (f.exists()) f.readText().ifBlank { null } else null
-    } catch (e: Exception) {
-        null
+    fun pending(ctx: Context): String? {
+        for (f in allFiles(ctx)) {
+            try {
+                if (f.exists()) {
+                    val text = f.readText()
+                    if (text.isNotBlank()) return text
+                }
+            } catch (e: Exception) {
+                // try the next location
+            }
+        }
+        return null
     }
 
     fun clear(ctx: Context) {
-        try {
-            file(ctx).delete()
-        } catch (e: Exception) {
-            // ignore
+        for (f in allFiles(ctx)) {
+            try {
+                f.delete()
+            } catch (e: Exception) {
+                // ignore
+            }
         }
     }
 
