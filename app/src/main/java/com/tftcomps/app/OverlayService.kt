@@ -611,7 +611,9 @@ class OverlayService : Service() {
                 d, cur.first, cur.second, cur.third,
                 onExpand = { expandGuide() },
                 onCopy = { copyFromOverlay(it) },
-                onList = { backToList() }
+                onList = { backToList() },
+                onDock = { dock() },
+                onStop = { stopSelf() }
             )
             else -> CompList(
                 d, "", {},

@@ -600,7 +600,9 @@ fun MiniBar(
     slug: String,
     onExpand: () -> Unit,
     onCopy: (String) -> Unit,
-    onList: () -> Unit
+    onList: () -> Unit,
+    onDock: () -> Unit,
+    onStop: () -> Unit
 ) {
     val guide = data.guides[slug]
     Column(
@@ -631,6 +633,12 @@ fun MiniBar(
             }
             MiniButton(onClick = onList) {
                 Icon(Icons.Filled.List, null, Modifier.size(15.dp))
+            }
+            MiniButton(onClick = onDock) {
+                Icon(AppIcons.Minus, null, Modifier.size(14.dp))
+            }
+            MiniButton(onClick = onStop) {
+                Icon(Icons.Filled.Close, null, Modifier.size(14.dp))
             }
         }
         if (guide != null && guide.board.isNotEmpty()) {
