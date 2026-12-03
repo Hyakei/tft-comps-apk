@@ -14,31 +14,64 @@ import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Floating overlay: a draggable bubble that opens the comp guide
- * (the same bundled index.html) in a window drawn over other apps,
- * e.g. over the TFT game. Requires the "Display over other apps"
- * permission (SYSTEM_ALERT_WINDOW), granted by the user in Settings.
+ * Floating overlay: a draggable bubble that opens the comp guide in a
+ * window drawn over other apps, e.g. over the TFT game. The panel's UI
+ * is Jetpack Compose, hosted in a ComposeView inside the window.
+ * Requires the "Display over other apps" permission
+ * (SYSTEM_ALERT_WINDOW), granted by the user in Settings.
  */
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
@@ -48,14 +81,18 @@ class OverlayService : Service() {
     private var panelParams: WindowManager.LayoutParams? = null
     private var panelShown = false
     private var handle: LinearLayout? = null
-    private var webView: WebView? = null
     private var bubbleAttached = false
     private var miniActive = false
-    private var curMode = "list"
+    private var owners: OverlayOwners? = null
 
-    // Sizes the panel window for the page's current mode. List and guide
-    // share a compact corner-panel footprint (LoLCHESS-style) in
-    // landscape; the mini bar is a slim strip.
+    // Compose-observed overlay state.
+    private var curMode by mutableStateOf("list")
+    private var current by mutableStateOf<Triple<String, String, String>?>(null)
+    private var guideOpen by mutableStateOf(false)
+
+    // Sizes the panel window for the current mode. List and guide share
+    // a compact corner-panel footprint (LoLCHESS-style) in landscape;
+    // the mini bar is a slim strip.
     private fun applyMode(mode: String) {
         curMode = mode
         miniActive = mode == "mini"
@@ -68,9 +105,7 @@ class OverlayService : Service() {
             pp.height = dp(100)
         } else {
             // "list" and "guide" share the same compact footprint — the
-            // user asked for the expanded guide to match the list panel's
-            // size (their screenshot of the list) instead of the old,
-            // much wider 86% x 60%.
+            // expanded guide matches the list panel's size.
             pp.width = (dm.widthPixels * (if (land) 0.46 else 0.88)).toInt()
             pp.height = (dm.heightPixels * (if (land) 0.82 else 0.62)).toInt()
         }
@@ -103,6 +138,7 @@ class OverlayService : Service() {
             bubbleAttached = false
             bubble = null
         }
+        owners?.destroy()
         super.onDestroy()
     }
 
@@ -151,11 +187,7 @@ class OverlayService : Service() {
         bubble = b
         b.setImageResource(R.mipmap.ic_launcher_foreground)
         // Show what the launcher shows: the adaptive foreground's centre
-        // (the launcher mask area is the middle 72 of the 108 canvas, so a
-        // 1.5x zoom), centred on the bubble and clipped to a circle. The
-        // matrix must translate as well as scale — scaling about the view
-        // centre alone leaves the drawable anchored to the top-left, which
-        // framed the bubble on the character's hair instead of her face.
+        // (1.5x zoom), centred on the bubble and clipped to a circle.
         b.scaleType = ImageView.ScaleType.MATRIX
         b.post {
             val d = b.drawable ?: return@post
@@ -202,8 +234,7 @@ class OverlayService : Service() {
         }
         if (!panelShown) {
             applyMode(curMode)
-            // The bubble must not overlap the panel (it used to cover the
-            // mini bar's badge and first hex); it comes back on collapse.
+            // The bubble must not overlap the panel; it returns on collapse.
             val b = bubble
             if (b != null && bubbleAttached) {
                 wm.removeView(b)
@@ -217,9 +248,6 @@ class OverlayService : Service() {
 
     private fun hidePanel() {
         if (panelShown) {
-            if (miniActive) {
-                webView?.evaluateJavascript("hideMini()", null)
-            }
             val p = panel ?: return
             wm.removeView(p)
             panelShown = false
@@ -242,8 +270,7 @@ class OverlayService : Service() {
     }
 
     // In mini mode the window drags NATIVELY from the mini bar's grip
-    // zone (left part of the title row): the old JS-bridge drag lagged
-    // and stuttered behind the finger. Drags are intercepted once they
+    // zone (left part of the title row): drags are intercepted once they
     // pass a small slop, so taps and the bar's buttons still work.
     private inner class PanelLayout : LinearLayout(this@OverlayService) {
         private var dragStartX = 0f
@@ -310,58 +337,112 @@ class OverlayService : Service() {
         }
     }
 
-    /** The page's bridge inside the overlay. */
-    private inner class OverlayBridge {
-        @JavascriptInterface
-        fun toggleOverlay() {
-            stopSelf()
+    /** Lifecycle/viewmodel/saved-state owners for the overlay's ComposeView. */
+    private class OverlayOwners : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
+        private val registry = LifecycleRegistry(this)
+        override val lifecycle: Lifecycle get() = registry
+        override val viewModelStore = ViewModelStore()
+        private val savedStateController = SavedStateRegistryController.create(this)
+        override val savedStateRegistry: SavedStateRegistry
+            get() = savedStateController.savedStateRegistry
+
+        fun create() {
+            savedStateController.performRestore(null)
+            registry.currentState = Lifecycle.State.CREATED
         }
 
-        @JavascriptInterface
-        fun getMonet(): String = monetJson(this@OverlayService)
-
-        @JavascriptInterface
-        fun setMini(mini: Boolean) {
-            Handler(Looper.getMainLooper()).post {
-                if (panel == null || panelParams == null) return@post
-                applyMode(if (mini) "mini" else "guide")
-            }
+        fun resume() {
+            registry.currentState = Lifecycle.State.RESUMED
         }
 
-        @JavascriptInterface
-        fun setMode(mode: String) {
-            Handler(Looper.getMainLooper()).post {
-                if (panel == null || panelParams == null) return@post
-                applyMode(mode)
-            }
+        fun destroy() {
+            registry.currentState = Lifecycle.State.DESTROYED
+            viewModelStore.clear()
         }
+    }
 
-        @JavascriptInterface
-        fun moveBy(dx: Int, dy: Int) {
-            Handler(Looper.getMainLooper()).post {
-                val pp = panelParams ?: return@post
-                if (panel == null) return@post
-                pp.x += dx
-                pp.y += dy
-                val p = panel
-                if (panelShown && p != null) {
-                    wm.updateViewLayout(p, pp)
+    // ----- Overlay actions (called from the Compose content) -----
+
+    private fun selectComp(sel: Triple<String, String, String>) {
+        current = sel
+        guideOpen = false
+        applyMode("mini")
+    }
+
+    private fun expandGuide() {
+        guideOpen = true
+        applyMode("guide")
+    }
+
+    private fun closeGuide() {
+        guideOpen = false
+        applyMode("mini")
+    }
+
+    private fun backToList() {
+        guideOpen = false
+        applyMode("list")
+    }
+
+    private fun copyFromOverlay(text: String) {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("team code", text))
+        Toast.makeText(this, "Team code copied", Toast.LENGTH_SHORT).show()
+    }
+
+    @Composable
+    private fun OverlayContent() {
+        var data by remember { mutableStateOf<CompData?>(null) }
+        LaunchedEffect(Unit) {
+            val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(this@OverlayService) }
+            if (data == null) data = bundled
+            val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
+            if (remote != null) data = remote
+        }
+        val d = data
+        val cur = current
+        when {
+            d == null -> Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+            )
+            guideOpen && cur != null -> GuideScreen(
+                d, cur.first, cur.second, cur.third,
+                onOpenComp = { n, t, s -> current = Triple(n, t, s) },
+                onCopy = { copyFromOverlay(it) },
+                topBar = {
+                    Row(Modifier.fillMaxWidth()) {
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { closeGuide() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Close, null, Modifier.size(16.dp))
+                        }
+                    }
                 }
-            }
-        }
-
-        @JavascriptInterface
-        fun copyCode(text: String) {
-            val cm = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
-            cm?.setPrimaryClip(ClipData.newPlainText("team code", text))
-            Handler(Looper.getMainLooper()).post {
-                Toast.makeText(this@OverlayService, "Team code copied", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        @JavascriptInterface
-        fun collapsePanel() {
-            Handler(Looper.getMainLooper()).post { hidePanel() }
+            )
+            curMode == "mini" && cur != null -> MiniBar(
+                d, cur.first, cur.second, cur.third,
+                onExpand = { expandGuide() },
+                onCopy = { copyFromOverlay(it) },
+                onList = { backToList() },
+                onMinimize = { hidePanel() }
+            )
+            else -> CompList(
+                d, "", {},
+                onOpen = { n, t, s -> selectComp(Triple(n, t, s)) },
+                onOpenExternal = { slug ->
+                    val i = Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://tftacademy.com/tierlist/comps/$slug")
+                    )
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(i)
+                },
+                overlay = true
+            )
         }
     }
 
@@ -371,8 +452,8 @@ class OverlayService : Service() {
         p.orientation = LinearLayout.VERTICAL
         p.setBackgroundColor(0xFF1D2026.toInt())
         // Rounded corners for the whole floating window: clip the panel
-        // (handle strip + WebView) to a round-rect outline; the window is
-        // translucent, so the corners show the game through them.
+        // to a round-rect outline; the window is translucent, so the
+        // corners show the game through them.
         p.clipToOutline = true
         p.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
@@ -386,8 +467,8 @@ class OverlayService : Service() {
         h.setBackgroundColor(0xEB262B33.toInt())
         h.gravity = Gravity.CENTER_VERTICAL
 
-        // Ultra-minimal strip: just a grip hint on the left, collapse and
-        // close on the right. The whole strip is the drag target.
+        // Ultra-minimal strip: grip hint left, collapse and close right.
+        // The whole strip is the drag target.
         val title = TextView(this)
         title.text = "  ⠿"
         title.setTextColor(0xFF8B93A7.toInt())
@@ -404,28 +485,19 @@ class OverlayService : Service() {
         h.addView(stop)
         p.addView(h)
 
-        val web = WebView(this)
-        webView = web
-        val s = web.settings
-        s.javaScriptEnabled = true
-        s.domStorageEnabled = true
-        web.webViewClient = object : WebViewClient() {
-            @Suppress("DEPRECATION")
-            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                if (url.startsWith("file:")) {
-                    return false
-                }
-                val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(i)
-                return true
-            }
+        val own = OverlayOwners()
+        owners = own
+        own.create()
+        own.resume()
+        val cv = ComposeView(this)
+        cv.setViewTreeLifecycleOwner(own)
+        cv.setViewTreeViewModelStoreOwner(own)
+        cv.setViewTreeSavedStateRegistryOwner(own)
+        cv.setContent {
+            TftTheme { OverlayContent() }
         }
-        // Inside the overlay, the page's Floating mode button stops the overlay.
-        web.addJavascriptInterface(OverlayBridge(), "AndroidBridge")
-        web.loadUrl("file:///android_asset/index.html?overlay=1")
         p.addView(
-            web, LinearLayout.LayoutParams(
+            cv, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
             )
         )
@@ -435,8 +507,8 @@ class OverlayService : Service() {
         val w = (dm0.widthPixels * (if (land0) 0.46 else 0.88)).toInt()
         val hh = (dm0.heightPixels * (if (land0) 0.82 else 0.62)).toInt()
         // FLAG_NOT_TOUCH_MODAL is essential: without it the overlay is
-        // touch-modal and swallows every touch outside its bounds, so the
-        // game underneath can't be played while the float is open.
+        // touch-modal and swallows every touch outside its bounds, so
+        // the game underneath can't be played while the float is open.
         val pp = WindowManager.LayoutParams(
             w, hh, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,

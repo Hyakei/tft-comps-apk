@@ -57,22 +57,14 @@ def main():
             if key not in data:
                 err(f"data.json missing top-level key {key!r}")
 
-    # 2. Bundled literals in index.html parse and equal data.json.
-    html = (ASSETS / "index.html").read_text()
-    bundled = {}
-    for var in ("TIERS", "GUIDES", "SUBS"):
-        m = re.search(rf"let {var}=(\[.*?\]|\{{.*?\}});", html, re.S)
-        if not m:
-            err(f"index.html: let {var}= literal not found")
-            continue
-        try:
-            bundled[var] = json.loads(m.group(1))
-        except Exception as ex:
-            err(f"index.html: let {var}= does not parse: {ex}")
-    if data is not None:
-        for var, key in (("TIERS", "tiers"), ("GUIDES", "guides"), ("SUBS", "subs")):
-            if var in bundled and bundled[var] != data.get(key):
-                err(f"index.html {var} != data.json {key} (bundled fallback drifted)")
+    # 2. The bundled copy in assets parses and equals data.json.
+    try:
+        bundled = json.loads((ASSETS / "data.json").read_text())
+    except Exception as ex:
+        err(f"assets/data.json does not parse: {ex}")
+        bundled = None
+    if data is not None and bundled is not None and bundled != data:
+        err("assets/data.json != data.json (bundled fallback drifted)")
 
     if data is None:
         return finish()

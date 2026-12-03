@@ -1,0 +1,393 @@
+package com.tftcomps.app
+
+import android.graphics.Bitmap
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+// ---------- Theme: Material 3, Monet dynamic color on Android 12+ ----------
+
+private val StaticDark = darkColorScheme(
+    primary = Color(0xFFA8C7FA),
+    primaryContainer = Color(0xFF004A77),
+    onPrimaryContainer = Color(0xFFC2E7FF),
+    background = Color(0xFF111318),
+    surface = Color(0xFF1D2026),
+    surfaceVariant = Color(0xFF262B33),
+    onBackground = Color(0xFFE3E5EA),
+    onSurface = Color(0xFFE3E5EA),
+    onSurfaceVariant = Color(0xFF9AA0A8),
+    outline = Color(0xFF3A3F47)
+)
+
+@Composable
+fun TftTheme(content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val scheme = if (Build.VERSION.SDK_INT >= 31) {
+        dynamicDarkColorScheme(ctx)
+    } else {
+        StaticDark
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
+}
+
+val Gold = Color(0xFFFFD76A)
+val AccentGold = Color(0xFFC8AA6E)
+
+// ---------- Hexagon shape (pointy-top, the site's proportions) ----------
+
+object HexShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val w = size.width
+        val h = size.height
+        val p = Path().apply {
+            moveTo(w * 0.50f, 0f)
+            lineTo(w * 0.95f, h * 0.25f)
+            lineTo(w * 0.95f, h * 0.75f)
+            lineTo(w * 0.50f, h)
+            lineTo(w * 0.05f, h * 0.75f)
+            lineTo(w * 0.05f, h * 0.25f)
+            close()
+        }
+        return Outline.Generic(p)
+    }
+}
+
+// ---------- Asset images ----------
+
+@Composable
+fun AssetImage(path: String, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+    val ctx = LocalContext.current
+    var bmp by remember(path) { mutableStateOf<Bitmap?>(IconCache.peek(path)) }
+    LaunchedEffect(path) {
+        if (bmp == null) {
+            bmp = withContext(Dispatchers.IO) { IconCache.load(ctx, path) }
+        }
+    }
+    val b = bmp
+    if (b != null) {
+        Image(b.asImageBitmap(), null, modifier, contentScale = contentScale)
+    } else {
+        Box(modifier.background(Color(0xFF0D1017)))
+    }
+}
+
+fun unitPath(icon: String) = "units/$icon"
+fun itemPath(api: String) = "items/$api.webp"
+fun traitPath(api: String) = "traits/$api.webp"
+fun augmentPath(api: String) = "augments/$api.webp"
+
+// ---------- Hex unit ----------
+
+/** A hexagon portrait with a cost-colored ring. */
+@Composable
+fun HexUnit(
+    iconPath: String,
+    cost: Int,
+    size: Dp,
+    unlockBadge: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier.size(size, size * 1.13f), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize().clip(HexShape).background(ringColor(cost)),
+            contentAlignment = Alignment.Center
+        ) {
+            AssetImage(iconPath, Modifier.fillMaxSize(0.86f).clip(HexShape))
+        }
+        if (unlockBadge) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp)
+                    .size(17.dp).clip(CircleShape).background(Gold),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Lock, null, Modifier.size(10.dp), tint = Color(0xFF0D0F16))
+            }
+        }
+    }
+}
+
+/** Hex + item icons underneath + name, as used in board/early/flex lists. */
+@Composable
+fun UnitTile(e: UnitEntry, size: Dp = 60.dp, showName: Boolean = true) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(size + 6.dp)) {
+        HexUnit(unitPath(e.icon), e.cost, size)
+        if (e.items.isNotEmpty()) {
+            Row(Modifier.offset(y = (-4).dp)) {
+                e.items.forEach { api ->
+                    AssetImage(itemPath(api), Modifier.size(17.dp).clip(RoundedCornerShape(4.dp)))
+                }
+            }
+        } else {
+            Spacer(Modifier.height(13.dp))
+        }
+        if (showName) {
+            Text(
+                e.name, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, lineHeight = 12.sp, modifier = Modifier.padding(top = 1.dp)
+            )
+        }
+    }
+}
+
+// ---------- Tier badge / chips ----------
+
+@Composable
+fun TierBadge(tier: String, size: Dp = 30.dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(8.dp))
+            .background(TIER_COLORS[tier] ?: Color.Gray),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(tier, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF111111))
+    }
+}
+
+@Composable
+fun TraitChip(api: String, name: String, count: Int) {
+    Row(
+        Modifier.clip(RoundedCornerShape(8.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+            .padding(start = 3.dp, end = 7.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AssetImage(traitPath(api), Modifier.size(15.dp).clip(CircleShape))
+        Spacer(Modifier.width(4.dp))
+        Text(name, fontSize = 11.sp, color = Color(0xFFC6CCDC))
+        Spacer(Modifier.width(3.dp))
+        Text(count.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Gold)
+    }
+}
+
+@Composable
+fun UnlockBadge(count: Int) {
+    Row(
+        Modifier.clip(CircleShape).background(Color(0xFF3A2C14))
+            .border(1.dp, Color(0xFF8A6D1F), CircleShape)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Filled.Lock, null, Modifier.size(11.dp), tint = Gold)
+        Spacer(Modifier.width(4.dp))
+        Text(count.toString(), fontSize = 12.sp, color = Gold)
+    }
+}
+
+// ---------- Comp list ----------
+
+@Composable
+fun CompList(
+    data: CompData,
+    query: String,
+    onQuery: (String) -> Unit,
+    onOpen: (String, String, String) -> Unit,
+    onOpenExternal: (String) -> Unit,
+    overlay: Boolean,
+    header: (@Composable () -> Unit)? = null
+) {
+    val q = query.trim().lowercase()
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (header != null) header()
+        if (!overlay) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+                    .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 14.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Search, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextField(
+                    value = query,
+                    onValueChange = onQuery,
+                    placeholder = { Text("Search a comp…", fontSize = 14.sp) },
+                    singleLine = true,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = if (overlay) 10.dp else 14.dp)) {
+            for ((tier, comps) in data.tiers) {
+                val shown = if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) }
+                if (shown.isEmpty()) continue
+                item(key = "h-$tier") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = if (overlay) 10.dp else 16.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TierBadge(tier, if (overlay) 24.dp else 30.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "$tier Tier", fontSize = if (overlay) 13.sp else 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "${shown.size} comp${if (shown.size == 1) "" else "s"}",
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items(shown, key = { "c-${it.second}" }) { (name, slug) ->
+                    val guide = data.guides[slug]
+                    if (guide != null) {
+                        CompRow(data, name, tier, slug, guide, overlay) { onOpen(name, tier, slug) }
+                    } else {
+                        PlainRow(name, tier) { onOpenExternal(slug) }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CompRow(
+    data: CompData,
+    name: String,
+    tier: String,
+    slug: String,
+    guide: Guide,
+    overlay: Boolean,
+    onClick: () -> Unit
+) {
+    val tierColor = TIER_COLORS[tier] ?: Color.Gray
+    val carryCost = remember(guide) {
+        val file = guide.thumb.removePrefix("units/")
+        (guide.board + guide.pos.flatten()).firstOrNull { it?.icon == file }?.cost ?: 5
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, tierColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            if (!overlay) {
+                HexUnit(guide.thumb, carryCost, 46.dp)
+                Spacer(Modifier.width(11.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        name, fontSize = if (overlay) 13.5.sp else 16.5.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+                    }
+                    if (guide.unlock.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
+                        UnlockBadge(guide.unlock.size)
+                    }
+                }
+                if (guide.style.isNotEmpty()) {
+                    Text(
+                        guide.style, fontSize = if (overlay) 11.sp else 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (!overlay) {
+                    val chips = guide.traits.filter { it.count >= 2 }.sortedByDescending { it.count }
+                    if (chips.isNotEmpty()) {
+                        FlowRow(
+                            Modifier.padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            chips.forEach { c -> TraitChip(c.api, c.name, c.count) }
+                        }
+                    }
+                }
+            }
+        }
+        if (guide.board.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                guide.board.forEach { e ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        HexUnit(unitPath(e.icon), e.cost, 26.dp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlainRow(name: String, tier: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
