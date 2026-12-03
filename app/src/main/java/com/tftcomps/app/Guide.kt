@@ -64,7 +64,9 @@ fun GuideScreen(
     onCopy: (String) -> Unit,
     topBar: (@Composable () -> Unit)? = null,
     stats: StatsData? = null,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onDock: (() -> Unit)? = null,
+    onStop: (() -> Unit)? = null
 ) {
     val guide = data.guides[slug]
     var drawerUnit by remember { mutableStateOf<UnitEntry?>(null) }
@@ -292,6 +294,33 @@ fun GuideScreen(
             contentAlignment = Alignment.Center
         ) {
             Icon(AppIcons.Back, null, Modifier.size(18.dp))
+        }
+    }
+    if (onDock != null || onStop != null) {
+        Row(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 10.dp)) {
+            if (onDock != null) {
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { onDock() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(AppIcons.Minus, null, Modifier.size(16.dp))
+                }
+            }
+            if (onDock != null && onStop != null) {
+                Spacer(Modifier.width(8.dp))
+            }
+            if (onStop != null) {
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { onStop() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Close, null, Modifier.size(16.dp))
+                }
+            }
         }
     }
     val du = drawerUnit

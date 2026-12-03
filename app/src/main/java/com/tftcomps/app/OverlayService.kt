@@ -84,6 +84,8 @@ class OverlayService : Service() {
     private var panelShown = false
     private var handle: LinearLayout? = null
     private var grip: View? = null
+    private var collapseBtn: View? = null
+    private var stopBtn: View? = null
     // The float's resting state is a slim tab on the screen edge:
     // tap it to open the panel, swipe the panel up to dock back.
     private var tab: TextView? = null
@@ -105,6 +107,11 @@ class OverlayService : Service() {
         miniActive = mode == "mini"
         handle?.visibility = if (miniActive) View.GONE else View.VISIBLE
         grip?.visibility = if (miniActive) View.GONE else View.VISIBLE
+        // In guide mode the guide's own pinned toolbar carries — / ✕,
+        // so the handle strip's pair hides to avoid duplication.
+        val btnVis = if (mode == "guide") View.GONE else View.VISIBLE
+        collapseBtn?.visibility = btnVis
+        stopBtn?.visibility = btnVis
         val pp = panelParams ?: return
         val dm: DisplayMetrics = resources.displayMetrics
         val land = dm.widthPixels > dm.heightPixels
@@ -600,7 +607,9 @@ class OverlayService : Service() {
                 onOpenComp = { n, t, s -> current = Triple(n, t, s) },
                 onCopy = { copyFromOverlay(it) },
                 stats = stats,
-                onBack = { closeGuide() }
+                onBack = { closeGuide() },
+                onDock = { dock() },
+                onStop = { stopSelf() }
             )
             curMode == "mini" && cur != null -> MiniBar(
                 d, cur.first, cur.second, cur.third,
@@ -653,14 +662,17 @@ class OverlayService : Service() {
 
         // Ultra-minimal strip: empty spacer left, minimize (dock to
         // the edge tab) and close (stop) right. The whole strip is
-        // the drag target.
+        // the drag target. The pair hides in guide mode — the guide's
+        // pinned toolbar has its own — / ✕.
         val title = TextView(this)
         title.layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f)
 
         val collapse = handleButton("—")
         collapse.setOnClickListener { dock() }
+        collapseBtn = collapse
         val stop = handleButton("✕")
         stop.setOnClickListener { stopSelf() }
+        stopBtn = stop
 
         h.addView(title)
         h.addView(collapse)
