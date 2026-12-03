@@ -33,9 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -601,29 +599,7 @@ class OverlayService : Service() {
                 d, cur.first, cur.second, cur.third,
                 onOpenComp = { n, t, s -> current = Triple(n, t, s) },
                 onCopy = { copyFromOverlay(it) },
-                stats = stats,
-                topBar = {
-                    Row(Modifier.fillMaxWidth()) {
-                        Spacer(Modifier.weight(1f))
-                        Box(
-                            Modifier.size(30.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { dock() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(AppIcons.Minus, null, Modifier.size(16.dp))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            Modifier.size(30.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { closeGuide() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.Close, null, Modifier.size(16.dp))
-                        }
-                    }
-                }
+                stats = stats
             )
             curMode == "mini" && cur != null -> MiniBar(
                 d, cur.first, cur.second, cur.third,
