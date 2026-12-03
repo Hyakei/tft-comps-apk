@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
@@ -87,6 +88,11 @@ class OverlayService : Service() {
     private var panelShown = false
     private var handle: LinearLayout? = null
     private var grip: View? = null
+    // Edge-dock state: swipe up tucks everything into a slim tab.
+    private var tab: TextView? = null
+    private var tabParams: WindowManager.LayoutParams? = null
+    private var tabAttached = false
+    private var dockRestorePanel = false
     private var bubbleAttached = false
     private var miniActive = false
     private var owners: OverlayOwners? = null
@@ -225,6 +231,12 @@ class OverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        val t = tab
+        if (t != null && tabAttached) {
+            wm.removeView(t)
+            tabAttached = false
+            tab = null
+        }
         val p = panelRoot
         if (panelShown && p != null) {
             wm.removeView(p)
@@ -317,7 +329,9 @@ class OverlayService : Service() {
         bp.gravity = Gravity.TOP or Gravity.START
         bp.x = dp(12)
         bp.y = dp(160)
-        b.setOnTouchListener(DragTouch(bp, b, Runnable { togglePanel() }))
+        b.setOnTouchListener(
+            DragTouch(bp, b, Runnable { togglePanel() }, Runnable { dock() })
+        )
         wm.addView(b, bp)
         bubbleAttached = true
     }
@@ -349,6 +363,97 @@ class OverlayService : Service() {
             val p = panelRoot ?: return
             wm.removeView(p)
             panelShown = false
+            val b = bubble
+            if (b != null && !bubbleAttached) {
+                wm.addView(b, bubbleParams)
+                bubbleAttached = true
+            }
+        }
+    }
+
+    // ----- Edge dock: swipe up tucks the float into a slim edge tab -----
+
+    private fun tabBackground(left: Boolean): GradientDrawable {
+        val r = dp(10).toFloat()
+        // Corner radii order: TL, TR, BR, BL (x/y pairs). Only the
+        // corners facing into the screen are rounded.
+        val radii = if (left) {
+            floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+        } else {
+            floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+        }
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(0xFF2A2F3A.toInt())
+            cornerRadii = radii
+        }
+    }
+
+    /** Tucks the panel (or the bubble) into a slim tab on the nearest
+     *  screen edge. Tapping the tab restores what was showing. */
+    private fun dock() {
+        if (tabAttached) return
+        val dm: DisplayMetrics = resources.displayMetrics
+        val anchorParams: WindowManager.LayoutParams?
+        val anchorH: Int
+        if (panelShown) {
+            dockRestorePanel = true
+            anchorParams = panelParams
+            anchorH = panelParams?.height ?: dp(200)
+            val p = panelRoot ?: return
+            wm.removeView(p)
+            panelShown = false
+        } else {
+            dockRestorePanel = false
+            anchorParams = bubbleParams
+            anchorH = dp(54)
+            val b = bubble
+            if (b != null && bubbleAttached) {
+                wm.removeView(b)
+                bubbleAttached = false
+            }
+        }
+        val ap = anchorParams ?: return
+        val centerX = ap.x + ap.width / 2
+        val left = centerX < dm.widthPixels / 2
+        val centerY = ap.y + anchorH / 2
+        val tabW = dp(22)
+        val tabH = dp(58)
+
+        var t = tab
+        if (t == null) {
+            t = TextView(this)
+            tab = t
+            t.gravity = Gravity.CENTER
+            t.setTextColor(0xFFC6CCDC.toInt())
+            t.textSize = 16f
+            t.setOnClickListener { undock() }
+        }
+        t.background = tabBackground(left)
+        t.text = if (left) "›" else "‹"
+        val tp = WindowManager.LayoutParams(
+            tabW, tabH, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        )
+        tabParams = tp
+        tp.gravity = Gravity.TOP or Gravity.START
+        tp.x = if (left) 0 else dm.widthPixels - tabW
+        tp.y = (centerY - tabH / 2).coerceIn(0, dm.heightPixels - tabH)
+        wm.addView(t, tp)
+        tabAttached = true
+    }
+
+    private fun undock() {
+        val t = tab
+        if (t != null && tabAttached) {
+            wm.removeView(t)
+            tabAttached = false
+        }
+        if (dockRestorePanel) {
+            showPanel()
+        } else {
             val b = bubble
             if (b != null && !bubbleAttached) {
                 wm.addView(b, bubbleParams)
@@ -425,8 +530,16 @@ class OverlayService : Service() {
                         return true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val dy = ev.rawY - dragStartY
+                        val dx = ev.rawX - dragStartX
                         dragging = false
                         dragCandidate = false
+                        // A quick upward fling from the mini bar docks.
+                        if (ev.actionMasked == MotionEvent.ACTION_UP &&
+                            dy < -dp(50) && abs(dy) > abs(dx) * 1.2f
+                        ) {
+                            dock()
+                        }
                         return true
                     }
                     else -> return true
@@ -650,14 +763,16 @@ class OverlayService : Service() {
         pp.gravity = Gravity.TOP or Gravity.START
         pp.x = dp(10)
         pp.y = dp(90)
-        h.setOnTouchListener(DragTouch(pp, root, null))
+        h.setOnTouchListener(DragTouch(pp, root, null, Runnable { dock() }))
     }
 
-    /** Drags a window by its LayoutParams; a small quick touch counts as a tap. */
+    /** Drags a window by its LayoutParams; a small quick touch counts
+     *  as a tap, and a quick upward fling counts as a swipe-up. */
     private inner class DragTouch(
         private val params: WindowManager.LayoutParams,
         private val view: View,
-        private val onTap: Runnable?
+        private val onTap: Runnable?,
+        private val onSwipeUp: Runnable? = null
     ) : View.OnTouchListener {
         private var startX = 0
         private var startY = 0
@@ -682,10 +797,17 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (onTap != null &&
-                        abs(e.rawX - downX) < dp(8) &&
-                        abs(e.rawY - downY) < dp(8) &&
-                        System.currentTimeMillis() - downT < 350
+                    val dy = e.rawY - downY
+                    val dx = e.rawX - downX
+                    val dt = System.currentTimeMillis() - downT
+                    if (onSwipeUp != null && dy < -dp(50) &&
+                        abs(dy) > abs(dx) * 1.2f && dt < 500
+                    ) {
+                        onSwipeUp.run()
+                    } else if (onTap != null &&
+                        abs(dx) < dp(8) &&
+                        abs(dy) < dp(8) &&
+                        dt < 350
                     ) {
                         onTap.run()
                     }
