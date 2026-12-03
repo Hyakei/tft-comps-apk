@@ -38,8 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -374,33 +377,53 @@ private fun PositioningBoard(guide: Guide) {
                                     )
                                 }
                             } else {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        HexUnit(
-                                            unitPath(cell.icon), cell.cost, hexW - 3.dp,
-                                            unlockBadge = unlockNames.contains(cell.name)
-                                        )
-                                        if (namesOn) {
-                                            Text(
-                                                cell.name, fontSize = 8.5.sp, fontWeight = FontWeight.Bold,
-                                                color = Color.White, textAlign = TextAlign.Center,
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.fillMaxWidth()
-                                                    .background(Color(0x99000000))
-                                            )
-                                        }
-                                    }
+                                Box(contentAlignment = Alignment.Center) {
+                                    HexUnit(
+                                        unitPath(cell.icon), cell.cost, hexW - 3.dp,
+                                        unlockBadge = unlockNames.contains(cell.name)
+                                    )
                                     if (cell.items.isNotEmpty()) {
-                                        Row(Modifier.offset(y = (-6).dp)) {
-                                            cell.items.forEachIndexed { i, api ->
+                                        // Like the site: circular item icons
+                                        // clustered on the hex's bottom edge,
+                                        // overlapping each other.
+                                        val itemSize = (hexW - 3.dp) * 0.30f
+                                        Row(
+                                            Modifier.align(Alignment.BottomStart)
+                                                .padding(start = hexW * 0.07f)
+                                                .offset(y = itemSize * 0.16f),
+                                            horizontalArrangement =
+                                                Arrangement.spacedBy(-(itemSize * 0.34f))
+                                        ) {
+                                            cell.items.forEach { api ->
                                                 AssetImage(
                                                     itemPath(api),
-                                                    Modifier.size(13.dp)
-                                                        .offset(y = if (cell.items.size == 2 || i == 1) 0.dp else 2.dp)
-                                                        .clip(HexShape)
+                                                    Modifier.size(itemSize).clip(CircleShape)
+                                                        .background(Color(0xFF14161C))
+                                                        .border(
+                                                            0.75.dp, Color(0xFF0B0C0E),
+                                                            CircleShape
+                                                        )
                                                 )
                                             }
                                         }
+                                    }
+                                    if (namesOn) {
+                                        Text(
+                                            cell.name, fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White, textAlign = TextAlign.Center,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = TextStyle(
+                                                shadow = Shadow(
+                                                    Color.Black.copy(alpha = 0.9f),
+                                                    Offset(0f, 1.5f), 3f
+                                                )
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+                                                .padding(horizontal = 2.dp)
+                                                .align(Alignment.Center)
+                                                .offset(y = hexW * 0.14f)
+                                        )
                                     }
                                 }
                             }
