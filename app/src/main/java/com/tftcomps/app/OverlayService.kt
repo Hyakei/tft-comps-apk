@@ -639,8 +639,7 @@ class OverlayService : Service() {
                 d, cur.first, cur.second, cur.third,
                 onExpand = { expandGuide() },
                 onCopy = { copyFromOverlay(it) },
-                onList = { backToList() },
-                onMinimize = { hidePanel() }
+                onList = { backToList() }
             )
             else -> CompList(
                 d, "", {},
