@@ -160,6 +160,8 @@ for unit, bag in agg.items():
     for key, a in bag.items():
         if a['count'] < 50:
             continue
+        if 'TFT_Emblem_CHANGEME' in key:
+            continue  # generic emblem placeholder, not a real item
         avg = a['place'] / a['count']
         delta = a['pc'] / a['count']
         rows.append({'items': list(key), 'tier': build_tier(delta),
