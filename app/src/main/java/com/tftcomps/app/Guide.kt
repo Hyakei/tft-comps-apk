@@ -352,7 +352,7 @@ private fun PositioningBoard(guide: Guide) {
                             if (cell == null) {
                                 // Empty hex: rim + dark centre, like the game board.
                                 Box(
-                                    Modifier.fillMaxWidth().height(hexW * 1.13f).clip(HexShape)
+                                    Modifier.fillMaxWidth().height(hexW * 1.155f).clip(HexShape)
                                         .background(Color(0xFF46506B)),
                                     contentAlignment = Alignment.Center
                                 ) {

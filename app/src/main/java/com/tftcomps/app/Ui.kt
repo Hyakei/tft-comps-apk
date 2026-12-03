@@ -102,7 +102,9 @@ fun TftTheme(content: @Composable () -> Unit) {
 val Gold = Color(0xFFFFD76A)
 val AccentGold = Color(0xFFC8AA6E)
 
-// ---------- Hexagon shape (pointy-top, the site's proportions) ----------
+// ---------- Hexagon shape (pointy-top, REGULAR hexagon: 1 : 1.155) ----------
+// Vertices reach the full 0% / 100% edges; callers must give the box a
+// height of width * 1.155f so all six sides come out equal.
 
 object HexShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
@@ -110,11 +112,11 @@ object HexShape : Shape {
         val h = size.height
         val p = Path().apply {
             moveTo(w * 0.50f, 0f)
-            lineTo(w * 0.95f, h * 0.25f)
-            lineTo(w * 0.95f, h * 0.75f)
+            lineTo(w, h * 0.25f)
+            lineTo(w, h * 0.75f)
             lineTo(w * 0.50f, h)
-            lineTo(w * 0.05f, h * 0.75f)
-            lineTo(w * 0.05f, h * 0.25f)
+            lineTo(0f, h * 0.75f)
+            lineTo(0f, h * 0.25f)
             close()
         }
         return Outline.Generic(p)
@@ -156,7 +158,7 @@ fun HexUnit(
     unlockBadge: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Box(modifier.size(size, size * 1.13f), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size, size * 1.155f), contentAlignment = Alignment.Center) {
         Box(
             Modifier.fillMaxSize().clip(HexShape).background(ringColor(cost)),
             contentAlignment = Alignment.Center
