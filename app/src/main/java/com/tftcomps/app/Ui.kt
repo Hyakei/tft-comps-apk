@@ -403,8 +403,27 @@ private fun CompRow(
         if (guide.board.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 guide.board.forEach { e ->
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                         HexUnit(unitPath(e.icon), e.cost, 26.dp)
+                        if (e.items.isNotEmpty()) {
+                            // The unit's items fan across the bottom of
+                            // its hex, like on the in-game board.
+                            Row(
+                                Modifier.align(Alignment.BottomCenter).offset(y = 5.dp),
+                                horizontalArrangement = Arrangement.spacedBy((-3).dp)
+                            ) {
+                                e.items.forEach { item ->
+                                    AssetImage(
+                                        itemPath(item),
+                                        Modifier.size(11.dp).clip(RoundedCornerShape(3.dp))
+                                            .border(
+                                                0.75.dp, Color(0xFF0B0C0E),
+                                                RoundedCornerShape(3.dp)
+                                            )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
