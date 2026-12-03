@@ -459,7 +459,6 @@ fun MiniBar(
             .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("⠿", fontSize = 17.sp, color = Color(0xFF5B6480), modifier = Modifier.padding(end = 6.dp))
             TierBadge(tier, 22.dp)
             Spacer(Modifier.width(7.dp))
             Text(
