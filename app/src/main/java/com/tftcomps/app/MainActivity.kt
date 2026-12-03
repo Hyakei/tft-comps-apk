@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
             var monetOn by remember { mutableStateOf(Prefs.monet(this@MainActivity)) }
             TftTheme(dynamic = monetOn) {
                 var data by remember { mutableStateOf<CompData?>(null) }
+                var stats by remember { mutableStateOf<StatsData?>(null) }
                 var query by remember { mutableStateOf("") }
                 var selected by remember { mutableStateOf<Triple<String, String, String>?>(null) }
                 var crashText by remember { mutableStateOf<String?>(null) }
@@ -74,9 +75,15 @@ class MainActivity : ComponentActivity() {
                         DataRepo.loadBundled(this@MainActivity)
                     }
                     if (data == null) data = bundled
+                    val bundledStats = withContext(Dispatchers.IO) {
+                        StatsRepo.loadBundled(this@MainActivity)
+                    }
+                    if (stats == null) stats = bundledStats
                     if (Prefs.autoSync(this@MainActivity)) {
                         val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
                         if (remote != null) data = remote
+                        val remoteStats = withContext(Dispatchers.IO) { StatsRepo.fetchRemote() }
+                        if (remoteStats != null) stats = remoteStats
                     }
                 }
 
@@ -128,7 +135,8 @@ class MainActivity : ComponentActivity() {
                         GuideScreen(
                             d, sel.first, sel.second, sel.third,
                             onOpenComp = { n, t, s -> selected = Triple(n, t, s) },
-                            onCopy = { copyCode(it) }
+                            onCopy = { copyCode(it) },
+                            stats = stats
                         )
                     }
                     showSettings -> {

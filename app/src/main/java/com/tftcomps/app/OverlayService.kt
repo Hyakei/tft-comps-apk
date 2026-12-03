@@ -579,11 +579,16 @@ class OverlayService : Service() {
     @Composable
     private fun OverlayContent() {
         var data by remember { mutableStateOf<CompData?>(null) }
+        var stats by remember { mutableStateOf<StatsData?>(null) }
         LaunchedEffect(Unit) {
             val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(this@OverlayService) }
             if (data == null) data = bundled
             val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
             if (remote != null) data = remote
+            val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(this@OverlayService) }
+            if (stats == null) stats = bundledStats
+            val remoteStats = withContext(Dispatchers.IO) { StatsRepo.fetchRemote() }
+            if (remoteStats != null) stats = remoteStats
         }
         val d = data
         val cur = current
@@ -595,6 +600,7 @@ class OverlayService : Service() {
                 d, cur.first, cur.second, cur.third,
                 onOpenComp = { n, t, s -> current = Triple(n, t, s) },
                 onCopy = { copyFromOverlay(it) },
+                stats = stats,
                 topBar = {
                     Row(Modifier.fillMaxWidth()) {
                         Spacer(Modifier.weight(1f))

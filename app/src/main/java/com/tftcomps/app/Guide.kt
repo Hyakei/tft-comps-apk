@@ -62,9 +62,15 @@ fun GuideScreen(
     slug: String,
     onOpenComp: (String, String, String) -> Unit,
     onCopy: (String) -> Unit,
-    topBar: (@Composable () -> Unit)? = null
+    topBar: (@Composable () -> Unit)? = null,
+    stats: StatsData? = null
 ) {
     val guide = data.guides[slug]
+    var drawerUnit by remember { mutableStateOf<UnitEntry?>(null) }
+    val openUnit: (UnitEntry) -> Unit = { u ->
+        if (stats?.units?.containsKey(u.icon) == true) drawerUnit = u
+    }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .verticalScroll(rememberScrollState())
@@ -182,7 +188,7 @@ fun GuideScreen(
         // Final board
         if (guide.board.isNotEmpty()) {
             SectionTitle("Final Board")
-            FlowTiles(guide.board, 58.dp)
+            FlowTiles(guide.board, 58.dp, onUnit = openUnit)
         }
 
         // Level-up units
@@ -253,7 +259,7 @@ fun GuideScreen(
         // Positioning board
         if (guide.pos.isNotEmpty()) {
             SectionTitle("Positioning")
-            PositioningBoard(guide)
+            PositioningBoard(guide, onUnit = openUnit)
         }
 
         // Flex units
@@ -272,6 +278,12 @@ fun GuideScreen(
         BodySections(guide.body)
 
         Spacer(Modifier.height(28.dp))
+    }
+    val du = drawerUnit
+    val duStats = if (du != null) stats?.units?.get(du.icon) else null
+    if (du != null && duStats != null && stats != null) {
+        UnitStatsSheet(du, duStats, stats.patch) { drawerUnit = null }
+    }
     }
 }
 
@@ -295,14 +307,22 @@ private fun PillButton(onClick: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun FlowTiles(units: List<UnitEntry>, size: androidx.compose.ui.unit.Dp) {
+private fun FlowTiles(
+    units: List<UnitEntry>,
+    size: androidx.compose.ui.unit.Dp,
+    onUnit: ((UnitEntry) -> Unit)? = null
+) {
     // Simple wrapping flow: chunk by available width using rows of 5.
     Column {
         units.chunked(5).forEach { rowUnits ->
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
                 Spacer(Modifier.weight(1f))
                 rowUnits.forEach { e ->
-                    UnitTile(e, size)
+                    if (onUnit != null) {
+                        Box(Modifier.clickable { onUnit(e) }) { UnitTile(e, size) }
+                    } else {
+                        UnitTile(e, size)
+                    }
                     Spacer(Modifier.width(6.dp))
                 }
                 Spacer(Modifier.weight(1f))
@@ -346,7 +366,7 @@ private fun TraitChips(traits: List<TraitEntry>) {
 }
 
 @Composable
-private fun PositioningBoard(guide: Guide) {
+private fun PositioningBoard(guide: Guide, onUnit: (UnitEntry) -> Unit = {}) {
     val ctx = LocalContext.current
     var namesOn by remember { mutableStateOf(Prefs.boardNames(ctx)) }
     val unlockNames = remember(guide) { guide.unlock.map { it.name }.toSet() }
@@ -399,7 +419,10 @@ private fun PositioningBoard(guide: Guide) {
                                         .background(Color(0xFF262629))
                                 )
                             } else {
-                                Box(Modifier.width(w).height(h)) {
+                                Box(
+                                    Modifier.width(w).height(h)
+                                        .clickable { onUnit(cell) }
+                                ) {
                                     HexUnit(
                                         unitPath(cell.icon), cell.cost, w,
                                         unlockBadge = unlockNames.contains(cell.name),

@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Generate stats.json (unit base stats + MetaTFT performance + best items/builds).
+
+Sources:
+- TFT Academy PocketBase: better_champions (base stats, traits, cost),
+  better_traits (names), better_items (names + stat bonuses)
+- MetaTFT stat-api units_distribution (Platinum+, patch=current): performance
+- MetaTFT comps-api unit_items (raw pairs): per-unit best items (site formula)
+- MetaTFT comps-api comp_builds: per-unit 3-item builds (aggregated)
+
+Output: stats.json at repo root + app/src/main/assets/stats.json (identical).
+Units are keyed by the app's local unit icon filename so the app can look a
+unit up directly from any board tile.
+"""
+import json, urllib.request, sys, os
+from collections import defaultdict
+
+ROOT = '/home/hatch/workspace/tft-comps-apk'
+
+def get(url):
+    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    return urllib.request.urlopen(req, timeout=120).read()
+
+def pb(coll, filter_expr=None, per_page=500):
+    url = f'https://api.tftacademy.com/api/collections/{coll}/records?perPage={per_page}'
+    if filter_expr:
+        from urllib.parse import quote
+        url += '&filter=' + quote(filter_expr)
+    return json.loads(get(url))['items']
+
+# ---------- Academy static data ----------
+champs = pb('better_champions', '(set=19)', 200)
+traits_pb = pb('better_traits', None, 500)
+trait_name = {t['apiName']: t['name'] for t in traits_pb}
+items_pb = pb('better_items', '(set=19)', 500)
+item_info = {}
+for it in items_pb:
+    item_info[it['apiName']] = it
+print(f'champions {len(champs)}, traits {len(trait_name)}, items(set19) {len(item_info)}', file=sys.stderr)
+
+PCT_KEYS = {'ad', 'ap', 'as', 'crit', 'critDamage', 'damageAmp', 'omnivamp'}
+LABELS = {'ad': 'AD', 'ap': 'AP', 'as': 'AS', 'crit': 'Crit', 'hp': 'HP',
+          'armor': 'Armor', 'mr': 'MR', 'mana': 'Mana', 'manaRegen': 'Mana Regen',
+          'critDamage': 'Crit Dmg', 'damageAmp': 'Dmg Amp', 'omnivamp': 'Omnivamp'}
+ORDER = ['ad', 'ap', 'as', 'crit', 'critDamage', 'hp', 'armor', 'mr', 'mana', 'manaRegen', 'damageAmp', 'omnivamp']
+
+def bonus_text(api):
+    rec = item_info.get(api)
+    if not rec or not rec.get('stats'):
+        return ''
+    st = rec['stats']
+    parts = []
+    for k in ORDER:
+        if k in st and st[k]:
+            v = st[k]
+            v = int(v) if float(v) == int(v) else v
+            parts.append(f"{LABELS.get(k, k)} {v}{'%' if k in PCT_KEYS else ''}")
+    for k, v in st.items():
+        if k not in ORDER and v:
+            parts.append(f"{k} {v}")
+    return ' · '.join(parts)
+
+def item_name(api):
+    rec = item_info.get(api)
+    if rec:
+        return rec['name']
+    n = api.replace('DA_Item_', '').replace('DA_', '')
+    return ''.join(' ' + c if c.isupper() else c for c in n).strip()
+
+# ---------- MetaTFT performance (Platinum+) ----------
+dist = json.loads(get('https://api-hc.metatft.com/tft-stat-api/units_distribution'
+                      '?queue=1100&patch=current&rank=PLATINUM,DIAMOND,MASTER,GRANDMASTER,CHALLENGER'))
+total_boards = sum(g['count'] for g in dist['games'])
+perf = {}
+by_unit = defaultdict(lambda: [0] * 8)
+for r in dist['results']:
+    for i in range(8):
+        by_unit[r['unit']][i] += r['places'][i]
+for unit, pl in by_unit.items():
+    n = sum(pl)
+    if n == 0:
+        continue
+    perf[unit] = {
+        'avg': round(sum((i + 1) * pl[i] for i in range(8)) / n, 2),
+        'top4': round(sum(pl[:4]) / n * 100, 1),
+        'win': round(pl[0] / n * 100, 1),
+        'pick': round(n / total_boards * 100, 1),
+    }
+
+def unit_tier(avg):
+    if avg is None: return None
+    if avg <= 4.20: return 'S'
+    if avg <= 4.35: return 'A'
+    if avg <= 4.50: return 'B'
+    if avg <= 4.65: return 'C'
+    return 'D'
+
+# ---------- MetaTFT best items (raw pairs, site scoring) ----------
+raw = json.loads(get('https://api-hc.metatft.com/tft-comps-api/unit_items'))
+unit_tot = {}
+item_tot = defaultdict(int)
+pairs = defaultdict(list)
+for r in raw['results']:
+    if 'unit' in r and 'itemName' not in r:
+        unit_tot[r['unit']] = r
+    elif 'itemName' in r and 'unit' not in r:
+        item_tot[r['itemName']] = r['count']
+    elif 'unit' in r and 'itemName' in r:
+        pairs[r['unit']].append(r)
+best_items = {}
+for unit, rows in pairs.items():
+    tot = unit_tot.get(unit)
+    if not tot:
+        continue
+    uavg = tot['place'] / tot['count']
+    scored = []
+    for r in rows:
+        if r['count'] < 20:
+            continue
+        if r['itemName'] == 'TFT_Emblem_CHANGEME':
+            continue  # MetaTFT's generic emblem placeholder, not a real item
+        avg = r['place'] / r['count']
+        upick = r['count'] / tot['count']
+        ipick = r['count'] / max(1, item_tot[r['itemName']])
+        s = 1.0 if upick >= 0.08 else (upick / 0.08) ** 0.5
+        score = -(avg - uavg - 0.5) * 0.7 * s * ipick ** 0.1
+        scored.append((score, r['itemName'], round(avg, 2), round(avg - uavg, 2), round(upick * 100, 1)))
+    scored.sort(key=lambda t: -t[0])
+    best_items[unit] = [
+        {'api': api, 'name': item_name(api), 'bonus': bonus_text(api),
+         'avg': avg, 'delta': delta, 'play': play}
+        for _, api, avg, delta, play in scored[:8]
+    ]
+
+# ---------- MetaTFT builds (comp_builds aggregated) ----------
+cb = json.loads(get('https://api-hc.metatft.com/tft-comps-api/comp_builds'))
+agg = defaultdict(lambda: defaultdict(lambda: {'count': 0, 'place': 0.0, 'pc': 0.0}))
+tot3 = defaultdict(int)
+for cdata in cb['results'].values():
+    for r in cdata.get('builds', []):
+        if r.get('num_items') != 3:
+            continue
+        key = tuple(sorted(r['buildName']))
+        a = agg[r['unit']][key]
+        a['count'] += r['count']
+        a['place'] += r['avg'] * r['count']
+        a['pc'] += r.get('place_change', 0) * r['count']
+        tot3[r['unit']] += r['count']
+
+def build_tier(delta):
+    if delta <= -0.25: return 'S'
+    if delta <= -0.15: return 'A'
+    if delta <= -0.05: return 'B'
+    if delta <= 0.05: return 'C'
+    return 'D'
+
+builds = {}
+for unit, bag in agg.items():
+    rows = []
+    for key, a in bag.items():
+        if a['count'] < 50:
+            continue
+        avg = a['place'] / a['count']
+        delta = a['pc'] / a['count']
+        rows.append({'items': list(key), 'tier': build_tier(delta),
+                     'avg': round(avg, 2), 'delta': round(delta, 2),
+                     'games': a['count'], 'freq': round(a['count'] / tot3[unit] * 100, 1)})
+    rows.sort(key=lambda r: -r['games'])
+    if rows:
+        builds[unit] = rows[:8]
+
+
+def ensure_item_icon(api):
+    path = f'{ROOT}/app/src/main/assets/items/{api}.webp'
+    if os.path.exists(path):
+        return True
+    try:
+        req = urllib.request.Request(
+            f'https://assets.tftacademy.com/items/{api}.webp',
+            headers={'User-Agent': 'Mozilla/5.0'})
+        blob = urllib.request.urlopen(req, timeout=30).read()
+        open(path, 'wb').write(blob)
+        return True
+    except Exception:
+        return False
+
+# ---------- map champions to the app's icon files ----------
+data = json.load(open(f'{ROOT}/data.json'))
+guide_units = {}  # (name, cost) -> set of icons ; icon -> (name, cost)
+icon_owner = {}
+def walk_units(units, cost_idx):
+    for u in units or []:
+        if isinstance(u, list) and len(u) > cost_idx:
+            icon_owner.setdefault(u[1], (u[0], u[cost_idx]))
+for g in data['guides'].values():
+    for field in ['board', 'early', 'flex', 'alt']:
+        walk_units(g.get(field), 3)
+    for row in g.get('pos', []):
+        walk_units([c for c in row if c], 3)
+    walk_units(g.get('lvlup'), 4)
+print(f'guide unit icons: {len(icon_owner)}', file=sys.stderr)
+
+def bag(s):
+    return sorted(c for c in s.lower() if c.isalnum())
+
+champ_by_nc = defaultdict(list)
+for c in champs:
+    champ_by_nc[(c['name'], c['cost'])].append(c)
+
+units_out = {}
+unmatched = []
+for icon, (name, cost) in sorted(icon_owner.items()):
+    cands = champ_by_nc.get((name, cost), [])
+    champ = None
+    if len(cands) == 1:
+        champ = cands[0]
+    elif len(cands) > 1:
+        ib = bag(icon.replace('.webp', ''))
+        for c in cands:
+            if bag(c['apiName']) == ib:
+                champ = c
+                break
+        champ = champ or cands[0]
+    if champ is None:
+        unmatched.append(icon)
+        continue
+    api = champ['apiName']
+    st = champ['stats']
+    if 'hp' not in st or 'ad' not in st:
+        unmatched.append(icon + ' (no core stats)')
+        continue
+    traits = []
+    if champ.get('role'):
+        traits.append({'api': None, 'name': champ['role']})
+    for tapi in (champ.get('traitContributions') or {}):
+        has_icon = os.path.exists(f'{ROOT}/app/src/main/assets/traits/{tapi}.webp')
+        traits.append({'api': tapi if has_icon else None,
+                       'name': trait_name.get(tapi, tapi)})
+    p = perf.get(api)
+    u_items = [it for it in best_items.get(api, []) if ensure_item_icon(it['api'])][:6]
+    u_builds = [b for b in builds.get(api, [])
+                if all(ensure_item_icon(i) for i in b['items'])][:6]
+    units_out[icon] = {
+        'api': api, 'name': champ['name'], 'cost': champ['cost'],
+        'traits': traits,
+        'stats': {'hp': st['hp'], 'ad': st['ad'], 'as': st.get('as', 0), 'ar': st.get('ar', 0),
+                  'mr': st.get('mr', 0), 'mana': st.get('mana'), 'manaStart': st.get('manaStart', 0),
+                  'range': st.get('range', 1)},
+        'tier': unit_tier(p['avg']) if p else None,
+        'perf': p,
+        'items': u_items,
+        'builds': u_builds,
+    }
+print(f'matched {len(units_out)}/{len(icon_owner)} icons; unmatched: {unmatched}', file=sys.stderr)
+
+out = {'patch': '19.1', 'units': units_out}
+blob = json.dumps(out, separators=(',', ':'), ensure_ascii=False)
+open(f'{ROOT}/stats.json', 'w').write(blob)
+open(f'{ROOT}/app/src/main/assets/stats.json', 'w').write(blob)
+print(f'stats.json written: {len(blob)} bytes, {len(units_out)} units', file=sys.stderr)
+ahri = units_out.get('DA_Ahri19.webp')
+print('AHRI CHECK:', json.dumps(ahri, indent=1)[:800] if ahri else 'MISSING', file=sys.stderr)
