@@ -86,6 +86,7 @@ class OverlayService : Service() {
     private var panelParams: WindowManager.LayoutParams? = null
     private var panelShown = false
     private var handle: LinearLayout? = null
+    private var grip: View? = null
     private var bubbleAttached = false
     private var miniActive = false
     private var owners: OverlayOwners? = null
@@ -102,6 +103,7 @@ class OverlayService : Service() {
         curMode = mode
         miniActive = mode == "mini"
         handle?.visibility = if (miniActive) View.GONE else View.VISIBLE
+        grip?.visibility = if (miniActive) View.GONE else View.VISIBLE
         val pp = panelParams ?: return
         val dm: DisplayMetrics = resources.displayMetrics
         val land = dm.widthPixels > dm.heightPixels
@@ -110,13 +112,103 @@ class OverlayService : Service() {
             pp.height = dp(100)
         } else {
             // "list" and "guide" share the same compact footprint — the
-            // expanded guide matches the list panel's size.
-            pp.width = (dm.widthPixels * (if (land) 0.46 else 0.88)).toInt()
-            pp.height = (dm.heightPixels * (if (land) 0.82 else 0.62)).toInt()
+            // expanded guide matches the list panel's size. A size the
+            // user set with the resize grip wins over the preset.
+            val saved = savedSize(mode)
+            if (saved != null) {
+                pp.width = clampW(saved.first, dm)
+                pp.height = clampH(saved.second, dm)
+            } else {
+                pp.width = (dm.widthPixels * (if (land) 0.46 else 0.88)).toInt()
+                pp.height = (dm.heightPixels * (if (land) 0.82 else 0.62)).toInt()
+            }
         }
         val p = panelRoot
         if (panelShown && p != null) {
             wm.updateViewLayout(p, pp)
+        }
+    }
+
+    // ----- Resizable panel: per-mode sizes set via the corner grip -----
+
+    private fun clampW(w: Int, dm: DisplayMetrics): Int =
+        w.coerceIn(dp(230), max(dp(230), dm.widthPixels - dp(8)))
+
+    private fun clampH(h: Int, dm: DisplayMetrics): Int =
+        h.coerceIn(dp(180), max(dp(180), dm.heightPixels - dp(24)))
+
+    private fun savedSize(mode: String): Pair<Int, Int>? {
+        val sp = getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
+        val w = sp.getInt("w_$mode", 0)
+        val h = sp.getInt("h_$mode", 0)
+        return if (w > 0 && h > 0) Pair(w, h) else null
+    }
+
+    private fun saveSize(mode: String, w: Int, h: Int) {
+        getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
+            .edit().putInt("w_$mode", w).putInt("h_$mode", h).apply()
+    }
+
+    /** The bottom-right resize grip: three diagonal lines in the corner. */
+    private inner class ResizeGripView : View(this@OverlayService) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF9AA3B5.toInt()
+            strokeWidth = dp(2).toFloat()
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val pad = dp(7).toFloat()
+            for (i in 0..2) {
+                val off = i * dp(6).toFloat()
+                canvas.drawLine(w - pad - off, h - pad, w - pad, h - pad - off, paint)
+            }
+        }
+    }
+
+    /** Dragging the grip resizes the panel window live; on release the
+     *  size is remembered for the current mode (list / guide). */
+    private inner class ResizeTouch : View.OnTouchListener {
+        private var startW = 0
+        private var startH = 0
+        private var downX = 0f
+        private var downY = 0f
+        private var moved = false
+
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            val pp = panelParams ?: return false
+            val root = panelRoot ?: return false
+            return when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startW = pp.width
+                    startH = pp.height
+                    downX = e.rawX
+                    downY = e.rawY
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dm: DisplayMetrics = resources.displayMetrics
+                    pp.width = clampW(startW + (e.rawX - downX).roundToInt(), dm)
+                    pp.height = clampH(startH + (e.rawY - downY).roundToInt(), dm)
+                    if (panelShown) {
+                        wm.updateViewLayout(root, pp)
+                    }
+                    moved = true
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (moved && !miniActive) {
+                        saveSize(curMode, pp.width, pp.height)
+                    }
+                    true
+                }
+                else -> false
+            }
         }
     }
 
@@ -529,6 +621,18 @@ class OverlayService : Service() {
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
+
+        // Resize grip in the panel's bottom-right corner (list/guide
+        // modes only; applyMode hides it in mini mode).
+        val gr = ResizeGripView()
+        grip = gr
+        gr.setOnTouchListener(ResizeTouch())
+        val glp = android.widget.FrameLayout.LayoutParams(
+            dp(34), dp(34), Gravity.BOTTOM or Gravity.END
+        )
+        glp.rightMargin = dp(2)
+        glp.bottomMargin = dp(2)
+        root.addView(gr, glp)
 
         val dm0: DisplayMetrics = resources.displayMetrics
         val land0 = dm0.widthPixels > dm0.heightPixels
