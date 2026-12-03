@@ -321,6 +321,21 @@ fun CompList(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+/** Small pill showing the comp's play style (Fast 8, 1-Cost Reroll…). */
+@Composable
+fun PlayChip(play: String) {
+    Box(
+        Modifier.clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
+    ) {
+        Text(
+            play.uppercase(), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1
+        )
+    }
+}
+
 private fun CompRow(
     data: CompData,
     name: String,
@@ -355,6 +370,10 @@ private fun CompRow(
                         color = MaterialTheme.colorScheme.onSurface,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (guide.play != null) {
+                        Spacer(Modifier.width(6.dp))
+                        PlayChip(guide.play)
+                    }
                     if (guide.unlock.isNotEmpty()) {
                         Spacer(Modifier.width(8.dp))
                         UnlockBadge(guide.unlock.size)

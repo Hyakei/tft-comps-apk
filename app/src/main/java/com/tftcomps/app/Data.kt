@@ -60,6 +60,7 @@ class Guide(
     val hard: Boolean,
     val thumb: String,
     val teamcode: String?,
+    val play: String?,
     val reqaug: Pair<String, String>?,
     val unlock: List<UnlockEntry>,
     val board: List<UnitEntry>,
@@ -156,6 +157,7 @@ fun parseCompData(text: String): CompData {
             hard = g.optBoolean("hard", false),
             thumb = g.optString("thumb"),
             teamcode = g.optString("teamcode").ifEmpty { null },
+            play = g.optString("play").ifEmpty { null },
             reqaug = if (req != null && req.length() >= 2) req.getString(0) to req.getString(1) else null,
             unlock = g.optJSONArray("unlock")?.let { ua ->
                 (0 until ua.length()).map {

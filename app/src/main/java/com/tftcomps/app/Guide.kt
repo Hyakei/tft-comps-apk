@@ -73,14 +73,24 @@ fun GuideScreen(
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                if (guide.hard) {
-                    Spacer(Modifier.height(4.dp))
-                    Box(
-                        Modifier.clip(RoundedCornerShape(6.dp))
-                            .background(TIER_COLORS["S"] ?: Color.Red)
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Text("HARD — Fast 9", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111))
+                if (guide.hard || guide.play != null) {
+                    Spacer(Modifier.height(5.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (guide.hard) {
+                            Box(
+                                Modifier.clip(RoundedCornerShape(6.dp))
+                                    .background(TIER_COLORS["S"] ?: Color.Red)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text("HARD", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111))
+                            }
+                            if (guide.play != null) {
+                                Spacer(Modifier.width(6.dp))
+                            }
+                        }
+                        if (guide.play != null) {
+                            PlayChip(guide.play)
+                        }
                     }
                 }
             }
