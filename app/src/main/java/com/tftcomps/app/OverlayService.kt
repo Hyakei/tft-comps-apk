@@ -9,7 +9,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Matrix
 import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -22,7 +21,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -68,16 +66,15 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Floating overlay: a draggable bubble that opens the comp guide in a
- * window drawn over other apps, e.g. over the TFT game. The panel's UI
- * is Jetpack Compose, hosted in a ComposeView inside the window.
+ * Floating overlay: a slim tab on the screen edge that opens the comp
+ * guide in a window drawn over other apps, e.g. over the TFT game.
+ * The panel's UI is Jetpack Compose, hosted in a ComposeView inside
+ * the window.
  * Requires the "Display over other apps" permission
  * (SYSTEM_ALERT_WINDOW), granted by the user in Settings.
  */
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
-    private var bubble: ImageView? = null
-    private var bubbleParams: WindowManager.LayoutParams? = null
     private var panel: LinearLayout? = null
     /** The view actually added to the WindowManager: a plain wrapper
      *  holding the panel. Compose resolves its window recomposer (and
@@ -88,12 +85,11 @@ class OverlayService : Service() {
     private var panelShown = false
     private var handle: LinearLayout? = null
     private var grip: View? = null
-    // Edge-dock state: swipe up tucks everything into a slim tab.
+    // The float's resting state is a slim tab on the screen edge:
+    // tap it to open the panel, swipe the panel up to dock back.
     private var tab: TextView? = null
     private var tabParams: WindowManager.LayoutParams? = null
     private var tabAttached = false
-    private var dockRestorePanel = false
-    private var bubbleAttached = false
     private var miniActive = false
     private var owners: OverlayOwners? = null
 
@@ -225,7 +221,7 @@ class OverlayService : Service() {
         CrashLog.install(this)
         startAsForeground()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        showBubble()
+        showTab()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
@@ -241,12 +237,6 @@ class OverlayService : Service() {
         if (panelShown && p != null) {
             wm.removeView(p)
             panelShown = false
-        }
-        val b = bubble
-        if (b != null && bubbleAttached) {
-            wm.removeView(b)
-            bubbleAttached = false
-            bubble = null
         }
         owners?.destroy()
         super.onDestroy()
@@ -271,7 +261,7 @@ class OverlayService : Service() {
         }
         val n = builder
             .setContentTitle("TFT Comps floating mode")
-            .setContentText("Tap the bubble to open your comp guide over the game.")
+            .setContentText("Tap the tab at the screen edge to open your comp guide over the game.")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pi)
             .build()
@@ -292,52 +282,111 @@ class OverlayService : Service() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun showBubble() {
-        val b = ImageView(this)
-        bubble = b
-        b.setImageResource(R.mipmap.ic_launcher_foreground)
-        // Show what the launcher shows: the adaptive foreground's centre
-        // (1.5x zoom), centred on the bubble and clipped to a circle.
-        b.scaleType = ImageView.ScaleType.MATRIX
-        b.post {
-            val d = b.drawable ?: return@post
-            val dw = d.intrinsicWidth.toFloat()
-            val dh = d.intrinsicHeight.toFloat()
-            val vw = b.width.toFloat()
-            val vh = b.height.toFloat()
-            if (dw <= 0 || dh <= 0 || vw <= 0 || vh <= 0) return@post
-            val s = max(vw / dw, vh / dh) * 1.5f
-            val m = Matrix()
-            m.setScale(s, s)
-            m.postTranslate((vw - dw * s) / 2f, (vh - dh * s) / 2f)
-            b.imageMatrix = m
-        }
-        b.clipToOutline = true
-        b.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setOval(0, 0, view.width, view.height)
-            }
-        }
-        val size = dp(54)
-        val bp = WindowManager.LayoutParams(
-            size, size, overlayType(),
+    // ----- The edge tab: the float's only resting state -----
+
+    private fun makeTab(): TextView {
+        tab?.let { return it }
+        val t = TextView(this)
+        tab = t
+        t.gravity = Gravity.CENTER
+        t.setTextColor(0xFFC6CCDC.toInt())
+        t.textSize = 16f
+        t.setOnTouchListener(TabTouch())
+        val tp = WindowManager.LayoutParams(
+            dp(22), dp(58), overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         )
-        bubbleParams = bp
-        bp.gravity = Gravity.TOP or Gravity.START
-        bp.x = dp(12)
-        bp.y = dp(160)
-        b.setOnTouchListener(
-            DragTouch(bp, b, Runnable { togglePanel() }, Runnable { dock() })
-        )
-        wm.addView(b, bp)
-        bubbleAttached = true
+        tabParams = tp
+        tp.gravity = Gravity.TOP or Gravity.START
+        return t
     }
 
-    private fun togglePanel() {
-        if (panelShown) hidePanel() else showPanel()
+    /** Positions the tab on an edge at the given height, attaches it
+     *  if needed, and remembers the spot. */
+    private fun placeTab(left: Boolean, y: Int) {
+        val dm: DisplayMetrics = resources.displayMetrics
+        val t = makeTab()
+        val tp = tabParams ?: return
+        t.background = tabBackground(left)
+        t.text = if (left) "›" else "‹"
+        tp.x = if (left) 0 else dm.widthPixels - tp.width
+        tp.y = y.coerceIn(0, dm.heightPixels - tp.height)
+        if (tabAttached) {
+            wm.updateViewLayout(t, tp)
+        } else {
+            wm.addView(t, tp)
+            tabAttached = true
+        }
+        getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("tab_left", left).putInt("tab_y", tp.y).apply()
+    }
+
+    /** Shows the tab at its remembered spot (right edge by default). */
+    private fun showTab() {
+        if (tabAttached) return
+        val sp = getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
+        val dm: DisplayMetrics = resources.displayMetrics
+        val left = sp.getBoolean("tab_left", false)
+        val y = sp.getInt("tab_y", (dm.heightPixels * 0.35f).toInt())
+        placeTab(left, y)
+    }
+
+    private fun hideTab() {
+        val t = tab
+        if (t != null && tabAttached) {
+            wm.removeView(t)
+            tabAttached = false
+        }
+    }
+
+    /** The tab: tap opens the panel; drag repositions it, snapping to
+     *  the nearest edge on release. */
+    private inner class TabTouch : View.OnTouchListener {
+        private var startX = 0
+        private var startY = 0
+        private var downX = 0f
+        private var downY = 0f
+        private var downT = 0L
+
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            val tp = tabParams ?: return false
+            val t = tab ?: return false
+            val dm: DisplayMetrics = resources.displayMetrics
+            return when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = tp.x
+                    startY = tp.y
+                    downX = e.rawX
+                    downY = e.rawY
+                    downT = System.currentTimeMillis()
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    tp.x = (startX + (e.rawX - downX).roundToInt())
+                        .coerceIn(0, dm.widthPixels - tp.width)
+                    tp.y = (startY + (e.rawY - downY).roundToInt())
+                        .coerceIn(0, dm.heightPixels - tp.height)
+                    if (tabAttached) {
+                        wm.updateViewLayout(t, tp)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val moved = abs(e.rawX - downX) > dp(8) ||
+                        abs(e.rawY - downY) > dp(8)
+                    if (!moved && System.currentTimeMillis() - downT < 350) {
+                        showPanel()
+                    } else {
+                        val left = tp.x + tp.width / 2 < dm.widthPixels / 2
+                        placeTab(left, tp.y)
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     private fun showPanel() {
@@ -346,28 +395,11 @@ class OverlayService : Service() {
         }
         if (!panelShown) {
             applyMode(curMode)
-            // The bubble must not overlap the panel; it returns on collapse.
-            val b = bubble
-            if (b != null && bubbleAttached) {
-                wm.removeView(b)
-                bubbleAttached = false
-            }
+            // The tab must not overlap the panel; it returns on dock.
+            hideTab()
             val p = panelRoot ?: return
             wm.addView(p, panelParams)
             panelShown = true
-        }
-    }
-
-    private fun hidePanel() {
-        if (panelShown) {
-            val p = panelRoot ?: return
-            wm.removeView(p)
-            panelShown = false
-            val b = bubble
-            if (b != null && !bubbleAttached) {
-                wm.addView(b, bubbleParams)
-                bubbleAttached = true
-            }
         }
     }
 
@@ -389,77 +421,19 @@ class OverlayService : Service() {
         }
     }
 
-    /** Tucks the panel (or the bubble) into a slim tab on the nearest
-     *  screen edge. Tapping the tab restores what was showing. */
+    /** Tucks the panel into the edge tab on the nearest screen edge,
+     *  at the panel's height. Triggered by a swipe up on the panel
+     *  handle or the mini bar. */
     private fun dock() {
-        if (tabAttached) return
+        if (!panelShown) return
+        val pp = panelParams ?: return
         val dm: DisplayMetrics = resources.displayMetrics
-        val anchorParams: WindowManager.LayoutParams?
-        val anchorH: Int
-        if (panelShown) {
-            dockRestorePanel = true
-            anchorParams = panelParams
-            anchorH = panelParams?.height ?: dp(200)
-            val p = panelRoot ?: return
-            wm.removeView(p)
-            panelShown = false
-        } else {
-            dockRestorePanel = false
-            anchorParams = bubbleParams
-            anchorH = dp(54)
-            val b = bubble
-            if (b != null && bubbleAttached) {
-                wm.removeView(b)
-                bubbleAttached = false
-            }
-        }
-        val ap = anchorParams ?: return
-        val centerX = ap.x + ap.width / 2
-        val left = centerX < dm.widthPixels / 2
-        val centerY = ap.y + anchorH / 2
-        val tabW = dp(22)
-        val tabH = dp(58)
-
-        var t = tab
-        if (t == null) {
-            t = TextView(this)
-            tab = t
-            t.gravity = Gravity.CENTER
-            t.setTextColor(0xFFC6CCDC.toInt())
-            t.textSize = 16f
-            t.setOnClickListener { undock() }
-        }
-        t.background = tabBackground(left)
-        t.text = if (left) "›" else "‹"
-        val tp = WindowManager.LayoutParams(
-            tabW, tabH, overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        )
-        tabParams = tp
-        tp.gravity = Gravity.TOP or Gravity.START
-        tp.x = if (left) 0 else dm.widthPixels - tabW
-        tp.y = (centerY - tabH / 2).coerceIn(0, dm.heightPixels - tabH)
-        wm.addView(t, tp)
-        tabAttached = true
-    }
-
-    private fun undock() {
-        val t = tab
-        if (t != null && tabAttached) {
-            wm.removeView(t)
-            tabAttached = false
-        }
-        if (dockRestorePanel) {
-            showPanel()
-        } else {
-            val b = bubble
-            if (b != null && !bubbleAttached) {
-                wm.addView(b, bubbleParams)
-                bubbleAttached = true
-            }
-        }
+        val left = pp.x + pp.width / 2 < dm.widthPixels / 2
+        val centerY = pp.y + pp.height / 2
+        val p = panelRoot ?: return
+        wm.removeView(p)
+        panelShown = false
+        placeTab(left, centerY - dp(58) / 2)
     }
 
     private fun handleButton(text: String): TextView {

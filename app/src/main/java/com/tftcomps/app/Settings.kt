@@ -204,7 +204,7 @@ fun SettingsScreen(
         }
         SettingToggle(
             "Auto-start floating",
-            "Show the floating bubble automatically when the app opens",
+            "Show the floating tab automatically when the app opens",
             autoFloat
         ) {
             autoFloat = it

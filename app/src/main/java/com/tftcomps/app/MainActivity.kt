@@ -261,7 +261,7 @@ class MainActivity : ComponentActivity() {
         startOverlayService()
         Toast.makeText(
             this,
-            "Floating mode on — look for the app icon bubble on your screen",
+            "Floating mode on — look for the tab at the edge of your screen",
             Toast.LENGTH_LONG
         ).show()
     }
