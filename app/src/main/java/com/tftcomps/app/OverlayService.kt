@@ -78,6 +78,11 @@ class OverlayService : Service() {
     private var bubble: ImageView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var panel: LinearLayout? = null
+    /** The view actually added to the WindowManager: a plain wrapper
+     *  holding the panel. Compose resolves its window recomposer (and
+     *  the view-tree owners) from this root view, so the owners are
+     *  registered on it. */
+    private var panelRoot: android.widget.FrameLayout? = null
     private var panelParams: WindowManager.LayoutParams? = null
     private var panelShown = false
     private var handle: LinearLayout? = null
@@ -109,7 +114,7 @@ class OverlayService : Service() {
             pp.width = (dm.widthPixels * (if (land) 0.46 else 0.88)).toInt()
             pp.height = (dm.heightPixels * (if (land) 0.82 else 0.62)).toInt()
         }
-        val p = panel
+        val p = panelRoot
         if (panelShown && p != null) {
             wm.updateViewLayout(p, pp)
         }
@@ -128,7 +133,7 @@ class OverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
-        val p = panel
+        val p = panelRoot
         if (panelShown && p != null) {
             wm.removeView(p)
             panelShown = false
@@ -241,7 +246,7 @@ class OverlayService : Service() {
                 wm.removeView(b)
                 bubbleAttached = false
             }
-            val p = panel ?: return
+            val p = panelRoot ?: return
             wm.addView(p, panelParams)
             panelShown = true
         }
@@ -249,7 +254,7 @@ class OverlayService : Service() {
 
     private fun hidePanel() {
         if (panelShown) {
-            val p = panel ?: return
+            val p = panelRoot ?: return
             wm.removeView(p)
             panelShown = false
             val b = bubble
@@ -320,8 +325,9 @@ class OverlayService : Service() {
                         if (pp != null) {
                             pp.x = dragWinX + (ev.rawX - dragStartX).roundToInt()
                             pp.y = dragWinY + (ev.rawY - dragStartY).roundToInt()
-                            if (panelShown) {
-                                wm.updateViewLayout(this, pp)
+                            val root = panelRoot
+                            if (panelShown && root != null) {
+                                wm.updateViewLayout(root, pp)
                             }
                         }
                         return true
@@ -448,6 +454,12 @@ class OverlayService : Service() {
     }
 
     private fun buildPanel() {
+        // The window's root view is a plain wrapper: Compose's window
+        // recomposer resolves the view-tree owners from the root view
+        // of the window, so the owners live on this wrapper (and, for
+        // good measure, on the panel and the ComposeView too).
+        val root = android.widget.FrameLayout(this)
+        panelRoot = root
         val p = PanelLayout()
         panel = p
         p.orientation = LinearLayout.VERTICAL
@@ -490,11 +502,12 @@ class OverlayService : Service() {
         owners = own
         own.create()
         own.resume()
-        // The owners must be on the PANEL ROOT, not just the ComposeView:
-        // the window recomposer looks them up starting from the root
-        // view of the window (this PanelLayout), and the app crashed
-        // with "ViewTreeLifecycleOwner not found" when they were only
-        // set on the child ComposeView.
+        // Register the owners on every level of the window hierarchy:
+        // the wrapper root (where the window recomposer looks), the
+        // panel, and the ComposeView itself.
+        root.setViewTreeLifecycleOwner(own)
+        root.setViewTreeViewModelStoreOwner(own)
+        root.setViewTreeSavedStateRegistryOwner(own)
         p.setViewTreeLifecycleOwner(own)
         p.setViewTreeViewModelStoreOwner(own)
         p.setViewTreeSavedStateRegistryOwner(own)
@@ -508,6 +521,12 @@ class OverlayService : Service() {
         p.addView(
             cv, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+        )
+        root.addView(
+            p, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
 
@@ -527,7 +546,7 @@ class OverlayService : Service() {
         pp.gravity = Gravity.TOP or Gravity.START
         pp.x = dp(10)
         pp.y = dp(90)
-        h.setOnTouchListener(DragTouch(pp, p, null))
+        h.setOnTouchListener(DragTouch(pp, root, null))
     }
 
     /** Drags a window by its LayoutParams; a small quick touch counts as a tap. */
