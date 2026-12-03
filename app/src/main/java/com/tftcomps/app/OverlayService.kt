@@ -658,16 +658,19 @@ class OverlayService : Service() {
         h.setBackgroundColor(0xEB262B33.toInt())
         h.gravity = Gravity.CENTER_VERTICAL
 
-        // Ultra-minimal strip: empty spacer left, close (stop) right —
-        // hiding is the swipe-up dock's job now, so there is no
-        // collapse button. The whole strip is the drag target.
+        // Ultra-minimal strip: empty spacer left, minimize (dock to
+        // the edge tab) and close (stop) right. The whole strip is
+        // the drag target.
         val title = TextView(this)
         title.layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f)
 
+        val collapse = handleButton("—")
+        collapse.setOnClickListener { dock() }
         val stop = handleButton("✕")
         stop.setOnClickListener { stopSelf() }
 
         h.addView(title)
+        h.addView(collapse)
         h.addView(stop)
         p.addView(h)
 
