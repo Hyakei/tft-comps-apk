@@ -546,8 +546,13 @@ fun MiniBar(
             Text(
                 name, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clickable { onExpand() }
+                modifier = Modifier.weight(1f, fill = false).clickable { onExpand() }
             )
+            if (guide?.play != null) {
+                Spacer(Modifier.width(7.dp))
+                PlayChip(guide.play)
+            }
+            Spacer(Modifier.weight(1f))
             MiniButton(onClick = onExpand) {
                 Icon(AppIcons.Expand, null, Modifier.size(14.dp))
             }
