@@ -685,12 +685,9 @@ class OverlayService : Service() {
         h.setBackgroundColor(0xEB262B33.toInt())
         h.gravity = Gravity.CENTER_VERTICAL
 
-        // Ultra-minimal strip: grip hint left, collapse and close right.
-        // The whole strip is the drag target.
+        // Ultra-minimal strip: empty spacer left, collapse and close
+        // right. The whole strip is the drag target.
         val title = TextView(this)
-        title.text = "  ⠿"
-        title.setTextColor(0xFF8B93A7.toInt())
-        title.textSize = 12f
         title.layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f)
 
         val collapse = handleButton("—")
