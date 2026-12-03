@@ -490,6 +490,14 @@ class OverlayService : Service() {
         owners = own
         own.create()
         own.resume()
+        // The owners must be on the PANEL ROOT, not just the ComposeView:
+        // the window recomposer looks them up starting from the root
+        // view of the window (this PanelLayout), and the app crashed
+        // with "ViewTreeLifecycleOwner not found" when they were only
+        // set on the child ComposeView.
+        p.setViewTreeLifecycleOwner(own)
+        p.setViewTreeViewModelStoreOwner(own)
+        p.setViewTreeSavedStateRegistryOwner(own)
         val cv = ComposeView(this)
         cv.setViewTreeLifecycleOwner(own)
         cv.setViewTreeViewModelStoreOwner(own)
