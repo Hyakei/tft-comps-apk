@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -84,8 +87,6 @@ class OverlayService : Service() {
     private var panelShown = false
     private var handle: LinearLayout? = null
     private var grip: View? = null
-    private var collapseBtn: View? = null
-    private var stopBtn: View? = null
     // The float's resting state is a slim tab on the screen edge:
     // tap it to open the panel, swipe the panel up to dock back.
     private var tab: TextView? = null
@@ -107,11 +108,6 @@ class OverlayService : Service() {
         miniActive = mode == "mini"
         handle?.visibility = if (miniActive) View.GONE else View.VISIBLE
         grip?.visibility = if (miniActive) View.GONE else View.VISIBLE
-        // In guide mode the guide's own pinned toolbar carries — / ✕,
-        // so the handle strip's pair hides to avoid duplication.
-        val btnVis = if (mode == "guide") View.GONE else View.VISIBLE
-        collapseBtn?.visibility = btnVis
-        stopBtn?.visibility = btnVis
         val pp = panelParams ?: return
         val dm: DisplayMetrics = resources.displayMetrics
         val land = dm.widthPixels > dm.heightPixels
@@ -628,7 +624,29 @@ class OverlayService : Service() {
                     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     startActivity(i)
                 },
-                overlay = true
+                overlay = true,
+                header = {
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { dock() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Minus, null, Modifier.size(16.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { stopSelf() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Close, null, Modifier.size(16.dp))
+                        }
+                    }
+                }
             )
         }
     }
@@ -660,23 +678,12 @@ class OverlayService : Service() {
         h.setBackgroundColor(0xEB262B33.toInt())
         h.gravity = Gravity.CENTER_VERTICAL
 
-        // Ultra-minimal strip: empty spacer left, minimize (dock to
-        // the edge tab) and close (stop) right. The whole strip is
-        // the drag target. The pair hides in guide mode — the guide's
-        // pinned toolbar has its own — / ✕.
+        // Drag-only strip: the list and guide views carry their own
+        // — / ✕ buttons now, so the handle strip has none.
         val title = TextView(this)
         title.layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f)
 
-        val collapse = handleButton("—")
-        collapse.setOnClickListener { dock() }
-        collapseBtn = collapse
-        val stop = handleButton("✕")
-        stop.setOnClickListener { stopSelf() }
-        stopBtn = stop
-
         h.addView(title)
-        h.addView(collapse)
-        h.addView(stop)
         p.addView(h)
 
         val own = OverlayOwners()
