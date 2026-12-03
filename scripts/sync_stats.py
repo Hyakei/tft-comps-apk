@@ -38,11 +38,11 @@ for it in items_pb:
     item_info[it['apiName']] = it
 print(f'champions {len(champs)}, traits {len(trait_name)}, items(set19) {len(item_info)}', file=sys.stderr)
 
-PCT_KEYS = {'ad', 'ap', 'as', 'crit', 'critDamage', 'damageAmp', 'omnivamp'}
+PCT_KEYS = {'ad', 'ap', 'as', 'crit', 'critDamage', 'damageAmp', 'omnivamp', 'ov'}
 LABELS = {'ad': 'AD', 'ap': 'AP', 'as': 'AS', 'crit': 'Crit', 'hp': 'HP',
-          'armor': 'Armor', 'mr': 'MR', 'mana': 'Mana', 'manaRegen': 'Mana Regen',
-          'critDamage': 'Crit Dmg', 'damageAmp': 'Dmg Amp', 'omnivamp': 'Omnivamp'}
-ORDER = ['ad', 'ap', 'as', 'crit', 'critDamage', 'hp', 'armor', 'mr', 'mana', 'manaRegen', 'damageAmp', 'omnivamp']
+          'armor': 'Armor', 'ar': 'Armor', 'mr': 'MR', 'mana': 'Mana', 'manaRegen': 'Mana Regen', 'ov': 'Omnivamp',
+          'critDamage': 'Crit Dmg', 'damageAmp': 'Dmg Amp', 'omnivamp': 'Omnivamp', 'ov': 'Omnivamp'}
+ORDER = ['ad', 'ap', 'as', 'crit', 'critDamage', 'hp', 'armor', 'ar', 'mr', 'mana', 'manaRegen', 'damageAmp', 'omnivamp', 'ov']
 
 def bonus_text(api):
     rec = item_info.get(api)
