@@ -51,6 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 
 // ---------- Guide screen (main app + expanded overlay share this) ----------
 
@@ -72,6 +74,12 @@ fun GuideScreen(
     var drawerUnit by remember { mutableStateOf<UnitEntry?>(null) }
     val openUnit: (UnitEntry) -> Unit = { u ->
         if (stats?.units?.containsKey(u.icon) == true) drawerUnit = u
+    }
+    // Back closes the stats drawer first instead of leaving the guide.
+    // Only where a back dispatcher exists (the main activity) — the
+    // overlay window provides none, so it is skipped there.
+    if (LocalOnBackPressedDispatcherOwner.current != null) {
+        BackHandler(enabled = drawerUnit != null) { drawerUnit = null }
     }
     Box(Modifier.fillMaxSize()) {
     Column(

@@ -1,6 +1,7 @@
 package com.tftcomps.app
 
 import android.content.Context
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -182,9 +183,9 @@ private fun avgColor(avg: Double): Color = when {
 private fun deltaColor(delta: Double): Color =
     if (delta < 0) Color(0xFF4ADE80) else Color(0xFFF87171)
 
-private fun fmtDelta(d: Double): String = String.format("%+.2f", d)
-private fun fmtPct(d: Double): String = String.format("%.1f%%", d)
-private fun fmtGames(n: Int): String = "%,d".format(n)
+private fun fmtDelta(d: Double): String = String.format(Locale.US, "%+.2f", d)
+private fun fmtPct(d: Double): String = String.format(Locale.US, "%.1f%%", d)
+private fun fmtGames(n: Int): String = String.format(Locale.US, "%,d", n)
 private fun starScale(base: Int, mult: Double): Int = floor(base * mult + 0.5).toInt()
 
 @Composable
@@ -293,7 +294,7 @@ fun UnitStatsSheet(entry: UnitEntry, stats: UnitStats, patch: String, onClose: (
                     starScale(stats.ad, 1.5).toString(),
                     starScale(stats.ad, 2.25).toString())
                 StatRow("Attack Speed", null, null,
-                    String.format("%.2f", stats.atkSpeed).trimEnd('0').trimEnd('.'))
+                    String.format(Locale.US, "%.2f", stats.atkSpeed).trimEnd('0').trimEnd('.'))
                 StatRow("Armor", null, null, stats.armor.toString())
                 StatRow("Magic Resist", null, null, stats.mr.toString())
                 StatRow("Mana", null, null,
@@ -315,7 +316,7 @@ fun UnitStatsSheet(entry: UnitEntry, stats: UnitStats, patch: String, onClose: (
                         )
                         Spacer(Modifier.height(6.dp))
                         Row(Modifier.fillMaxWidth()) {
-                            PerfCell(String.format("%.2f", p.avg), "AVG PLACE", avgColor(p.avg), Modifier.weight(1f))
+                            PerfCell(String.format(Locale.US, "%.2f", p.avg), "AVG PLACE", avgColor(p.avg), Modifier.weight(1f))
                             PerfCell(fmtPct(p.top4), "TOP 4", Color.White, Modifier.weight(1f))
                             PerfCell(fmtPct(p.win), "WIN", Color.White, Modifier.weight(1f))
                             PerfCell(fmtPct(p.pick), "PICK", Color.White, Modifier.weight(1f))
@@ -360,7 +361,7 @@ fun UnitStatsSheet(entry: UnitEntry, stats: UnitStats, patch: String, onClose: (
                                 }
                             }
                             Text(
-                                String.format("%.2f", b.avg), fontSize = 13.sp,
+                                String.format(Locale.US, "%.2f", b.avg), fontSize = 13.sp,
                                 textAlign = TextAlign.End, modifier = Modifier.width(44.dp)
                             )
                             Text(
@@ -417,7 +418,7 @@ fun UnitStatsSheet(entry: UnitEntry, stats: UnitStats, patch: String, onClose: (
                                 }
                             }
                             Text(
-                                String.format("%.2f", item.avg), fontSize = 13.sp,
+                                String.format(Locale.US, "%.2f", item.avg), fontSize = 13.sp,
                                 textAlign = TextAlign.End, modifier = Modifier.width(40.dp)
                             )
                             Text(
