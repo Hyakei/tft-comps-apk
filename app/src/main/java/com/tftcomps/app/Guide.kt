@@ -360,12 +360,9 @@ private fun PositioningBoard(guide: Guide) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val hexW = maxWidth / 7.55f
         val hexH = hexW * 1.155f
-        // Academy gaps (site spec): hexes sit ~7% of their width apart
-        // (the cell padding below), and each row is pulled up ~21% of
-        // the hex height into the row above — pitch 0.79 — so the
-        // diagonal gaps match the horizontal ones and no hex overlaps
-        // another.
-        val pitch = hexH * 0.79f
+        // Academy gap: rows nest into each other (pitch ~0.77 of the hex
+        // height) instead of stacking with space between them.
+        val pitch = hexH * 0.77f
         Box(
             Modifier.fillMaxWidth()
                 .height(hexH + pitch * (guide.pos.size - 1) + 8.dp)
@@ -381,12 +378,12 @@ private fun PositioningBoard(guide: Guide) {
                     )
                 ) {
                     row.forEach { cell ->
-                        Box(Modifier.width(hexW).padding(horizontal = 1.5.dp)) {
+                        Box(Modifier.width(hexW).padding(horizontal = 1.dp)) {
                             if (cell == null) {
                                 // Empty hex: flat and dark, just a faint rim.
                                 Box(
                                     Modifier.fillMaxWidth()
-                                        .height((hexW - 3.dp) * 1.155f).clip(HexShape)
+                                        .height((hexW - 2.dp) * 1.155f).clip(HexShape)
                                         .background(Color(0xFF272E40)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -398,14 +395,14 @@ private fun PositioningBoard(guide: Guide) {
                             } else {
                                 Box(contentAlignment = Alignment.Center) {
                                     HexUnit(
-                                        unitPath(cell.icon), cell.cost, hexW - 3.dp,
+                                        unitPath(cell.icon), cell.cost, hexW - 2.dp,
                                         unlockBadge = unlockNames.contains(cell.name)
                                     )
                                     if (cell.items.isNotEmpty()) {
                                         // Like the site: mini hexagons with a
                                         // violet rim, centred on the hex's
                                         // bottom vertex, half hanging below.
-                                        val itemSize = (hexW - 3.dp) * 0.32f
+                                        val itemSize = (hexW - 2.dp) * 0.32f
                                         Row(
                                             Modifier.align(Alignment.BottomCenter)
                                                 .offset(y = itemSize * 0.58f),
