@@ -339,7 +339,7 @@ private fun CompRow(
                         name, fontSize = if (overlay) 13.5.sp else 16.5.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
-                    }
+                    )
                     if (guide.unlock.isNotEmpty()) {
                         Spacer(Modifier.width(8.dp))
                         UnlockBadge(guide.unlock.size)

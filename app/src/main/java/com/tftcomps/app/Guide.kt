@@ -21,11 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -94,7 +91,7 @@ fun GuideScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Team Code", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AccentGold, modifier = Modifier.weight(1f))
                 PillButton(onClick = { onCopy(guide.teamcode) }) {
-                    Icon(Icons.Filled.ContentCopy, null, Modifier.size(15.dp))
+                    Icon(AppIcons.Copy, null, Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Copy", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -454,19 +451,19 @@ fun MiniBar(
                 modifier = Modifier.weight(1f).clickable { onExpand() }
             )
             MiniButton(onClick = onExpand) {
-                Icon(Icons.Filled.OpenInFull, null, Modifier.size(14.dp))
+                Icon(AppIcons.Expand, null, Modifier.size(14.dp))
             }
             val tc = guide?.teamcode
             if (tc != null) {
                 MiniButton(onClick = { onCopy(tc) }) {
-                    Icon(Icons.Filled.ContentCopy, null, Modifier.size(13.dp))
+                    Icon(AppIcons.Copy, null, Modifier.size(13.dp))
                 }
             }
             MiniButton(onClick = onList) {
                 Icon(Icons.Filled.List, null, Modifier.size(15.dp))
             }
             MiniButton(onClick = onMinimize) {
-                Icon(Icons.Filled.Remove, null, Modifier.size(15.dp))
+                Icon(AppIcons.Minus, null, Modifier.size(15.dp))
             }
         }
         if (guide != null && guide.board.isNotEmpty()) {
