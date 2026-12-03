@@ -359,51 +359,70 @@ private fun PositioningBoard(guide: Guide) {
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val hexW = maxWidth / 7.55f
-        Column {
-            guide.pos.forEachIndexed { r, row ->
-                Row(Modifier.offset(x = if (r % 2 == 1) hexW / 2 else 0.dp)) {
+        val hexH = hexW * 1.155f
+        // Academy gap: rows nest into each other (pitch ~0.77 of the hex
+        // height) instead of stacking with space between them.
+        val pitch = hexH * 0.77f
+        Box(
+            Modifier.fillMaxWidth()
+                .height(hexH + pitch * (guide.pos.size - 1) + 8.dp)
+        ) {
+            // Bottom row first, so upper rows (and their item fans) draw
+            // on top where the rows interlock.
+            guide.pos.indices.reversed().forEach { r ->
+                val row = guide.pos[r]
+                Row(
+                    Modifier.offset(
+                        x = if (r % 2 == 1) hexW / 2 else 0.dp,
+                        y = pitch * r
+                    )
+                ) {
                     row.forEach { cell ->
-                        Box(Modifier.width(hexW).padding(horizontal = 1.5.dp)) {
+                        Box(Modifier.width(hexW).padding(horizontal = 1.dp)) {
                             if (cell == null) {
-                                // Empty hex: rim + dark centre, like the game board.
+                                // Empty hex: flat and dark, just a faint rim.
                                 Box(
-                                    Modifier.fillMaxWidth().height(hexW * 1.155f).clip(HexShape)
-                                        .background(Color(0xFF46506B)),
+                                    Modifier.fillMaxWidth()
+                                        .height((hexW - 2.dp) * 1.155f).clip(HexShape)
+                                        .background(Color(0xFF272E40)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Box(
-                                        Modifier.fillMaxSize(0.9f).clip(HexShape)
-                                            .background(Color(0xFF222839))
+                                        Modifier.fillMaxSize(0.92f).clip(HexShape)
+                                            .background(Color(0xFF1B202D))
                                     )
                                 }
                             } else {
                                 Box(contentAlignment = Alignment.Center) {
                                     HexUnit(
-                                        unitPath(cell.icon), cell.cost, hexW - 3.dp,
+                                        unitPath(cell.icon), cell.cost, hexW - 2.dp,
                                         unlockBadge = unlockNames.contains(cell.name)
                                     )
                                     if (cell.items.isNotEmpty()) {
-                                        // Like the site: circular item icons
-                                        // clustered on the hex's bottom edge,
-                                        // overlapping each other.
-                                        val itemSize = (hexW - 3.dp) * 0.30f
+                                        // Like the site: mini hexagons with a
+                                        // violet rim, centred on the hex's
+                                        // bottom vertex, half hanging below.
+                                        val itemSize = (hexW - 2.dp) * 0.32f
                                         Row(
-                                            Modifier.align(Alignment.BottomStart)
-                                                .padding(start = hexW * 0.07f)
-                                                .offset(y = itemSize * 0.16f),
+                                            Modifier.align(Alignment.BottomCenter)
+                                                .offset(y = itemSize * 0.58f),
                                             horizontalArrangement =
-                                                Arrangement.spacedBy(-(itemSize * 0.34f))
+                                                Arrangement.spacedBy(-(itemSize * 0.18f))
                                         ) {
                                             cell.items.forEach { api ->
-                                                AssetImage(
-                                                    itemPath(api),
-                                                    Modifier.size(itemSize).clip(CircleShape)
-                                                        .background(Color(0xFF14161C))
-                                                        .border(
-                                                            0.75.dp, Color(0xFF0B0C0E),
-                                                            CircleShape
-                                                        )
-                                                )
+                                                Box(
+                                                    Modifier
+                                                        .size(itemSize, itemSize * 1.155f)
+                                                        .clip(HexShape)
+                                                        .background(Color(0xFFA855F7)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    AssetImage(
+                                                        itemPath(api),
+                                                        Modifier.fillMaxSize(0.84f)
+                                                            .clip(HexShape)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -430,7 +449,6 @@ private fun PositioningBoard(guide: Guide) {
                         }
                     }
                 }
-                Spacer(Modifier.height(2.dp))
             }
         }
     }
