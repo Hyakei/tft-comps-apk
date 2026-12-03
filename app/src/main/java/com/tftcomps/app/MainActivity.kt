@@ -136,7 +136,10 @@ class MainActivity : ComponentActivity() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("TFT Comps", fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "TFT Comps", fontSize = 19.sp, fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
                                     Text(
                                         "Set 19 · Patch ${d.patch}",
                                         fontSize = 11.5.sp,

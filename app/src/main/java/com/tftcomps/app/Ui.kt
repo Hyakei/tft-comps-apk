@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -85,7 +86,17 @@ fun TftTheme(content: @Composable () -> Unit) {
     } else {
         StaticDark
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme) {
+        // A root Surface is what sets the content color (onBackground)
+        // for everything inside; without it, plain Text falls back to
+        // black, which made titles and comp names nearly invisible on
+        // the dark Monet background.
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            content = content
+        )
+    }
 }
 
 val Gold = Color(0xFFFFD76A)
@@ -248,7 +259,7 @@ fun CompList(
         if (!overlay) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
-                    .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = 14.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -281,7 +292,8 @@ fun CompList(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             "$tier Tier", fontSize = if (overlay) 13.sp else 16.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -323,7 +335,7 @@ private fun CompRow(
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(1.dp, tierColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -338,6 +350,7 @@ private fun CompRow(
                     Text(
                         name, fontSize = if (overlay) 13.5.sp else 16.5.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurface,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                     )
                     if (guide.unlock.isNotEmpty()) {
