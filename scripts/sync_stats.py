@@ -64,8 +64,9 @@ def item_name(api):
     rec = item_info.get(api)
     if rec:
         return rec['name']
-    n = api.replace('DA_Item_', '').replace('DA_', '')
-    return ''.join(' ' + c if c.isupper() else c for c in n).strip()
+    n = api.replace('DA_Item_', '').replace('DA_', '').replace('_', ' ')
+    n = ''.join(' ' + c if c.isupper() else c for c in n)
+    return ' '.join(n.split())
 
 # ---------- MetaTFT performance (Platinum+) ----------
 dist = json.loads(get('https://api-hc.metatft.com/tft-stat-api/units_distribution'
@@ -255,7 +256,80 @@ for icon, (name, cost) in sorted(icon_owner.items()):
     }
 print(f'matched {len(units_out)}/{len(icon_owner)} icons; unmatched: {unmatched}', file=sys.stderr)
 
-out = {'patch': '19.1', 'units': units_out}
+# ---------- Global item stats (Platinum+) ----------
+items_feed = json.loads(get('https://api-hc.metatft.com/tft-stat-api/items'
+                            '?queue=1100&patch=current&rank=PLATINUM,DIAMOND,MASTER,GRANDMASTER,CHALLENGER'))
+items_out = []
+for r in items_feed['results']:
+    api = r['itemName']
+    if api == 'TFT_Emblem_CHANGEME':
+        continue
+    pl = r['places']
+    n = sum(pl)
+    if n < 300:
+        continue
+    if not ensure_item_icon(api):
+        continue
+    items_out.append({
+        'api': api, 'name': item_name(api), 'bonus': bonus_text(api),
+        'avg': round(sum((i + 1) * pl[i] for i in range(8)) / n, 2),
+        'top4': round(sum(pl[:4]) / n * 100, 1),
+        'win': round(pl[0] / n * 100, 1),
+        'games': n,
+    })
+items_out.sort(key=lambda r: -r['games'])
+print(f'global items: {len(items_out)}', file=sys.stderr)
+
+# ---------- Trait stats (Platinum+, per star level) ----------
+import re
+
+def ensure_trait_icon(api):
+    path = f'{ROOT}/app/src/main/assets/traits/{api}.webp'
+    if os.path.exists(path):
+        return True
+    try:
+        req = urllib.request.Request(
+            f'https://assets.tftacademy.com/traits/{api}.webp',
+            headers={'User-Agent': 'Mozilla/5.0'})
+        blob = urllib.request.urlopen(req, timeout=30).read()
+        open(path, 'wb').write(blob)
+        return True
+    except Exception:
+        return False
+
+traits_feed = json.loads(get('https://api-hc.metatft.com/tft-stat-api/traits'
+                             '?queue=1100&patch=current&rank=PLATINUM,DIAMOND,MASTER,GRANDMASTER,CHALLENGER'))
+traits_out = []
+for r in traits_feed['results']:
+    key = r['trait']
+    base, _, lvl = key.rpartition('_')
+    if not lvl.isdigit() or not base:
+        continue
+    pl = r['places']
+    n = sum(pl)
+    if n < 200:
+        continue
+    resolved = None
+    for cand in (base, re.sub(r'^(DA_[A-Za-z]+?)_[A-Za-z]+(19_UniqueTrait)$', r'\1\2', base)):
+        if cand in trait_name or os.path.exists(f'{ROOT}/app/src/main/assets/traits/{cand}.webp'):
+            resolved = cand
+            break
+    if resolved is None or not ensure_trait_icon(resolved):
+        continue
+    traits_out.append({
+        'api': resolved,
+        'name': trait_name.get(resolved) or trait_name.get(base) or resolved,
+        'level': int(lvl),
+        'avg': round(sum((i + 1) * pl[i] for i in range(8)) / n, 2),
+        'top4': round(sum(pl[:4]) / n * 100, 1),
+        'win': round(pl[0] / n * 100, 1),
+        'pick': round(n / total_boards * 100, 1),
+        'games': n,
+    })
+traits_out.sort(key=lambda r: -r['games'])
+print(f'traits: {len(traits_out)}', file=sys.stderr)
+
+out = {'patch': '19.1', 'units': units_out, 'items': items_out, 'traits': traits_out}
 blob = json.dumps(out, separators=(',', ':'), ensure_ascii=False)
 open(f'{ROOT}/stats.json', 'w').write(blob)
 open(f'{ROOT}/app/src/main/assets/stats.json', 'w').write(blob)

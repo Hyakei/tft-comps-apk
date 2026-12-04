@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                 var selected by remember { mutableStateOf<Triple<String, String, String>?>(null) }
                 var crashText by remember { mutableStateOf<String?>(null) }
                 var showSettings by remember { mutableStateOf(false) }
+                var showStats by remember { mutableStateOf(false) }
                 var syncing by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
 
@@ -139,6 +140,10 @@ class MainActivity : ComponentActivity() {
                             stats = stats
                         )
                     }
+                    showStats && stats != null -> {
+                        BackHandler { showStats = false }
+                        StatsScreen(stats!!) { showStats = false }
+                    }
                     showSettings -> {
                         BackHandler { showSettings = false }
                         SettingsScreen(
@@ -211,6 +216,19 @@ class MainActivity : ComponentActivity() {
                                 ) {
                                     Icon(
                                         Icons.Filled.Settings, "Settings",
+                                        Modifier.size(19.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.size(8.dp))
+                                Box(
+                                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { if (stats != null) showStats = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        AppIcons.BarChart, "Stats",
                                         Modifier.size(19.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

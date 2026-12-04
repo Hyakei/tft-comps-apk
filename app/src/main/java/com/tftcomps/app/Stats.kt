@@ -66,7 +66,21 @@ data class UnitStats(
     val items: List<UnitItemStat>, val builds: List<UnitBuild>
 )
 
-class StatsData(val patch: String, val units: Map<String, UnitStats>)
+data class ItemStat(
+    val api: String, val name: String, val bonus: String,
+    val avg: Double, val top4: Double, val win: Double, val games: Int
+)
+
+data class TraitStat(
+    val api: String, val name: String, val level: Int,
+    val avg: Double, val top4: Double, val win: Double,
+    val pick: Double, val games: Int
+)
+
+class StatsData(
+    val patch: String, val units: Map<String, UnitStats>,
+    val items: List<ItemStat> = emptyList(), val traits: List<TraitStat> = emptyList()
+)
 
 fun parseStats(text: String): StatsData {
     val root = JSONObject(text)
@@ -135,7 +149,31 @@ fun parseStats(text: String): StatsData {
             builds = builds
         )
     }
-    return StatsData(root.optString("patch", ""), units)
+    val itemStats = mutableListOf<ItemStat>()
+    val ij2 = root.optJSONArray("items")
+    if (ij2 != null) {
+        for (i in 0 until ij2.length()) {
+            val it = ij2.getJSONObject(i)
+            itemStats.add(ItemStat(
+                it.getString("api"), it.getString("name"), it.optString("bonus"),
+                it.getDouble("avg"), it.getDouble("top4"), it.getDouble("win"),
+                it.getInt("games")
+            ))
+        }
+    }
+    val traitStats = mutableListOf<TraitStat>()
+    val tj2 = root.optJSONArray("traits")
+    if (tj2 != null) {
+        for (i in 0 until tj2.length()) {
+            val t = tj2.getJSONObject(i)
+            traitStats.add(TraitStat(
+                t.getString("api"), t.getString("name"), t.getInt("level"),
+                t.getDouble("avg"), t.getDouble("top4"), t.getDouble("win"),
+                t.getDouble("pick"), t.getInt("games")
+            ))
+        }
+    }
+    return StatsData(root.optString("patch", ""), units, itemStats, traitStats)
 }
 
 object StatsRepo {
@@ -174,7 +212,7 @@ fun unitTierColor(tier: String): Color = when (tier) {
     else -> Color(0xFFB7F07B)
 }
 
-private fun avgColor(avg: Double): Color = when {
+fun avgColor(avg: Double): Color = when {
     avg < 4.00 -> Color(0xFF4ADE80)
     avg <= 4.35 -> Color(0xFFFACC15)
     else -> Color(0xFFF87171)
@@ -184,8 +222,8 @@ private fun deltaColor(delta: Double): Color =
     if (delta < 0) Color(0xFF4ADE80) else Color(0xFFF87171)
 
 private fun fmtDelta(d: Double): String = String.format(Locale.US, "%+.2f", d)
-private fun fmtPct(d: Double): String = String.format(Locale.US, "%.1f%%", d)
-private fun fmtGames(n: Int): String = String.format(Locale.US, "%,d", n)
+fun fmtPct(d: Double): String = String.format(Locale.US, "%.1f%%", d)
+fun fmtGames(n: Int): String = String.format(Locale.US, "%,d", n)
 private fun starScale(base: Int, mult: Double): Int = floor(base * mult + 0.5).toInt()
 
 @Composable
