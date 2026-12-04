@@ -125,7 +125,14 @@ def play_label(style):
 
 def main():
     api = json.loads(get('https://tftacademy.com/api/tierlist/comps?set=19'))
-    api_guides = [g for g in api['guides'] if g['compSlug'] not in EXCLUDE]
+    # Academy drafts carry an empty compSlug (e.g. "ReneGraves (copy)",
+    # unpublished, created 2026-12-04) — skip them, they have no usable
+    # slug/title and would otherwise trip the orphan-guide guard.
+    drafts = [g for g in api['guides'] if not g.get('compSlug')]
+    if drafts:
+        print('NOTE skipped %d draft guide(s) with no compSlug: %s' % (
+            len(drafts), [g.get('title') for g in drafts]))
+    api_guides = [g for g in api['guides'] if g['compSlug'] and g['compSlug'] not in EXCLUDE]
     by_slug = {g['compSlug']: g for g in api_guides}
 
     champs = {c['apiName']: c for c in pb_all('better_champions', '(set=19)')}
