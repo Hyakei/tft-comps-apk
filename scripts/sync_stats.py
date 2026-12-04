@@ -86,6 +86,7 @@ for unit, pl in by_unit.items():
         'top4': round(sum(pl[:4]) / n * 100, 1),
         'win': round(pl[0] / n * 100, 1),
         'pick': round(n / total_boards * 100, 1),
+        'games': n,
     }
 
 def unit_tier(avg):
@@ -256,6 +257,30 @@ for icon, (name, cost) in sorted(icon_owner.items()):
     }
 print(f'matched {len(units_out)}/{len(icon_owner)} icons; unmatched: {unmatched}', file=sys.stderr)
 
+# Global per-item place change, estimated from the unit x item pairs above:
+# each pair's delta (pair avg - unit avg), weighted by pair count.
+item_delta_sum = defaultdict(float)
+item_delta_n = defaultdict(int)
+for unit, rows in pairs.items():
+    tot = unit_tot.get(unit)
+    if not tot:
+        continue
+    uavg = tot['place'] / tot['count']
+    for r in rows:
+        if r['itemName'] == 'TFT_Emblem_CHANGEME':
+            continue
+        item_delta_sum[r['itemName']] += (r['place'] / r['count'] - uavg) * r['count']
+        item_delta_n[r['itemName']] += r['count']
+
+def item_type(api):
+    if '_Emblem' in api:
+        return 'emblem'
+    if 'Radiant' in api:
+        return 'radiant'
+    if api.startswith('DA_Artifact_'):
+        return 'artifact'
+    return 'regular'
+
 # ---------- Global item stats (Platinum+) ----------
 items_feed = json.loads(get('https://api-hc.metatft.com/tft-stat-api/items'
                             '?queue=1100&patch=current&rank=PLATINUM,DIAMOND,MASTER,GRANDMASTER,CHALLENGER'))
@@ -276,6 +301,9 @@ for r in items_feed['results']:
         'top4': round(sum(pl[:4]) / n * 100, 1),
         'win': round(pl[0] / n * 100, 1),
         'games': n,
+        'delta': round(item_delta_sum[api] / item_delta_n[api], 2)
+                 if item_delta_n.get(api) else None,
+        'type': item_type(api),
     })
 items_out.sort(key=lambda r: -r['games'])
 print(f'global items: {len(items_out)}', file=sys.stderr)
