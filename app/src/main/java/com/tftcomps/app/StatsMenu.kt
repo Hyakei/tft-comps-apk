@@ -350,14 +350,6 @@ private fun ChampionsTab(
     }
 }
 
-private fun itemTier(delta: Double): String = when {
-    delta <= -0.25 -> "S"
-    delta <= -0.15 -> "A"
-    delta <= -0.05 -> "B"
-    delta <= 0.05 -> "C"
-    else -> "D"
-}
-
 @Composable
 private fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
     var typeFilter by remember { mutableStateOf("all") }
@@ -365,7 +357,7 @@ private fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
         stats.items
             .filter { q.isEmpty() || it.name.lowercase().contains(q) }
             .filter { typeFilter == "all" || it.type == typeFilter }
-            .sortedWith(compareBy({ it.delta ?: Double.MAX_VALUE }, { it.name }))
+            .sortedWith(compareBy({ it.avg }, { it.name }))
     }
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -412,34 +404,24 @@ private fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "ITEM", fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                "ITEM", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
             Text(
-                "TIER", fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                "AVG PLACE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center, modifier = Modifier.width(32.dp)
+                textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
             )
             Text(
-                "AVG PLACE", fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                "WIN RATE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End, modifier = Modifier.width(48.dp)
+                textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
             )
             Text(
-                "PLACE Δ", fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+                "FREQUENCY", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
-            )
-            Text(
-                "WIN RATE", fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
-            )
-            Text(
-                "FREQUENCY", fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End, modifier = Modifier.width(70.dp)
+                textAlign = TextAlign.End, modifier = Modifier.width(78.dp)
             )
         }
         Box(
@@ -471,59 +453,27 @@ private fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
                             }
                             Spacer(Modifier.width(7.dp))
                             Text(
-                                item.name, fontSize = 12.sp,
+                                item.name, fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Box(
-                            Modifier.width(32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (item.delta != null) {
-                                Box(
-                                    Modifier.clip(RoundedCornerShape(6.dp))
-                                        .background(unitTierColor(itemTier(item.delta)))
-                                        .padding(horizontal = 6.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        itemTier(item.delta), fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF14161C)
-                                    )
-                                }
-                            }
-                        }
                         Text(
                             String.format(Locale.US, "%.2f", item.avg),
-                            fontSize = 13.5.sp, fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
                             color = avgColor(item.avg), textAlign = TextAlign.End,
-                            modifier = Modifier.width(48.dp)
+                            modifier = Modifier.width(56.dp)
                         )
-                        if (item.delta != null) {
-                            Text(
-                                fmtDelta(item.delta), fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = deltaColor(item.delta),
-                                textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
-                            )
-                        } else {
-                            Text(
-                                "—", fontSize = 12.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
-                            )
-                        }
                         Text(
-                            fmtPct(item.win), fontSize = 12.sp,
-                            textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
+                            fmtPct(item.win), fontSize = 12.5.sp,
+                            textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
                         )
                         Column(
-                            Modifier.width(70.dp),
+                            Modifier.width(78.dp),
                             horizontalAlignment = Alignment.End
                         ) {
                             Text(
-                                fmtGames(item.games), fontSize = 12.sp,
+                                fmtGames(item.games), fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
