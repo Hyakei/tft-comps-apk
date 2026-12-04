@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
             TftTheme(dynamic = monetOn) {
                 var data by remember { mutableStateOf<CompData?>(null) }
                 var stats by remember { mutableStateOf<StatsData?>(null) }
+                var explorer by remember { mutableStateOf<ExplorerData?>(null) }
                 var query by remember { mutableStateOf("") }
                 var selected by remember { mutableStateOf<Triple<String, String, String>?>(null) }
                 var crashText by remember { mutableStateOf<String?>(null) }
@@ -80,11 +81,19 @@ class MainActivity : ComponentActivity() {
                         StatsRepo.loadBundled(this@MainActivity)
                     }
                     if (stats == null) stats = bundledStats
+                    val bundledExplorer = withContext(Dispatchers.IO) {
+                        ExplorerRepo.loadBundled(this@MainActivity)
+                    }
+                    if (explorer == null) explorer = bundledExplorer
                     if (Prefs.autoSync(this@MainActivity)) {
                         val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
                         if (remote != null) data = remote
                         val remoteStats = withContext(Dispatchers.IO) { StatsRepo.fetchRemote() }
                         if (remoteStats != null) stats = remoteStats
+                        val remoteExplorer = withContext(Dispatchers.IO) {
+                            ExplorerRepo.fetchRemote()
+                        }
+                        if (remoteExplorer != null) explorer = remoteExplorer
                     }
                 }
 
@@ -142,7 +151,7 @@ class MainActivity : ComponentActivity() {
                     }
                     showStats && stats != null -> {
                         BackHandler { showStats = false }
-                        StatsScreen(stats!!) { showStats = false }
+                        StatsScreen(stats!!, explorer) { showStats = false }
                     }
                     showSettings -> {
                         BackHandler { showSettings = false }
