@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -291,7 +293,8 @@ fun CompList(
     onOpen: (String, String, String) -> Unit,
     onOpenExternal: (String) -> Unit,
     overlay: Boolean,
-    header: (@Composable () -> Unit)? = null
+    header: (@Composable () -> Unit)? = null,
+    listState: LazyListState = rememberLazyListState()
 ) {
     val q = query.trim().lowercase()
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -319,7 +322,11 @@ fun CompList(
                 )
             }
         }
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = if (overlay) 10.dp else 14.dp)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize()
+                .padding(horizontal = if (overlay) 10.dp else 14.dp)
+        ) {
             for ((tier, comps) in data.tiers) {
                 val shown = if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) }
                 if (shown.isEmpty()) continue

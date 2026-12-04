@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,6 +98,10 @@ class MainActivity : ComponentActivity() {
                 var syncing by remember { mutableStateOf(false) }
                 var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
                 val scope = rememberCoroutineScope()
+                // Hoisted above the when-branches so the tier list keeps its
+                // scroll position while a guide is open (the branch switch
+                // unmounts CompList, which used to reset the scroll to top).
+                val mainListState = rememberLazyListState()
 
                 LaunchedEffect(Unit) {
                     if (Prefs.autoFloat(this@MainActivity) &&
@@ -256,7 +261,17 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     else -> CompList(
-                        d, query, { query = it },
+                        d, query,
+                        onQuery = { newQuery ->
+                            if (newQuery != query) {
+                                query = newQuery
+                                // A deliberate filter change restarts the
+                                // list at the top; back navigation doesn't
+                                // touch the query, so it keeps its place.
+                                scope.launch { mainListState.scrollToItem(0) }
+                            }
+                        },
+                        listState = mainListState,
                         onOpen = { n, t, s -> selected = Triple(n, t, s) },
                         onOpenExternal = { slug ->
                             startActivity(
