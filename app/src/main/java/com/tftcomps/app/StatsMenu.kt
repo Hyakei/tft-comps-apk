@@ -324,60 +324,180 @@ private fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
     }
 }
 
+private data class TraitRow(
+    val api: String, val label: String,
+    val avg: Double, val win: Double, val pick: Double, val games: Int
+)
+
+private fun traitTier(avg: Double): String = when {
+    avg <= 3.50 -> "S"
+    avg <= 4.00 -> "A"
+    avg <= 4.50 -> "B"
+    avg <= 5.00 -> "C"
+    else -> "D"
+}
+
 @Composable
 private fun TraitsTab(stats: StatsData, q: String) {
-    val rows = remember(stats, q) {
-        stats.traits.filter { q.isEmpty() || it.name.lowercase().contains(q) }
+    var byLevel by remember { mutableStateOf(true) }
+    val rows = remember(stats, q, byLevel) {
+        val filtered = stats.traits.filter {
+            q.isEmpty() || it.name.lowercase().contains(q)
+        }
+        if (byLevel) {
+            filtered.map {
+                TraitRow(it.api, "${it.level} ${it.name}", it.avg, it.win, it.pick, it.games)
+            }.sortedBy { it.avg }
+        } else {
+            filtered.groupBy { it.api }.values.map { levels ->
+                val games = levels.sumOf { it.games }
+                TraitRow(
+                    api = levels.first().api,
+                    label = levels.first().name,
+                    avg = levels.sumOf { it.avg * it.games } / games,
+                    win = levels.sumOf { it.win * it.games } / games,
+                    pick = levels.sumOf { it.pick },
+                    games = games
+                )
+            }.sortedBy { it.avg }
+        }
     }
-    if (rows.isEmpty()) {
-        EmptyNote("No trait data yet — it arrives with the next stats sync.")
-        return
-    }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-        items(rows, key = { "t-${it.api}-${it.level}" }) { t ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, bottom = 6.dp)) {
+            listOf(false to "Overall", true to "by Level").forEach { (mode, label) ->
+                val on = byLevel == mode
                 Box(
-                    Modifier.size(36.dp).clip(HexShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    Modifier.weight(1f)
+                        .padding(end = if (!mode) 6.dp else 0.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (on) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        .clickable { byLevel = mode }
+                        .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    AssetImage(traitPath(t.api), Modifier.size(23.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
                     Text(
-                        t.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "Star level ${t.level} · ${fmtGames(t.games)} games",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        String.format(Locale.US, "%.2f", t.avg),
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                        color = avgColor(t.avg)
-                    )
-                    Text(
-                        "Top4 ${fmtPct(t.top4)} · Win ${fmtPct(t.win)} · Pick ${fmtPct(t.pick)}",
-                        fontSize = 10.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End
+                        label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (on) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
-        item { Spacer(Modifier.height(14.dp)) }
+        if (rows.isEmpty()) {
+            EmptyNote("No trait data yet — it arrives with the next stats sync.")
+            return@Column
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "TRAIT", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "TIER", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center, modifier = Modifier.width(36.dp)
+            )
+            Text(
+                "AVG PLACE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
+            )
+            Text(
+                "WIN RATE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
+            )
+            Text(
+                "FREQUENCY", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End, modifier = Modifier.width(78.dp)
+            )
+        }
+        Box(
+            Modifier.fillMaxWidth().height(1.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(rows, key = { "t-${it.api}-${it.label}" }) { t ->
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(32.dp).clip(HexShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AssetImage(traitPath(t.api), Modifier.size(21.dp))
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                t.label, fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(
+                            Modifier.width(36.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                Modifier.clip(RoundedCornerShape(6.dp))
+                                    .background(unitTierColor(traitTier(t.avg)))
+                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    traitTier(t.avg), fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF14161C)
+                                )
+                            }
+                        }
+                        Text(
+                            String.format(Locale.US, "%.2f", t.avg),
+                            fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
+                            color = avgColor(t.avg), textAlign = TextAlign.End,
+                            modifier = Modifier.width(56.dp)
+                        )
+                        Text(
+                            fmtPct(t.win), fontSize = 12.5.sp,
+                            textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
+                        )
+                        Column(
+                            Modifier.width(78.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                fmtGames(t.games), fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                fmtPct(t.pick), fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().height(1.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(14.dp)) }
+        }
     }
 }
 
