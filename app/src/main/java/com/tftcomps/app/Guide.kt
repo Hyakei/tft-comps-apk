@@ -249,7 +249,7 @@ fun GuideScreen(
         // Early units
         if (guide.early.isNotEmpty()) {
             SectionTitle("Early Units")
-            FlowTiles(guide.early, 58.dp)
+            FlowTiles(guide.early, 58.dp, onUnit = openUnit)
         }
 
         // Item priority
@@ -279,7 +279,7 @@ fun GuideScreen(
         // Flex units
         if (guide.flex.isNotEmpty()) {
             SectionTitle("Flex Units")
-            FlowTiles(guide.flex, 58.dp)
+            FlowTiles(guide.flex, 58.dp, onUnit = openUnit)
         }
 
         // Alt builds
