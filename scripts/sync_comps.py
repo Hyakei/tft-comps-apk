@@ -252,9 +252,10 @@ def main():
                 reqaug = stored
 
         unlock, unlock_seen = [], set()
-        scan = (list(final) + list(g.get('earlyComp') or []) +
-                [u for u in (g.get('maxCap') or [])] +
-                list(g.get('levelUpUnits') or []) + list(g.get('altBuilds') or []))
+        # Unlock requirements are calculated ONLY from the Main Board
+        # (finalComp). Early / flex / level-up / alt units still sync and
+        # render as usual — they are just not passed into this calculation.
+        scan = list(final)
         for u in scan:
             name, cost = champ(u['apiName'])
             if name in UNLOCKABLES and name not in unlock_seen:
