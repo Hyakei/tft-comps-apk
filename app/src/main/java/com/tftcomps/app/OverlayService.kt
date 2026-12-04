@@ -26,6 +26,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -582,6 +583,10 @@ class OverlayService : Service() {
     private fun OverlayContent() {
         var data by remember { mutableStateOf<CompData?>(null) }
         var stats by remember { mutableStateOf<StatsData?>(null) }
+        // Hoisted above the mode branches: selecting a comp unmounts the
+        // list (mini bar / guide branch), which used to reset its scroll
+        // to the top when coming back to the full tier list.
+        val overlayListState = rememberLazyListState()
         LaunchedEffect(Unit) {
             val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(this@OverlayService) }
             if (data == null) data = bundled
@@ -627,6 +632,7 @@ class OverlayService : Service() {
                     startActivity(i)
                 },
                 overlay = true,
+                listState = overlayListState,
                 header = {
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
                         Spacer(Modifier.weight(1f))
