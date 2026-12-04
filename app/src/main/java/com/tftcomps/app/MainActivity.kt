@@ -18,8 +18,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -41,11 +44,42 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    /** Update waiting on the user granting "install unknown apps". */
+    private var pendingUpdate: UpdateInfo? = null
+
+    override fun onResume() {
+        super.onResume()
+        val pending = pendingUpdate
+        if (pending != null && GitHubUpdater.canInstall(this)) {
+            pendingUpdate = null
+            downloadAndInstall(pending)
+        }
+    }
+
+    private fun downloadAndInstall(info: UpdateInfo) {
+        Toast.makeText(this, "Downloading update…", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                GitHubUpdater.download(this@MainActivity, info)
+            }
+            if (file != null) {
+                GitHubUpdater.install(this@MainActivity, file)
+            } else {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Download failed — check your connection",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -61,6 +95,7 @@ class MainActivity : ComponentActivity() {
                 var showSettings by remember { mutableStateOf(false) }
                 var showStats by remember { mutableStateOf(false) }
                 var syncing by remember { mutableStateOf(false) }
+                var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
                 val scope = rememberCoroutineScope()
 
                 LaunchedEffect(Unit) {
@@ -86,6 +121,8 @@ class MainActivity : ComponentActivity() {
                         val remoteStats = withContext(Dispatchers.IO) { StatsRepo.fetchRemote() }
                         if (remoteStats != null) stats = remoteStats
                     }
+                    val upd = withContext(Dispatchers.IO) { GitHubUpdater.check() }
+                    if (upd != null) updateInfo = upd
                 }
 
                 val ct = crashText
@@ -120,6 +157,45 @@ class MainActivity : ComponentActivity() {
                                 CrashLog.clear(this@MainActivity)
                                 crashText = null
                             }) { Text("Dismiss") }
+                        }
+                    )
+                }
+
+                val upd = updateInfo
+                if (upd != null && crashText == null) {
+                    AlertDialog(
+                        onDismissRequest = { updateInfo = null },
+                        title = { Text("Update Found (${upd.version})") },
+                        text = {
+                            Text(
+                                upd.notes.ifEmpty { "A new version is available." },
+                                fontSize = 12.5.sp,
+                                modifier = Modifier.heightIn(max = 300.dp)
+                                    .verticalScroll(rememberScrollState())
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                updateInfo = null
+                                if (GitHubUpdater.canInstall(this@MainActivity)) {
+                                    downloadAndInstall(upd)
+                                } else {
+                                    pendingUpdate = upd
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Allow 'Install unknown apps' for TFT Comps, then come back",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    startActivity(
+                                        GitHubUpdater.unknownSourcesIntent(this@MainActivity)
+                                    )
+                                }
+                            }) { Text("Update Sekarang") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { updateInfo = null }) {
+                                Text("Nanti")
+                            }
                         }
                     )
                 }
