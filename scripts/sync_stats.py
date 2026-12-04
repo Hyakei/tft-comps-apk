@@ -301,6 +301,7 @@ for r in items_feed['results']:
         'top4': round(sum(pl[:4]) / n * 100, 1),
         'win': round(pl[0] / n * 100, 1),
         'games': n,
+        'pick': round(n / total_boards * 100, 1),
         'delta': round(item_delta_sum[api] / item_delta_n[api], 2)
                  if item_delta_n.get(api) else None,
         'type': item_type(api),

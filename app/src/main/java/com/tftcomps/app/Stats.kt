@@ -44,7 +44,10 @@ import kotlin.math.floor
 
 data class UnitTrait(val api: String?, val name: String)
 
-data class UnitPerf(val avg: Double, val top4: Double, val win: Double, val pick: Double)
+data class UnitPerf(
+    val avg: Double, val top4: Double, val win: Double,
+    val pick: Double, val games: Int = 0
+)
 
 data class UnitItemStat(
     val api: String, val name: String, val bonus: String,
@@ -68,7 +71,8 @@ data class UnitStats(
 
 data class ItemStat(
     val api: String, val name: String, val bonus: String,
-    val avg: Double, val top4: Double, val win: Double, val games: Int
+    val avg: Double, val top4: Double, val win: Double, val games: Int,
+    val pick: Double = 0.0, val delta: Double? = null, val type: String = "regular"
 )
 
 data class TraitStat(
@@ -143,7 +147,8 @@ fun parseStats(text: String): StatsData {
             tier = if (u.isNull("tier")) null else u.getString("tier"),
             perf = if (pj == null) null else UnitPerf(
                 pj.getDouble("avg"), pj.getDouble("top4"),
-                pj.getDouble("win"), pj.getDouble("pick")
+                pj.getDouble("win"), pj.getDouble("pick"),
+                pj.optInt("games")
             ),
             items = items,
             builds = builds
@@ -157,7 +162,10 @@ fun parseStats(text: String): StatsData {
             itemStats.add(ItemStat(
                 it.getString("api"), it.getString("name"), it.optString("bonus"),
                 it.getDouble("avg"), it.getDouble("top4"), it.getDouble("win"),
-                it.getInt("games")
+                it.getInt("games"),
+                pick = it.optDouble("pick"),
+                delta = if (it.isNull("delta")) null else it.getDouble("delta"),
+                type = it.optString("type", "regular")
             ))
         }
     }
@@ -218,7 +226,7 @@ fun avgColor(avg: Double): Color = when {
     else -> Color(0xFFF87171)
 }
 
-private fun deltaColor(delta: Double): Color =
+fun deltaColor(delta: Double): Color =
     if (delta < 0) Color(0xFF4ADE80) else Color(0xFFF87171)
 
 fun fmtDelta(d: Double): String = String.format(Locale.US, "%+.2f", d)
