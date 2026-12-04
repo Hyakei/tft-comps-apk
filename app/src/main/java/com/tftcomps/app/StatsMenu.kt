@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.sp
  * that feeds the unit drawer. Opened from the main header's chart button.
  */
 @Composable
-fun StatsScreen(stats: StatsData, explorer: ExplorerData?, onBack: () -> Unit) {
+fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var drawer by remember { mutableStateOf<Pair<UnitEntry, UnitStats>?>(null) }
@@ -94,20 +94,17 @@ fun StatsScreen(stats: StatsData, explorer: ExplorerData?, onBack: () -> Unit) {
             }
             // Tabs
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                listOf("Champions", "Items", "Traits", "Explorer").forEachIndexed { i, label ->
+                listOf("Champions", "Items", "Traits").forEachIndexed { i, label ->
                     val on = tab == i
                     Box(
                         Modifier.weight(1f)
-                            .padding(end = if (i < 3) 6.dp else 0.dp)
+                            .padding(end = if (i < 2) 6.dp else 0.dp)
                             .clip(CircleShape)
                             .background(
                                 if (on) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                             )
-                            .clickable {
-                                tab = i
-                                query = ""
-                            }
+                            .clickable { tab = i }
                             .padding(vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -139,8 +136,7 @@ fun StatsScreen(stats: StatsData, explorer: ExplorerData?, onBack: () -> Unit) {
                             when (tab) {
                                 0 -> "Search a champion…"
                                 1 -> "Search an item…"
-                                2 -> "Search a trait…"
-                                else -> "Search unit, trait, or item to add…"
+                                else -> "Search a trait…"
                             },
                             fontSize = 14.sp
                         )
@@ -158,12 +154,7 @@ fun StatsScreen(stats: StatsData, explorer: ExplorerData?, onBack: () -> Unit) {
             when (tab) {
                 0 -> ChampionsTab(stats, q) { entry, unit -> drawer = entry to unit }
                 1 -> ItemsTab(stats, q) { itemSheet = it }
-                2 -> TraitsTab(stats, q)
-                else -> if (explorer != null) {
-                    ExplorerTab(stats, explorer, q) { query = "" }
-                } else {
-                    EmptyNote("Explorer data arrives with the next stats sync.")
-                }
+                else -> TraitsTab(stats, q)
             }
         }
         val dr = drawer
