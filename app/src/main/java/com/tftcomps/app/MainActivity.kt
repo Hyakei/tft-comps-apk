@@ -286,7 +286,6 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Box(
                                     Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .clickable { showSettings = true },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -299,7 +298,6 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.size(8.dp))
                                 Box(
                                     Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
                                         .clickable { if (stats != null) showStats = true },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -312,14 +310,13 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.size(8.dp))
                                 Box(
                                     Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
                                         .clickable { toggleOverlay() },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         AppIcons.Pip, "Floating mode",
                                         Modifier.size(19.dp),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }

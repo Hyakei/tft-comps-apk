@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -341,14 +342,24 @@ fun CompList(
                         )
                     }
                 }
-                items(shown, key = { "c-${it.second}" }) { (name, slug) ->
+                itemsIndexed(shown, key = { _, it -> "c-${it.second}" }) { index, (name, slug) ->
                     val guide = data.guides[slug]
                     if (guide != null) {
                         CompRow(data, name, tier, slug, guide, overlay) { onOpen(name, tier, slug) }
                     } else {
-                        PlainRow(name, tier) { onOpenExternal(slug) }
+                        PlainRow(name, tier, overlay) { onOpenExternal(slug) }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    if (overlay) {
+                        Spacer(Modifier.height(8.dp))
+                    } else if (index < shown.lastIndex) {
+                        // Minimalist main list: flat rows split by a hairline.
+                        Box(
+                            Modifier.fillMaxWidth().height(1.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                )
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
@@ -388,11 +399,22 @@ private fun CompRow(
         (guide.board + guide.pos.flatten()).firstOrNull { it?.icon == file }?.cost ?: 5
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, tierColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth()
+            .then(
+                if (overlay) {
+                    Modifier.clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .border(1.dp, tierColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                } else {
+                    // Minimalist main list: no card fill, no tier border.
+                    Modifier
+                }
+            )
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(
+                horizontal = if (overlay) 12.dp else 2.dp,
+                vertical = if (overlay) 10.dp else 12.dp
+            )
     ) {
         Row(verticalAlignment = Alignment.Top) {
             if (!overlay) {
@@ -469,12 +491,19 @@ private fun CompRow(
 }
 
 @Composable
-private fun PlainRow(name: String, tier: String, onClick: () -> Unit) {
+private fun PlainRow(name: String, tier: String, overlay: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
+        Modifier.fillMaxWidth()
+            .then(
+                if (overlay) {
+                    Modifier.clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                } else {
+                    Modifier
+                }
+            )
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = if (overlay) 12.dp else 2.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
