@@ -9,6 +9,10 @@ Comp guides from [TFT Academy](https://tftacademy.com/tierlist/comps), stats fro
 
 Install it on Android (min Android 7.0). If Play Protect blocks the install, tap **"Install anyway"** — the app is self-signed, which is why Google doesn't recognise it.
 
+## Screenshot
+
+<img src="docs/screenshot-tier-list.jpg" width="320" alt="TFT Comps — Set 19 tier list with comp cards">
+
 ## Features
 
 - **Tier list** — all comps (S / A / B / C / X), searchable, with play-style chips (Fast 8, 1-Cost Reroll, …), unlock badges, and each carry's items shown right on its hex
