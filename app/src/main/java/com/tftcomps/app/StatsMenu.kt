@@ -364,7 +364,7 @@ private fun TraitsTab(stats: StatsData, q: String) {
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, bottom = 6.dp)) {
-            listOf(false to "Overall", true to "by Level").forEach { (mode, label) ->
+            for ((mode, label) in listOf(false to "Overall", true to "by Level")) {
                 val on = byLevel == mode
                 Box(
                     Modifier.weight(1f)
