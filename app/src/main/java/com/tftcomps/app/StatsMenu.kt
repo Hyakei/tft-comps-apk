@@ -11,14 +11,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +53,10 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var drawer by remember { mutableStateOf<Pair<UnitEntry, UnitStats>?>(null) }
-    BackHandler(enabled = drawer != null) { drawer = null }
+    var itemSheet by remember { mutableStateOf<ItemStat?>(null) }
+    BackHandler(enabled = drawer != null || itemSheet != null) {
+        if (itemSheet != null) itemSheet = null else drawer = null
+    }
     val q = query.trim().lowercase()
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -144,13 +151,20 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
             }
             when (tab) {
                 0 -> ChampionsTab(stats, q) { entry, unit -> drawer = entry to unit }
-                1 -> ItemsTab(stats, q)
+                1 -> ItemsTab(stats, q) { itemSheet = it }
                 else -> TraitsTab(stats, q)
             }
         }
         val dr = drawer
         if (dr != null) {
             UnitStatsSheet(dr.first, dr.second, stats.patch) { drawer = null }
+        }
+        val ish = itemSheet
+        if (ish != null) {
+            ItemStatsSheet(ish, stats, onClose = { itemSheet = null }) { entry, unit ->
+                itemSheet = null
+                drawer = entry to unit
+            }
         }
     }
 }
@@ -250,7 +264,7 @@ private fun ChampionsTab(
 }
 
 @Composable
-private fun ItemsTab(stats: StatsData, q: String) {
+private fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
     val rows = remember(stats, q) {
         stats.items.filter { q.isEmpty() || it.name.lowercase().contains(q) }
     }
@@ -264,6 +278,7 @@ private fun ItemsTab(stats: StatsData, q: String) {
                 Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .clickable { onOpen(item) }
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -363,6 +378,176 @@ private fun TraitsTab(stats: StatsData, q: String) {
             }
         }
         item { Spacer(Modifier.height(14.dp)) }
+    }
+}
+
+/**
+ * Item detail sheet: the item's overall performance plus the units that
+ * use it best (from each unit's best-items data, best place-delta first).
+ * Tapping a unit opens that unit's stats drawer.
+ */
+@Composable
+fun ItemStatsSheet(
+    item: ItemStat, stats: StatsData, onClose: () -> Unit,
+    onOpenUnit: (UnitEntry, UnitStats) -> Unit
+) {
+    val bestUnits = remember(item, stats) {
+        stats.units.entries.flatMap { (icon, u) ->
+            u.items.filter { it.api == item.api }
+                .map { Triple(icon, u, it) }
+        }.sortedWith(compareBy({ it.third.delta }, { -it.third.play }))
+    }
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().background(Color(0xB3000000))
+                .clickable { onClose() }
+        )
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .background(Color(0xFF101014))
+        ) {
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.width(38.dp).height(4.dp).clip(CircleShape)
+                        .background(Color(0xFF3A3F47))
+                )
+            }
+            Column(
+                Modifier.verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(52.dp).clip(RoundedHexShape)
+                            .background(Color(0xFF7E22CE)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AssetImage(
+                            itemPath(item.api),
+                            Modifier.fillMaxSize(0.80f).clip(RoundedHexShape)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f, fill = false)) {
+                        Text(
+                            item.name, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        if (item.bonus.isNotEmpty()) {
+                            Text(
+                                item.bonus, fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier.size(28.dp).clip(CircleShape)
+                            .background(Color(0xFF262B33))
+                            .clickable { onClose() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Close, null, Modifier.size(15.dp), tint = Color(0xFFCFD4DE))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF18181B))
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        "PERFORMANCE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                        color = Color(0xFF9AA0A8), modifier = Modifier.padding(start = 8.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        PerfCell(
+                            String.format(Locale.US, "%.2f", item.avg), "AVG PLACE",
+                            avgColor(item.avg), Modifier.weight(1f)
+                        )
+                        PerfCell(fmtPct(item.top4), "TOP 4", Color.White, Modifier.weight(1f))
+                        PerfCell(fmtPct(item.win), "WIN", Color.White, Modifier.weight(1f))
+                        PerfCell(fmtGames(item.games), "GAMES", Color.White, Modifier.weight(1f))
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("Best Units", fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                if (bestUnits.isEmpty()) {
+                    Text(
+                        "No unit data for this item yet.",
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(
+                            "UNIT", fontSize = 10.sp, color = Color(0xFF9AA0A8),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "AVG", fontSize = 10.sp, color = Color(0xFF9AA0A8),
+                            textAlign = TextAlign.End, modifier = Modifier.width(40.dp)
+                        )
+                        Text(
+                            "DELTA", fontSize = 10.sp, color = Color(0xFF9AA0A8),
+                            textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
+                        )
+                        Text(
+                            "PLAY RATE", fontSize = 10.sp, color = Color(0xFF9AA0A8),
+                            textAlign = TextAlign.End, modifier = Modifier.width(62.dp)
+                        )
+                    }
+                    bestUnits.forEach { (icon, u, ui) ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                                .clickable {
+                                    onOpenUnit(UnitEntry(u.name, icon, emptyList(), u.cost), u)
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                HexUnit(unitPath(icon), u.cost, 34.dp)
+                                Spacer(Modifier.width(9.dp))
+                                Text(
+                                    u.name, fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                String.format(Locale.US, "%.2f", ui.avg), fontSize = 13.sp,
+                                textAlign = TextAlign.End, modifier = Modifier.width(40.dp)
+                            )
+                            Text(
+                                fmtDelta(ui.delta), fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (ui.delta < 0) Color(0xFF4ADE80)
+                                else Color(0xFFF87171),
+                                textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
+                            )
+                            Text(
+                                fmtPct(ui.play), fontSize = 12.5.sp,
+                                textAlign = TextAlign.End, modifier = Modifier.width(62.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    "Item & unit stats: MetaTFT · Platinum+ · Patch ${stats.patch}",
+                    fontSize = 10.5.sp, color = Color(0xFF6B7280)
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+        }
     }
 }
 

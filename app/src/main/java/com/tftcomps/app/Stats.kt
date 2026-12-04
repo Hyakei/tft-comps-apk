@@ -221,7 +221,7 @@ fun avgColor(avg: Double): Color = when {
 private fun deltaColor(delta: Double): Color =
     if (delta < 0) Color(0xFF4ADE80) else Color(0xFFF87171)
 
-private fun fmtDelta(d: Double): String = String.format(Locale.US, "%+.2f", d)
+fun fmtDelta(d: Double): String = String.format(Locale.US, "%+.2f", d)
 fun fmtPct(d: Double): String = String.format(Locale.US, "%.1f%%", d)
 fun fmtGames(n: Int): String = String.format(Locale.US, "%,d", n)
 private fun starScale(base: Int, mult: Double): Int = floor(base * mult + 0.5).toInt()
@@ -513,7 +513,7 @@ private fun StatRow(label: String, v1: String?, v2: String?, v3: String) {
 }
 
 @Composable
-private fun PerfCell(value: String, label: String, color: Color, modifier: Modifier) {
+fun PerfCell(value: String, label: String, color: Color, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = color)
         Text(label, fontSize = 9.5.sp, color = Color(0xFF9AA0A8))
