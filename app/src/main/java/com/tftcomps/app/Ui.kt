@@ -269,6 +269,21 @@ fun TraitChip(api: String, name: String, count: Int) {
     }
 }
 
+/** Small A/B/C sub-rating badge for X Tier (situational) comp cards. */
+@Composable
+fun XBadge(letter: String) {
+    Box(
+        Modifier.size(15.dp).clip(RoundedCornerShape(4.dp))
+            .background(TIER_COLORS[letter] ?: Color.Gray),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            letter, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold,
+            color = Color(0xFF14100C)
+        )
+    }
+}
+
 @Composable
 fun UnlockBadge(count: Int) {
     Row(
@@ -425,7 +440,17 @@ private fun CompRow(
     ) {
         Row(verticalAlignment = Alignment.Top) {
             if (!overlay) {
-                HexUnit(guide.thumb, carryCost, 46.dp)
+                Box {
+                    HexUnit(guide.thumb, carryCost, 46.dp)
+                    if (guide.xbadge != null) {
+                        Box(
+                            Modifier.align(Alignment.TopStart)
+                                .offset(x = (-3).dp, y = (-3).dp)
+                        ) {
+                            XBadge(guide.xbadge)
+                        }
+                    }
+                }
                 Spacer(Modifier.width(11.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -443,6 +468,10 @@ private fun CompRow(
                     if (guide.unlock.isNotEmpty()) {
                         Spacer(Modifier.width(8.dp))
                         UnlockBadge(guide.unlock.size)
+                    }
+                    if (overlay && guide.xbadge != null) {
+                        Spacer(Modifier.width(6.dp))
+                        XBadge(guide.xbadge)
                     }
                 }
                 if (guide.style.isNotEmpty()) {

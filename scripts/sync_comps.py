@@ -285,6 +285,13 @@ def main():
             out['alt'] = alt
         if reqaug:
             out['reqaug'] = reqaug
+        # X Tier (situational) comps carry a sub-rating on the Academy
+        # site, encoded in the guide's sticker field: 9 -> A, 10 -> B,
+        # 11 -> C. The app shows it as a letter badge on the comp card.
+        if g.get('tier') == 'X':
+            xbadge = {9: 'A', 10: 'B', 11: 'C'}.get(g.get('sticker') or 0)
+            if xbadge:
+                out['xbadge'] = xbadge
         out['traits'] = guide_traits(final)
         if unlock:
             out['unlock'] = unlock
