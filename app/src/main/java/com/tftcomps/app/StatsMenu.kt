@@ -499,9 +499,9 @@ private data class TraitRow(
 )
 
 private fun traitTier(avg: Double): String = when {
-    avg <= 3.50 -> "S"
-    avg <= 4.00 -> "A"
-    avg <= 4.50 -> "B"
+    avg <= 4.25 -> "S"
+    avg <= 4.50 -> "A"
+    avg <= 4.75 -> "B"
     avg <= 5.00 -> "C"
     else -> "D"
 }
