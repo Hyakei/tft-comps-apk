@@ -1,5 +1,27 @@
 # TFT Comps — Changelog
 
+## v2.1.4 — TFT_TESTING_55 (2026-12-05)
+
+### Install note
+- Same signing key as v2.1.3, so updating in place works — **if you're coming from v2.1.2 or older, uninstall the old app first** (the signing key changed in v2.1.3, and Android cannot overwrite an app signed with a different key)
+
+### Stats sheets
+- Unit and item sheets now follow your Wallpaper (Monet) colors instead of a fixed palette
+- Swipe down anywhere on a sheet to dismiss it — not just the drag handle — with smooth snap-back; the inner list keeps scrolling normally
+- Close (✕) button aligned flush with the sheet's right edge, and long champion names (e.g. Baron Nashor) no longer truncate early
+- Trait chips wrap instead of clipping; sheet tables get a compact stacked layout on narrow screens
+
+### Layout & responsiveness
+- Final Board / Early / Flex tiles reflow to fewer columns when the floating panel is resized narrow
+- Stats tables keep champion/item/trait names readable on narrow screens (the WIN RATE column hides below 340dp)
+- Bigger tap targets across the floating UI and stats screens; guide Item Priority icons are now tappable and open the item's stats sheet
+- Empty states: "No comps match" for empty searches, and a loading indicator while the floating panel loads data
+
+### Settings — expanded & regrouped
+- Sections grouped into themed cards: Floating panel, Appearance & Stats, Data & Updates, Troubleshooting
+- New: overlay opacity slider (70–100%), hide the floating tab while the app is open, compact mode (tighter list/table spacing), separate resets for panel sizes and floating position
+- Sync now refreshes comp data and stats and shows a summary; new Clear cache and Check for updates actions
+
 ## v2.1.3 — TFT_TESTING_49 (2026-12-05)
 
 ### Breaking / Install note
