@@ -311,7 +311,8 @@ for unit, rows in pairs.items():
 # weighted score the per-unit best-items lists use — place change
 # balanced by play rate (s) and the unit's share of the item's
 # total usage (ipick) — plus two floors: 100+ pairs, and the pair
-# must account for 1.5%+ of the item's total usage. (A floor on
+# must account for 1.5%+ of the item's total usage. Top 12 are kept
+# (the sheet renders the whole list). (A floor on
 # play-rate-per-unit does NOT work: on rare items even the top
 # holders sit under 0.3%, because the denominator is the unit's
 # total boards. The item-usage share is the discriminating floor —
@@ -391,7 +392,7 @@ for r in items_feed['results']:
     desc = item_desc(api)
     if desc:
         entry['desc'] = desc
-    holders = holders_by_item.get(api, [])[:8]
+    holders = holders_by_item.get(api, [])[:12]
     if holders:
         entry['holders'] = holders
     items_out.append(entry)
