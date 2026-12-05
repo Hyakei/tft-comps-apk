@@ -1,6 +1,7 @@
 package com.tftcomps.app.service
 
 import com.tftcomps.app.MainActivity
+import com.tftcomps.app.R
 import com.tftcomps.app.data.*
 import com.tftcomps.app.ui.*
 import com.tftcomps.app.ui.guide.*
