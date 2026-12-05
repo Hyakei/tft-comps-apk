@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -112,19 +113,42 @@ class MainActivity : ComponentActivity() {
                     crashText = withContext(Dispatchers.IO) {
                         CrashLog.pending(this@MainActivity)
                     }
-                    val bundled = withContext(Dispatchers.IO) {
-                        DataRepo.loadBundled(this@MainActivity)
+                    // Cache-first loading: the last server payload is
+                    // kept on disk and shown instantly, so a launch no
+                    // longer flashes the bundled (stale) tier list
+                    // before the sync lands. The refresh swaps data in
+                    // only when the payload actually changed, and the
+                    // bundled asset is the last-resort fallback for a
+                    // first install with no cache and no connection.
+                    val cached = withContext(Dispatchers.IO) {
+                        DataRepo.loadCached(this@MainActivity)
                     }
-                    if (data == null) data = bundled
-                    val bundledStats = withContext(Dispatchers.IO) {
-                        StatsRepo.loadBundled(this@MainActivity)
+                    if (data == null) data = cached
+                    val cachedStats = withContext(Dispatchers.IO) {
+                        StatsRepo.loadCached(this@MainActivity)
                     }
-                    if (stats == null) stats = bundledStats
+                    if (stats == null) stats = cachedStats
                     if (Prefs.autoSync(this@MainActivity)) {
-                        val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
-                        if (remote != null) data = remote
-                        val remoteStats = withContext(Dispatchers.IO) { StatsRepo.fetchRemote() }
-                        if (remoteStats != null) stats = remoteStats
+                        val r = withContext(Dispatchers.IO) {
+                            DataRepo.refresh(this@MainActivity)
+                        }
+                        if (r is RefreshResult.Updated) data = r.data
+                        val rs = withContext(Dispatchers.IO) {
+                            StatsRepo.refresh(this@MainActivity)
+                        }
+                        if (rs is RefreshResult.Updated) stats = rs.data
+                    }
+                    if (data == null) {
+                        val bundled = withContext(Dispatchers.IO) {
+                            DataRepo.loadBundled(this@MainActivity)
+                        }
+                        if (data == null) data = bundled
+                    }
+                    if (stats == null) {
+                        val bundledStats = withContext(Dispatchers.IO) {
+                            StatsRepo.loadBundled(this@MainActivity)
+                        }
+                        if (stats == null) stats = bundledStats
                     }
                     val upd = withContext(Dispatchers.IO) { GitHubUpdater.check() }
                     if (upd != null) updateInfo = upd
@@ -210,8 +234,13 @@ class MainActivity : ComponentActivity() {
                 when {
                     d == null -> Box(
                         Modifier.fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
-                    )
+                            .background(MaterialTheme.colorScheme.background),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     sel != null -> {
                         BackHandler { selected = null }
                         GuideScreen(
@@ -238,17 +267,22 @@ class MainActivity : ComponentActivity() {
                             onSyncNow = {
                                 scope.launch {
                                     syncing = true
-                                    val remote = withContext(Dispatchers.IO) {
-                                        DataRepo.fetchRemote()
+                                    val r = withContext(Dispatchers.IO) {
+                                        DataRepo.refresh(this@MainActivity)
                                     }
-                                    if (remote != null) {
-                                        data = remote
-                                        Toast.makeText(
-                                            this@MainActivity, "Comp data updated",
+                                    when (r) {
+                                        is RefreshResult.Updated -> {
+                                            data = r.data
+                                            Toast.makeText(
+                                                this@MainActivity, "Comp data updated",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                        RefreshResult.UpToDate -> Toast.makeText(
+                                            this@MainActivity, "Already up to date",
                                             Toast.LENGTH_SHORT
                                         ).show()
-                                    } else {
-                                        Toast.makeText(
+                                        RefreshResult.Failed -> Toast.makeText(
                                             this@MainActivity,
                                             "Sync failed — check your connection",
                                             Toast.LENGTH_SHORT

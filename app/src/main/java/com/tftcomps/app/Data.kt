@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.Color
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -202,10 +203,37 @@ fun parseCompData(text: String): CompData {
 
 // ---------- Loading: bundled fallback + live sync from the repo ----------
 
+/** Outcome of a background refresh against the server copy. */
+sealed interface RefreshResult<out T> {
+    /** The payload changed: cache updated, [data] should replace the UI's. */
+    data class Updated<T>(val data: T) : RefreshResult<T>
+    /** The payload is byte-identical to the cache — keep the UI as-is. */
+    object UpToDate : RefreshResult<Nothing>
+    /** Network or parse failure — keep whatever the UI already shows. */
+    object Failed : RefreshResult<Nothing>
+}
+
 object DataRepo {
     private const val DATA_URL =
         "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/data.json"
+    private const val CACHE_FILE = "cache_data.json"
 
+    private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
+
+    /**
+     * The last server payload that was successfully fetched, kept on
+     * disk. Cache-first loading shows this instantly on launch instead
+     * of flashing the (possibly stale) bundled asset before every sync.
+     */
+    fun loadCached(ctx: Context): CompData? = try {
+        val f = cacheFile(ctx)
+        if (!f.exists()) null
+        else parseCompData(f.readText()).takeIf { it.guides.isNotEmpty() }
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Bundled asset — last-resort fallback only (first install, offline, no cache). */
     fun loadBundled(ctx: Context): CompData? = try {
         val text = ctx.assets.open("data.json").bufferedReader().use { it.readText() }
         parseCompData(text)
@@ -213,17 +241,42 @@ object DataRepo {
         null
     }
 
-    fun fetchRemote(): CompData? = try {
-        val conn = URL("$DATA_URL?t=${System.currentTimeMillis()}").openConnection()
-            as HttpURLConnection
-        conn.setRequestProperty("Cache-Control", "no-store")
-        conn.connectTimeout = 8000
-        conn.readTimeout = 8000
-        val text = conn.inputStream.bufferedReader().use { it.readText() }
-        val d = parseCompData(text)
-        if (d.guides.isEmpty()) null else d
-    } catch (e: Exception) {
-        null
+    /**
+     * Fetches the server copy and diffs it against the disk cache.
+     * Returns [RefreshResult.Updated] (and rewrites the cache) only
+     * when the payload actually changed, so callers re-render solely
+     * on real changes. Call on Dispatchers.IO.
+     */
+    fun refresh(ctx: Context): RefreshResult<CompData> {
+        val text = try {
+            val conn = URL("$DATA_URL?t=${System.currentTimeMillis()}").openConnection()
+                as HttpURLConnection
+            conn.setRequestProperty("Cache-Control", "no-store")
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: Exception) {
+            return RefreshResult.Failed
+        }
+        val d = try {
+            parseCompData(text)
+        } catch (e: Exception) {
+            return RefreshResult.Failed
+        }
+        if (d.guides.isEmpty()) return RefreshResult.Failed
+        val f = cacheFile(ctx)
+        val old = try {
+            if (f.exists()) f.readText() else null
+        } catch (e: Exception) {
+            null
+        }
+        if (old == text) return RefreshResult.UpToDate
+        try {
+            f.writeText(text)
+        } catch (e: Exception) {
+            // Cache write is best-effort; the fresh data still applies.
+        }
+        return RefreshResult.Updated(d)
     }
 }
 

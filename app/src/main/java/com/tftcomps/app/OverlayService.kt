@@ -588,14 +588,25 @@ class OverlayService : Service() {
         // to the top when coming back to the full tier list.
         val overlayListState = rememberLazyListState()
         LaunchedEffect(Unit) {
-            val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(this@OverlayService) }
-            if (data == null) data = bundled
-            val remote = withContext(Dispatchers.IO) { DataRepo.fetchRemote() }
-            if (remote != null) data = remote
-            val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(this@OverlayService) }
-            if (stats == null) stats = bundledStats
-            val remoteStats = withContext(Dispatchers.IO) { StatsRepo.fetchRemote() }
-            if (remoteStats != null) stats = remoteStats
+            // Same cache-first flow as the main app: disk cache first,
+            // refresh swaps in only on a real payload change, bundled
+            // asset only as the no-cache/no-connection fallback.
+            val cached = withContext(Dispatchers.IO) { DataRepo.loadCached(this@OverlayService) }
+            if (data == null) data = cached
+            val cachedStats = withContext(Dispatchers.IO) { StatsRepo.loadCached(this@OverlayService) }
+            if (stats == null) stats = cachedStats
+            val r = withContext(Dispatchers.IO) { DataRepo.refresh(this@OverlayService) }
+            if (r is RefreshResult.Updated) data = r.data
+            val rs = withContext(Dispatchers.IO) { StatsRepo.refresh(this@OverlayService) }
+            if (rs is RefreshResult.Updated) stats = rs.data
+            if (data == null) {
+                val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(this@OverlayService) }
+                if (data == null) data = bundled
+            }
+            if (stats == null) {
+                val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(this@OverlayService) }
+                if (stats == null) stats = bundledStats
+            }
         }
         val d = data
         val cur = current

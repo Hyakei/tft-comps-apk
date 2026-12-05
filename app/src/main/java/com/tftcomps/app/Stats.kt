@@ -1,6 +1,7 @@
 package com.tftcomps.app
 
 import android.content.Context
+import java.io.File
 import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -187,7 +188,20 @@ fun parseStats(text: String): StatsData {
 object StatsRepo {
     private const val STATS_URL =
         "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/stats.json"
+    private const val CACHE_FILE = "cache_stats.json"
 
+    private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
+
+    /** Last successfully fetched server payload, kept on disk (see DataRepo). */
+    fun loadCached(ctx: Context): StatsData? = try {
+        val f = cacheFile(ctx)
+        if (!f.exists()) null
+        else parseStats(f.readText()).takeIf { it.units.isNotEmpty() }
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Bundled asset — last-resort fallback only (first install, offline, no cache). */
     fun loadBundled(ctx: Context): StatsData? = try {
         val text = ctx.assets.open("stats.json").bufferedReader().use { it.readText() }
         parseStats(text)
@@ -195,17 +209,41 @@ object StatsRepo {
         null
     }
 
-    fun fetchRemote(): StatsData? = try {
-        val conn = URL("$STATS_URL?t=${System.currentTimeMillis()}").openConnection()
-            as HttpURLConnection
-        conn.setRequestProperty("Cache-Control", "no-store")
-        conn.connectTimeout = 8000
-        conn.readTimeout = 8000
-        val text = conn.inputStream.bufferedReader().use { it.readText() }
-        val d = parseStats(text)
-        if (d.units.isEmpty()) null else d
-    } catch (e: Exception) {
-        null
+    /**
+     * Fetches the server copy and diffs it against the disk cache;
+     * [RefreshResult.Updated] only when the payload actually changed.
+     * Call on Dispatchers.IO.
+     */
+    fun refresh(ctx: Context): RefreshResult<StatsData> {
+        val text = try {
+            val conn = URL("$STATS_URL?t=${System.currentTimeMillis()}").openConnection()
+                as HttpURLConnection
+            conn.setRequestProperty("Cache-Control", "no-store")
+            conn.connectTimeout = 8000
+            conn.readTimeout = 8000
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: Exception) {
+            return RefreshResult.Failed
+        }
+        val d = try {
+            parseStats(text)
+        } catch (e: Exception) {
+            return RefreshResult.Failed
+        }
+        if (d.units.isEmpty()) return RefreshResult.Failed
+        val f = cacheFile(ctx)
+        val old = try {
+            if (f.exists()) f.readText() else null
+        } catch (e: Exception) {
+            null
+        }
+        if (old == text) return RefreshResult.UpToDate
+        try {
+            f.writeText(text)
+        } catch (e: Exception) {
+            // Cache write is best-effort; the fresh data still applies.
+        }
+        return RefreshResult.Updated(d)
     }
 }
 
