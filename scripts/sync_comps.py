@@ -40,7 +40,7 @@ FAMILIES = {
     'set-19-ad-juggs-vayne': ['set-19-vayne-graves'],
     'set-19-ashe-lulu': ['set-19-ashe-reroll'],
     'set-19-pentakayle': ['set-19-jazz-pentakill'],
-    'set-19-beach-rock': ['set-19-graves-juggs', 'set-19-beach-spark'],
+    'set-19-beach-rock': ['set-19-graves-juggs', 'set-19-swiftstriker-graves', 'set-19-beach-spark'],
     'set-19-draven-viego': ['set-19-draven-kaisa'],
     'set-19-ap-juggs-yuumi': ['set-19-ap-juggs-kayle'],
 }
