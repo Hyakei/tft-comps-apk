@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -57,7 +58,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -273,14 +276,21 @@ fun TraitChip(api: String, name: String, count: Int) {
 @Composable
 fun XBadge(letter: String) {
     Box(
-        Modifier.size(18.dp).clip(CircleShape)
+        Modifier.size(17.dp).clip(CircleShape)
             .background(TIER_COLORS[letter] ?: Color.Gray)
             .border(1.5.dp, Color(0xFF111318), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            letter, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFF14100C)
+            letter,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color(0xFF14100C),
+            textAlign = TextAlign.Center,
+            style = LocalTextStyle.current.copy(
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeight = 11.sp
+            )
         )
     }
 }
@@ -444,12 +454,13 @@ private fun CompRow(
                 Box {
                     HexUnit(guide.thumb, carryCost, 46.dp)
                     if (guide.xbadge != null) {
-                        // Badge centre sits exactly on the hex's top-left
-                        // vertex: (0, 25% of the 46dp hex's 53.13dp
-                        // height) = 13.28dp down, minus half the badge.
+                        // Badge centre sits on the midpoint of the hex's
+                        // upper-left sloped edge: (25% of 46dp width,
+                        // 12.5% of its 53.13dp height) = (11.5, 6.64)dp,
+                        // minus half the 17dp badge.
                         Box(
                             Modifier.align(Alignment.TopStart)
-                                .offset(x = (-9).dp, y = 4.28.dp)
+                                .offset(x = 3.dp, y = (-1.86).dp)
                         ) {
                             XBadge(guide.xbadge)
                         }
