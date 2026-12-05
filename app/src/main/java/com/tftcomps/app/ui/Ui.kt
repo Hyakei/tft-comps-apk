@@ -323,7 +323,8 @@ fun CompList(
     onOpenExternal: (String) -> Unit,
     overlay: Boolean,
     header: (@Composable () -> Unit)? = null,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    compact: Boolean = false
 ) {
     val q = query.trim().lowercase()
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -398,9 +399,9 @@ fun CompList(
                 itemsIndexed(shown, key = { _, it -> "c-${it.second}" }) { index, (name, slug) ->
                     val guide = data.guides[slug]
                     if (guide != null) {
-                        CompRow(data, name, tier, slug, guide, overlay) { onOpen(name, tier, slug) }
+                        CompRow(data, name, tier, slug, guide, overlay, compact) { onOpen(name, tier, slug) }
                     } else {
-                        PlainRow(name, tier, overlay) { onOpenExternal(slug) }
+                        PlainRow(name, tier, overlay, compact) { onOpenExternal(slug) }
                     }
                     if (overlay) {
                         Spacer(Modifier.height(8.dp))
@@ -444,6 +445,7 @@ private fun CompRow(
     slug: String,
     guide: Guide,
     overlay: Boolean,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     val tierColor = TIER_COLORS[tier] ?: Color.Gray
@@ -466,7 +468,12 @@ private fun CompRow(
             .clickable { onClick() }
             .padding(
                 horizontal = if (overlay) 12.dp else 2.dp,
-                vertical = if (overlay) 10.dp else 12.dp
+                vertical = when {
+                    compact && overlay -> 7.dp
+                    compact -> 8.dp
+                    overlay -> 10.dp
+                    else -> 12.dp
+                }
             )
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -562,7 +569,10 @@ private fun CompRow(
 }
 
 @Composable
-private fun PlainRow(name: String, tier: String, overlay: Boolean, onClick: () -> Unit) {
+private fun PlainRow(
+    name: String, tier: String, overlay: Boolean,
+    compact: Boolean = false, onClick: () -> Unit
+) {
     Row(
         Modifier.fillMaxWidth()
             .then(
@@ -574,7 +584,10 @@ private fun PlainRow(name: String, tier: String, overlay: Boolean, onClick: () -
                 }
             )
             .clickable { onClick() }
-            .padding(horizontal = if (overlay) 12.dp else 2.dp, vertical = 12.dp),
+            .padding(
+                horizontal = if (overlay) 12.dp else 2.dp,
+                vertical = if (compact) 8.dp else 12.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

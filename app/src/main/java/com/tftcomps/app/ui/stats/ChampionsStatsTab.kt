@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 internal fun ChampionsTab(
-    stats: StatsData, q: String,
+    stats: StatsData, q: String, compact: Boolean = false,
     onOpen: (UnitEntry, UnitStats) -> Unit
 ) {
     var costFilter by remember { mutableStateOf<Int?>(null) }
@@ -63,9 +63,9 @@ internal fun ChampionsTab(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Narrow (resized overlay / small screens): drop the WIN RATE
         // column so champion names keep room to stay readable.
-        val compact = maxWidth < 340.dp
-        val avgW = if (compact) 48.dp else 56.dp
-        val freqW = if (compact) 70.dp else 78.dp
+        val narrow = maxWidth < 340.dp
+        val avgW = if (narrow) 48.dp else 56.dp
+        val freqW = if (narrow) 70.dp else 78.dp
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth()
@@ -119,7 +119,7 @@ internal fun ChampionsTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End, modifier = Modifier.width(avgW)
                 )
-                if (!compact) {
+                if (!narrow) {
                     Text(
                         "WIN RATE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -144,7 +144,7 @@ internal fun ChampionsTab(
                                 .clickable {
                                     onOpen(UnitEntry(u.name, icon, emptyList(), u.cost), u)
                                 }
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                                .padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
@@ -192,7 +192,7 @@ internal fun ChampionsTab(
                                     color = avgColor(u.perf.avg), textAlign = TextAlign.End,
                                     modifier = Modifier.width(avgW)
                                 )
-                                if (!compact) {
+                                if (!narrow) {
                                     Text(
                                         fmtPct(u.perf.win), fontSize = 12.5.sp,
                                         textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
@@ -217,7 +217,7 @@ internal fun ChampionsTab(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.End, modifier = Modifier.width(avgW)
                                 )
-                                if (!compact) {
+                                if (!narrow) {
                                     Spacer(Modifier.width(56.dp))
                                 }
                                 Spacer(Modifier.width(freqW))

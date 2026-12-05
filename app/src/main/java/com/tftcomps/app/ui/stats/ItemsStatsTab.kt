@@ -47,7 +47,10 @@ import androidx.compose.ui.unit.sp
  * that feeds the unit drawer. Opened from the main header's chart button.
  */
 @Composable
-internal fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
+internal fun ItemsTab(
+    stats: StatsData, q: String, compact: Boolean = false,
+    onOpen: (ItemStat) -> Unit
+) {
     var typeFilter by remember { mutableStateOf("all") }
     val rows = remember(stats, q, typeFilter) {
         stats.items
@@ -58,9 +61,9 @@ internal fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Narrow (resized overlay / small screens): drop the WIN RATE
         // column so item names keep room to stay readable.
-        val compact = maxWidth < 340.dp
-        val avgW = if (compact) 48.dp else 56.dp
-        val freqW = if (compact) 70.dp else 78.dp
+        val narrow = maxWidth < 340.dp
+        val avgW = if (narrow) 48.dp else 56.dp
+        val freqW = if (narrow) 70.dp else 78.dp
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth()
@@ -115,7 +118,7 @@ internal fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End, modifier = Modifier.width(avgW)
                 )
-                if (!compact) {
+                if (!narrow) {
                     Text(
                         "WIN RATE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -138,7 +141,7 @@ internal fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
                         Row(
                             Modifier.fillMaxWidth()
                                 .clickable { onOpen(item) }
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                                .padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
@@ -168,7 +171,7 @@ internal fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
                                 color = avgColor(item.avg), textAlign = TextAlign.End,
                                 modifier = Modifier.width(avgW)
                             )
-                            if (!compact) {
+                            if (!narrow) {
                                 Text(
                                     fmtPct(item.win), fontSize = 12.5.sp,
                                     textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
@@ -213,7 +216,7 @@ fun ItemStatsSheet(
     }
     StatsSheetScaffold(onClose = onClose) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 340.dp
+            val narrow = maxWidth < 340.dp
             Column(
                 Modifier.verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -289,7 +292,7 @@ fun ItemStatsSheet(
                             modifier = Modifier.weight(1f)
                         )
                         SheetHead("AVG", Modifier.width(40.dp))
-                        if (!compact) {
+                        if (!narrow) {
                             SheetHead("DELTA", Modifier.width(52.dp))
                             SheetHead("PLAY RATE", Modifier.width(62.dp))
                         }
@@ -312,7 +315,7 @@ fun ItemStatsSheet(
                                         maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                if (compact) {
+                                if (narrow) {
                                     Row(Modifier.padding(top = 3.dp)) {
                                         Text(
                                             fmtDelta(ui.delta), fontSize = 11.5.sp,
@@ -331,7 +334,7 @@ fun ItemStatsSheet(
                                 String.format(Locale.US, "%.2f", ui.avg), fontSize = 13.sp,
                                 textAlign = TextAlign.End, modifier = Modifier.width(40.dp)
                             )
-                            if (!compact) {
+                            if (!narrow) {
                                 Text(
                                     fmtDelta(ui.delta), fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,

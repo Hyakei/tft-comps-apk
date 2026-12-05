@@ -123,6 +123,7 @@ internal fun OverlayContent(
             onOpenExternal = { slug -> onOpenExternal(slug) },
             overlay = true,
             listState = overlayListState,
+            compact = Prefs.compactMode(context),
             header = {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 2.dp)) {
                     Spacer(Modifier.weight(1f))

@@ -69,6 +69,26 @@ class MainActivity : ComponentActivity() {
             pendingUpdate = null
             downloadAndInstall(pending)
         }
+        // "Hide overlay while app is open": tuck the floating tab away
+        // while TFT Comps itself is in the foreground.
+        if (Prefs.hideOverlayInApp(this) && OverlayService.isRunning) {
+            startService(
+                Intent(this, OverlayService::class.java)
+                    .setAction(OverlayService.ACTION_HIDE_TAB)
+            )
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // ...and bring the floating tab back when the app leaves the
+        // foreground, if the overlay is running.
+        if (Prefs.hideOverlayInApp(this) && OverlayService.isRunning) {
+            startService(
+                Intent(this, OverlayService::class.java)
+                    .setAction(OverlayService.ACTION_SHOW_TAB)
+            )
+        }
     }
 
     private fun downloadAndInstall(info: UpdateInfo) {
@@ -104,6 +124,10 @@ class MainActivity : ComponentActivity() {
                 var showSettings by remember { mutableStateOf(false) }
                 var showStats by remember { mutableStateOf(false) }
                 var syncing by remember { mutableStateOf(false) }
+                var syncStatus by remember { mutableStateOf<String?>(null) }
+                var compactOn by remember { mutableStateOf(Prefs.compactMode(this@MainActivity)) }
+                var checkingUpdate by remember { mutableStateOf(false) }
+                var updateStatus by remember { mutableStateOf<String?>(null) }
                 var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
                 val scope = rememberCoroutineScope()
                 // Hoisted above the when-branches so the tier list keeps its
@@ -116,6 +140,14 @@ class MainActivity : ComponentActivity() {
                         Settings.canDrawOverlays(this@MainActivity)
                     ) {
                         startOverlayService()
+                        if (Prefs.hideOverlayInApp(this@MainActivity)) {
+                            // The app is in the foreground right now;
+                            // the tab appears when the app is left.
+                            startService(
+                                Intent(this@MainActivity, OverlayService::class.java)
+                                    .setAction(OverlayService.ACTION_HIDE_TAB)
+                            )
+                        }
                     }
                     crashText = withContext(Dispatchers.IO) {
                         CrashLog.pending(this@MainActivity)
@@ -265,37 +297,93 @@ class MainActivity : ComponentActivity() {
                         BackHandler { showSettings = false }
                         SettingsScreen(
                             d,
+                            stats = stats,
                             monet = monetOn,
                             onMonetChange = {
                                 monetOn = it
                                 Prefs.set(this@MainActivity, Prefs.MONET, it)
                             },
+                            compact = compactOn,
+                            onCompactChange = {
+                                compactOn = it
+                                Prefs.set(this@MainActivity, Prefs.COMPACT_MODE, it)
+                            },
                             syncing = syncing,
+                            syncStatus = syncStatus,
                             onSyncNow = {
                                 scope.launch {
                                     syncing = true
                                     val r = withContext(Dispatchers.IO) {
                                         DataRepo.refresh(this@MainActivity)
                                     }
-                                    when (r) {
-                                        is RefreshResult.Updated -> {
-                                            data = r.data
-                                            Toast.makeText(
-                                                this@MainActivity, "Comp data updated",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                        RefreshResult.UpToDate -> Toast.makeText(
-                                            this@MainActivity, "Already up to date",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                        RefreshResult.Failed -> Toast.makeText(
-                                            this@MainActivity,
-                                            "Sync failed — check your connection",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                    if (r is RefreshResult.Updated) data = r.data
+                                    val rs = withContext(Dispatchers.IO) {
+                                        StatsRepo.refresh(this@MainActivity)
                                     }
+                                    if (rs is RefreshResult.Updated) stats = rs.data
+                                    val compLine = when (r) {
+                                        is RefreshResult.Updated ->
+                                            "Comp data updated — ${r.data.guides.size} guides · Patch ${r.data.patch}"
+                                        RefreshResult.UpToDate -> "Comp data up to date"
+                                        RefreshResult.Failed -> "Comp data failed — check your connection"
+                                    }
+                                    val statsLine = when (rs) {
+                                        is RefreshResult.Updated ->
+                                            "Stats updated — ${rs.data.units.size} units · Patch ${rs.data.patch}"
+                                        RefreshResult.UpToDate -> "Stats up to date"
+                                        RefreshResult.Failed -> "Stats failed — check your connection"
+                                    }
+                                    syncStatus = "$compLine\n$statsLine"
                                     syncing = false
+                                }
+                            },
+                            onClearCache = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        listOf(
+                                            "cache_data.json", "cache_data.etag",
+                                            "cache_stats.json", "cache_stats.etag"
+                                        ).forEach { java.io.File(filesDir, it).delete() }
+                                    }
+                                    val bundled = withContext(Dispatchers.IO) {
+                                        DataRepo.loadBundled(this@MainActivity)
+                                    }
+                                    if (bundled != null) data = bundled
+                                    val bundledStats = withContext(Dispatchers.IO) {
+                                        StatsRepo.loadBundled(this@MainActivity)
+                                    }
+                                    if (bundledStats != null) stats = bundledStats
+                                    val r = withContext(Dispatchers.IO) {
+                                        DataRepo.refresh(this@MainActivity)
+                                    }
+                                    if (r is RefreshResult.Updated) data = r.data
+                                    val rs = withContext(Dispatchers.IO) {
+                                        StatsRepo.refresh(this@MainActivity)
+                                    }
+                                    if (rs is RefreshResult.Updated) stats = rs.data
+                                    syncStatus = "Cache cleared — data reloaded clean"
+                                    Toast.makeText(
+                                        this@MainActivity, "Cache cleared",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            checkingUpdate = checkingUpdate,
+                            updateStatus = updateStatus,
+                            onCheckUpdate = {
+                                scope.launch {
+                                    checkingUpdate = true
+                                    val info = withContext(Dispatchers.IO) {
+                                        GitHubUpdater.check()
+                                    }
+                                    if (info != null) {
+                                        updateStatus = "Update ${info.version} available"
+                                        updateInfo = info
+                                    } else {
+                                        updateStatus =
+                                            "You're on the latest version (${BuildConfig.VERSION_NAME})"
+                                    }
+                                    checkingUpdate = false
                                 }
                             },
                             onBack = { showSettings = false }
@@ -323,6 +411,7 @@ class MainActivity : ComponentActivity() {
                             )
                         },
                         overlay = false,
+                        compact = compactOn,
                         header = {
                             Row(
                                 Modifier.background(MaterialTheme.colorScheme.background)
@@ -414,6 +503,15 @@ class MainActivity : ComponentActivity() {
             return
         }
         startOverlayService()
+        if (Prefs.hideOverlayInApp(this)) {
+            // Queued after the start intent: the tab stays hidden
+            // while the app is in the foreground and appears when
+            // the user switches away.
+            startService(
+                Intent(this, OverlayService::class.java)
+                    .setAction(OverlayService.ACTION_HIDE_TAB)
+            )
+        }
         Toast.makeText(
             this,
             "Floating mode on — look for the tab at the edge of your screen",

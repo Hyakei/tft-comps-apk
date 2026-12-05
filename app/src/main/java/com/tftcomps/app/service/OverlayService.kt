@@ -58,6 +58,26 @@ import kotlin.math.roundToInt
  */
 
 class OverlayService : Service() {
+
+    companion object {
+        /** True while the service is alive (set in onCreate/onDestroy).
+         *  Same process as MainActivity, so the activity can check it
+         *  before sending intents — startService on a stopped service
+         *  would start it. */
+        @Volatile
+        var isRunning: Boolean = false
+
+        /** Hide the edge tab (used while MainActivity is foreground). */
+        const val ACTION_HIDE_TAB = "com.tftcomps.app.HIDE_TAB"
+
+        /** Restore the edge tab hidden by ACTION_HIDE_TAB. */
+        const val ACTION_SHOW_TAB = "com.tftcomps.app.SHOW_TAB"
+    }
+
+    /** Set by ACTION_HIDE_TAB while MainActivity is in the foreground;
+     *  dock() checks it so the tab doesn't reappear over the app. */
+    private var appInForeground = false
+
     private lateinit var wm: WindowManager
     private var panel: LinearLayout? = null
     /** The view actually added to the WindowManager: a plain wrapper
@@ -202,15 +222,31 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         CrashLog.install(this)
         startAsForeground()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         showTab()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_HIDE_TAB -> {
+                appInForeground = true
+                // While the panel is open the tab is already hidden;
+                // the flag alone covers that case (dock() checks it).
+                if (!panelShown) hideTab()
+            }
+            ACTION_SHOW_TAB -> {
+                appInForeground = false
+                if (!panelShown) showTab()
+            }
+        }
+        return START_STICKY
+    }
 
     override fun onDestroy() {
+        isRunning = false
         val t = tab
         if (t != null && tabAttached) {
             wm.removeView(t)
@@ -382,6 +418,8 @@ class OverlayService : Service() {
             // The tab must not overlap the panel; it returns on dock.
             hideTab()
             val p = panelRoot ?: return
+            // User-set panel opacity (Settings → Floating panel).
+            p.alpha = Prefs.overlayOpacity(this)
             wm.addView(p, panelParams)
             panelShown = true
         }
@@ -418,6 +456,9 @@ class OverlayService : Service() {
         wm.removeView(p)
         panelShown = false
         placeTab(left, centerY - dp(58) / 2)
+        // "Hide overlay while app is open": if TFT Comps itself is in
+        // the foreground, the tab stays tucked away until it leaves.
+        if (appInForeground) hideTab()
     }
 
     private fun handleButton(text: String): TextView {

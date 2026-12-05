@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
  * that feeds the unit drawer. Opened from the main header's chart button.
  */
 @Composable
-internal fun TraitsTab(stats: StatsData, q: String) {
+internal fun TraitsTab(stats: StatsData, q: String, compact: Boolean = false) {
     var byLevel by remember { mutableStateOf(true) }
     val rows = remember(stats, q, byLevel) {
         val filtered = stats.traits.filter {
@@ -70,9 +70,9 @@ internal fun TraitsTab(stats: StatsData, q: String) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Narrow (resized overlay / small screens): drop the WIN RATE
         // column so trait names keep room to stay readable.
-        val compact = maxWidth < 340.dp
-        val avgW = if (compact) 48.dp else 56.dp
-        val freqW = if (compact) 70.dp else 78.dp
+        val narrow = maxWidth < 340.dp
+        val avgW = if (narrow) 48.dp else 56.dp
+        val freqW = if (narrow) 70.dp else 78.dp
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 6.dp)) {
                 for ((mode, label) in listOf(false to "Overall", true to "by Level")) {
@@ -120,7 +120,7 @@ internal fun TraitsTab(stats: StatsData, q: String) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End, modifier = Modifier.width(avgW)
                 )
-                if (!compact) {
+                if (!narrow) {
                     Text(
                         "WIN RATE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -142,7 +142,7 @@ internal fun TraitsTab(stats: StatsData, q: String) {
                     Column {
                         Row(
                             Modifier.fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                                .padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
@@ -185,7 +185,7 @@ internal fun TraitsTab(stats: StatsData, q: String) {
                                 color = avgColor(t.avg), textAlign = TextAlign.End,
                                 modifier = Modifier.width(avgW)
                             )
-                            if (!compact) {
+                            if (!narrow) {
                                 Text(
                                     fmtPct(t.win), fontSize = 12.5.sp,
                                     textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
