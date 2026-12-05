@@ -1,5 +1,22 @@
 # TFT Comps — Changelog
 
+## v2.1.3 — TFT_TESTING_49 (2026-12-05)
+
+### Breaking / Install note
+- New release signing key: the keystore moved out of the repo into GitHub Secrets and the app is now signed with a new key — **existing users must uninstall older builds before installing v2.1.3**, because Android and the in-app updater cannot overwrite an app signed with a different key. Once on v2.1.3, future updates install in place again
+
+### Performance & Networking
+- Live sync for `data.json` and `stats.json` now uses conditional ETag (`If-None-Match`) requests: unchanged data costs a tiny 304 response instead of a full download
+- `IconCache` is now a bounded `LruCache` (4–16 MB, sized from device memory) instead of an unbounded map — lower RAM usage, especially while running as a floating overlay
+
+### Codebase & Maintenance
+- Kotlin sources reorganized into sub-packages: `data/`, `ui/`, `ui/guide/`, `ui/stats/`, `service/`, `util/`
+- Large files split along their seams (stats tabs, guide sections, overlay UI) — no behavior changes
+- `sync_stats.py` now takes its `patch` label from `data.json` so the two data files can't drift
+- Removed the unused duplicate `DA_19_Ahri.webp` asset
+- The 6-hour data auto-sync moved to a GitHub Actions workflow (`.github/workflows/sync-data.yml`)
+- `README.md` rewritten: download & install, features, data sync, signing-key upgrade note, project layout
+
 ## v2.0 — TFT_TESTING_9 (2026-12-03)
 
 ### Comp list — redesigned
