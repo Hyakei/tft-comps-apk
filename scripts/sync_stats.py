@@ -358,7 +358,7 @@ for r in traits_feed['results']:
 traits_out.sort(key=lambda r: -r['games'])
 print(f'traits: {len(traits_out)}', file=sys.stderr)
 
-out = {'patch': '19.1', 'units': units_out, 'items': items_out, 'traits': traits_out}
+out = {'patch': data.get('patch', '19.1'), 'units': units_out, 'items': items_out, 'traits': traits_out}
 blob = json.dumps(out, separators=(',', ':'), ensure_ascii=False)
 open(f'{ROOT}/stats.json', 'w').write(blob)
 open(f'{ROOT}/app/src/main/assets/stats.json', 'w').write(blob)

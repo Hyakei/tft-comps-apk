@@ -3,12 +3,12 @@ package com.tftcomps.app.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.ui.graphics.Color
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import java.util.Collections
 
 // ---------- Shared constants (same values the web UI used) ----------
 
@@ -217,6 +217,7 @@ object DataRepo {
     private const val DATA_URL =
         "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/data.json"
     private const val CACHE_FILE = "cache_data.json"
+    private const val ETAG_FILE = "cache_data.etag"
 
     private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
 
@@ -242,59 +243,45 @@ object DataRepo {
     }
 
     /**
-     * Fetches the server copy and diffs it against the disk cache.
-     * Returns [RefreshResult.Updated] (and rewrites the cache) only
-     * when the payload actually changed, so callers re-render solely
-     * on real changes. Call on Dispatchers.IO.
+     * Revalidates the server copy against the disk cache (ETag /
+     * If-None-Match via [RemoteCache]). Returns [RefreshResult.Updated]
+     * (and rewrites the cache) only when the payload actually changed,
+     * so callers re-render solely on real changes. Call on Dispatchers.IO.
      */
-    fun refresh(ctx: Context): RefreshResult<CompData> {
-        val text = try {
-            val conn = URL("$DATA_URL?t=${System.currentTimeMillis()}").openConnection()
-                as HttpURLConnection
-            conn.setRequestProperty("Cache-Control", "no-store")
-            conn.connectTimeout = 8000
-            conn.readTimeout = 8000
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } catch (e: Exception) {
-            return RefreshResult.Failed
+    fun refresh(ctx: Context): RefreshResult<CompData> =
+        RemoteCache.refresh(ctx, DATA_URL, CACHE_FILE, ETAG_FILE, ::parseCompData) {
+            it.guides.isEmpty()
         }
-        val d = try {
-            parseCompData(text)
-        } catch (e: Exception) {
-            return RefreshResult.Failed
-        }
-        if (d.guides.isEmpty()) return RefreshResult.Failed
-        val f = cacheFile(ctx)
-        val old = try {
-            if (f.exists()) f.readText() else null
-        } catch (e: Exception) {
-            null
-        }
-        if (old == text) return RefreshResult.UpToDate
-        try {
-            f.writeText(text)
-        } catch (e: Exception) {
-            // Cache write is best-effort; the fresh data still applies.
-        }
-        return RefreshResult.Updated(d)
-    }
 }
 
 // ---------- Icon bitmaps from assets, with a small memory cache ----------
 
 object IconCache {
-    private val cache = HashMap<String, Bitmap?>()
+    // Bounded LRU sized in KB from the app's memory class, capped so
+    // the overlay process stays lean: 1/16 of max memory, 4–16 MB.
+    private val maxKb = ((Runtime.getRuntime().maxMemory() / 1024L) / 16L)
+        .toInt().coerceIn(4096, 16384)
 
-    fun peek(path: String): Bitmap? = cache[path]
+    private val cache = object : LruCache<String, Bitmap>(maxKb) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+
+    // Paths known not to exist in assets — never retried on disk.
+    private val missing: MutableSet<String> =
+        Collections.synchronizedSet(HashSet<String>())
+
+    fun peek(path: String): Bitmap? = cache.get(path)
 
     fun load(ctx: Context, path: String): Bitmap? {
-        if (cache.containsKey(path)) return cache[path]
+        cache.get(path)?.let { return it }
+        if (missing.contains(path)) return null
         val bmp = try {
             ctx.assets.open(path).use { BitmapFactory.decodeStream(it) }
         } catch (e: Exception) {
             null
         }
-        cache[path] = bmp
+        if (bmp != null) cache.put(path, bmp) else missing.add(path)
         return bmp
     }
 }

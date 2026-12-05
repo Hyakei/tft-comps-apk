@@ -1,0 +1,47 @@
+name: Sync Data
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-data
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Sync comp data (TFT Academy)
+        run: python3 scripts/sync_comps.py
+
+      - name: Sync stats (MetaTFT)
+        run: python3 scripts/sync_stats.py
+
+      - name: Validate data
+        run: python3 scripts/validate_data.py
+
+      - name: Commit and push changes
+        run: |
+          if [ -n "$(git status --porcelain -- data.json stats.json app/src/main/assets)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data.json stats.json app/src/main/assets
+            git commit -m "Auto-sync data (GitHub Actions)"
+            git push
+          else
+            echo "No data changes."
+          fi
