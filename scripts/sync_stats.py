@@ -15,7 +15,7 @@ unit up directly from any board tile.
 import json, urllib.request, sys, os
 from collections import defaultdict
 
-ROOT = '/home/hatch/workspace/tft-comps-apk'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def get(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -41,7 +41,7 @@ print(f'champions {len(champs)}, traits {len(trait_name)}, items(set19) {len(ite
 PCT_KEYS = {'ad', 'ap', 'as', 'crit', 'critDamage', 'damageAmp', 'omnivamp', 'ov'}
 LABELS = {'ad': 'AD', 'ap': 'AP', 'as': 'AS', 'crit': 'Crit', 'hp': 'HP',
           'armor': 'Armor', 'ar': 'Armor', 'mr': 'MR', 'mana': 'Mana', 'manaRegen': 'Mana Regen', 'ov': 'Omnivamp',
-          'critDamage': 'Crit Dmg', 'damageAmp': 'Dmg Amp', 'omnivamp': 'Omnivamp', 'ov': 'Omnivamp'}
+          'critDamage': 'Crit Dmg', 'damageAmp': 'Dmg Amp', 'omnivamp': 'Omnivamp'}
 ORDER = ['ad', 'ap', 'as', 'crit', 'critDamage', 'hp', 'armor', 'ar', 'mr', 'mana', 'manaRegen', 'damageAmp', 'omnivamp', 'ov']
 
 def bonus_text(api):

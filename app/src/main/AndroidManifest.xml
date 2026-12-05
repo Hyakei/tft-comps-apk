@@ -33,7 +33,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
         <service
-            android:name=".OverlayService"
+            android:name=".service.OverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property

@@ -1,5 +1,12 @@
 package com.tftcomps.app
 
+import com.tftcomps.app.data.*
+import com.tftcomps.app.service.OverlayService
+import com.tftcomps.app.ui.*
+import com.tftcomps.app.ui.guide.*
+import com.tftcomps.app.ui.stats.*
+import com.tftcomps.app.util.*
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent

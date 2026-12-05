@@ -1,4 +1,4 @@
-package com.tftcomps.app
+package com.tftcomps.app.util
 
 import android.content.Context
 import android.content.Intent

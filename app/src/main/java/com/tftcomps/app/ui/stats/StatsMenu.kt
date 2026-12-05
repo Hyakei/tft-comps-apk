@@ -1,4 +1,7 @@
-package com.tftcomps.app
+package com.tftcomps.app.ui.stats
+
+import com.tftcomps.app.data.*
+import com.tftcomps.app.ui.*
 
 import java.util.Locale
 import androidx.activity.compose.BackHandler

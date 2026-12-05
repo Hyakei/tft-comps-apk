@@ -1,4 +1,8 @@
-package com.tftcomps.app
+package com.tftcomps.app.ui.guide
+
+import com.tftcomps.app.data.*
+import com.tftcomps.app.ui.*
+import com.tftcomps.app.ui.stats.UnitStatsSheet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

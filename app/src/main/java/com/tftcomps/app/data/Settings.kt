@@ -1,4 +1,8 @@
-package com.tftcomps.app
+package com.tftcomps.app.data
+
+import com.tftcomps.app.ui.AccentGold
+import com.tftcomps.app.ui.AppIcons
+import com.tftcomps.app.util.CrashLog
 
 import android.content.Context
 import android.content.Intent

@@ -1,4 +1,6 @@
-package com.tftcomps.app
+package com.tftcomps.app.ui
+
+import com.tftcomps.app.data.*
 
 import android.graphics.Bitmap
 import android.os.Build

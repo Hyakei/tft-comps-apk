@@ -1,4 +1,10 @@
-package com.tftcomps.app
+package com.tftcomps.app.service
+
+import com.tftcomps.app.MainActivity
+import com.tftcomps.app.data.*
+import com.tftcomps.app.ui.*
+import com.tftcomps.app.ui.guide.*
+import com.tftcomps.app.util.CrashLog
 
 import android.app.Notification
 import android.app.NotificationChannel
