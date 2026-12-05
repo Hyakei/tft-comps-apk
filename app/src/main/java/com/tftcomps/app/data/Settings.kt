@@ -59,7 +59,6 @@ object Prefs {
     const val OVERLAY_OPACITY = "overlay_opacity"
     const val HIDE_OVERLAY_IN_APP = "hide_overlay_in_app"
     const val COMPACT_MODE = "compact_mode"
-    const val DEFAULT_STATS_TAB = "default_stats_tab"
 
     private fun sp(ctx: Context) =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -92,18 +91,6 @@ object Prefs {
 
     fun setOverlayOpacity(ctx: Context, value: Float) {
         sp(ctx).edit().putFloat(OVERLAY_OPACITY, value.coerceIn(0.7f, 1.0f)).apply()
-    }
-
-    /** Stats screen tab to open on: 0 Champions, 1 Items, 2 Traits. */
-    fun defaultStatsTab(ctx: Context): Int =
-        try {
-            sp(ctx).getInt(DEFAULT_STATS_TAB, 0)
-        } catch (e: ClassCastException) {
-            0
-        }.coerceIn(0, 2)
-
-    fun setDefaultStatsTab(ctx: Context, value: Int) {
-        sp(ctx).edit().putInt(DEFAULT_STATS_TAB, value.coerceIn(0, 2)).apply()
     }
 }
 
@@ -233,45 +220,6 @@ private fun SettingSlider(
 }
 
 @Composable
-private fun SettingSelector(
-    title: String, desc: String, options: List<String>,
-    selected: Int, onSelect: (Int) -> Unit
-) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Text(title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-        Text(
-            desc, fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 3.dp)
-        )
-        Spacer(Modifier.height(9.dp))
-        Row(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { i, label ->
-                val on = selected == i
-                Box(
-                    Modifier.weight(1f)
-                        .padding(end = if (i < options.lastIndex) 6.dp else 0.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (on) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                        .clickable { onSelect(i) }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
-                        color = if (on) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AboutLink(icon: ImageVector, label: String, note: String?, url: String) {
     val ctx = LocalContext.current
     Row(
@@ -324,7 +272,6 @@ fun SettingsScreen(
     var autoSync by remember { mutableStateOf(Prefs.autoSync(ctx)) }
     var hideInApp by remember { mutableStateOf(Prefs.hideOverlayInApp(ctx)) }
     var opacity by remember { mutableStateOf(Prefs.overlayOpacity(ctx)) }
-    var defaultTab by remember { mutableStateOf(Prefs.defaultStatsTab(ctx)) }
     var crashShown by remember { mutableStateOf<String?>(null) }
 
     val ct = crashShown
@@ -443,16 +390,6 @@ fun SettingsScreen(
                 "Tighter row spacing in the comp list, stats tables, and floating panel",
                 compact
             ) { onCompactChange(it) }
-            CardDivider()
-            SettingSelector(
-                "Default stats tab",
-                "Which tab the Stats screen opens on",
-                listOf("Champions", "Items", "Traits"),
-                defaultTab
-            ) {
-                defaultTab = it
-                Prefs.setDefaultStatsTab(ctx, it)
-            }
         }
 
         SettingsCard("Data & Updates") {
