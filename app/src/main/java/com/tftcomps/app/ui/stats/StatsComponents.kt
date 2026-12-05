@@ -39,3 +39,8 @@ internal fun EmptyNote(text: String) {
         )
     }
 }
+
+internal data class TraitRow(
+    val api: String, val label: String,
+    val avg: Double, val win: Double, val pick: Double, val games: Int
+)

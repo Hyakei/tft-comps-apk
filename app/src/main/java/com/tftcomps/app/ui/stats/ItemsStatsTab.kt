@@ -191,12 +191,6 @@ internal fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
         }
     }
 }
-
-private data class TraitRow(
-    val api: String, val label: String,
-    val avg: Double, val win: Double, val pick: Double, val games: Int
-)
-
 @Composable
 fun ItemStatsSheet(
     item: ItemStat, stats: StatsData, onClose: () -> Unit,
