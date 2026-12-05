@@ -6,13 +6,11 @@ import com.tftcomps.app.ui.*
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -38,7 +36,7 @@ internal fun BodySections(body: String) {
             if (isHead) {
                 SectionTitle(text)
             } else {
-                Text(text, fontSize = 14.sp, lineHeight = 21.sp, color = Color(0xFFDDE2EC), modifier = Modifier.padding(bottom = 6.dp))
+                Text(text, fontSize = 14.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
     }

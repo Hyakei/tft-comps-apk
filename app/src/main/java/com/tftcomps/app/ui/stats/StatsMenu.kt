@@ -60,13 +60,13 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(34.dp).clip(CircleShape)
+                    Modifier.size(40.dp).clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable { onBack() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        AppIcons.Back, "Back", Modifier.size(17.dp),
+                        AppIcons.Back, "Back", Modifier.size(19.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -96,7 +96,7 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                                 else MaterialTheme.colorScheme.surfaceVariant
                             )
                             .clickable { tab = i }
-                            .padding(vertical = 7.dp),
+                            .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

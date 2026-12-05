@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,8 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,20 +44,26 @@ internal fun FlowTiles(
     size: androidx.compose.ui.unit.Dp,
     onUnit: ((UnitEntry) -> Unit)? = null
 ) {
-    // Simple wrapping flow: chunk by available width using rows of 5.
-    Column {
-        units.chunked(5).forEach { rowUnits ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                Spacer(Modifier.weight(1f))
-                rowUnits.forEach { e ->
-                    if (onUnit != null) {
-                        Box(Modifier.clickable { onUnit(e) }) { UnitTile(e, size) }
-                    } else {
-                        UnitTile(e, size)
+    // Width-aware flow: as many tiles per row as fit (max 5), so the
+    // rows reflow to 4/3/2 per row when the overlay panel is resized
+    // narrow instead of clipping at the edges.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 6.dp
+        val cols = ((maxWidth + gap) / (size + gap)).toInt().coerceIn(1, 5)
+        Column {
+            units.chunked(cols).forEach { rowUnits ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                    Spacer(Modifier.weight(1f))
+                    rowUnits.forEach { e ->
+                        if (onUnit != null) {
+                            Box(Modifier.clickable { onUnit(e) }) { UnitTile(e, size) }
+                        } else {
+                            UnitTile(e, size)
+                        }
+                        Spacer(Modifier.width(6.dp))
                     }
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.weight(1f))
                 }
-                Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -95,22 +100,22 @@ fun MiniBar(
             }
             Spacer(Modifier.weight(1f))
             MiniButton(onClick = onExpand) {
-                Icon(AppIcons.Expand, null, Modifier.size(14.dp))
+                Icon(AppIcons.Expand, "Expand guide", Modifier.size(14.dp))
             }
             val tc = guide?.teamcode
             if (tc != null) {
                 MiniButton(onClick = { onCopy(tc) }) {
-                    Icon(AppIcons.Copy, null, Modifier.size(13.dp))
+                    Icon(AppIcons.Copy, "Copy team code", Modifier.size(13.dp))
                 }
             }
             MiniButton(onClick = onList) {
-                Icon(Icons.Filled.List, null, Modifier.size(15.dp))
+                Icon(Icons.Filled.List, "Comp list", Modifier.size(15.dp))
             }
             MiniButton(onClick = onDock) {
-                Icon(AppIcons.Minus, null, Modifier.size(14.dp))
+                Icon(AppIcons.Minus, "Dock panel", Modifier.size(14.dp))
             }
             MiniButton(onClick = onStop) {
-                Icon(Icons.Filled.Close, null, Modifier.size(14.dp))
+                Icon(Icons.Filled.Close, "Close panel", Modifier.size(14.dp))
             }
         }
         if (guide != null && guide.board.isNotEmpty()) {
@@ -149,10 +154,17 @@ fun MiniBar(
 
 @Composable
 private fun MiniButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    // 38dp hit area around the 28dp visual circle — the mini bar is
+    // used mid-game, where missed taps are costly.
     Box(
-        Modifier.padding(start = 5.dp).size(28.dp).clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+        Modifier.padding(start = 2.dp).size(38.dp)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
-    ) { content() }
+    ) {
+        Box(
+            Modifier.size(28.dp).clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) { content() }
+    }
 }

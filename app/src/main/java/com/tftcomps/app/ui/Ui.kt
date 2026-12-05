@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -268,7 +267,7 @@ fun TraitChip(api: String, name: String, count: Int) {
     ) {
         AssetImage(traitPath(api), Modifier.size(15.dp).clip(CircleShape))
         Spacer(Modifier.width(4.dp))
-        Text(name, fontSize = 11.sp, color = Color(0xFFC6CCDC))
+        Text(name, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(3.dp))
         Text(count.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Gold)
     }
@@ -280,7 +279,9 @@ fun XBadge(letter: String) {
     Box(
         Modifier.size(17.dp).clip(CircleShape)
             .background(TIER_COLORS[letter] ?: Color.Gray)
-            .border(1.5.dp, Color(0xFF111318), CircleShape),
+            // Cutout ring in the theme background so the badge blends
+            // with whatever surface/Monet color sits behind the hex.
+            .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -350,11 +351,28 @@ fun CompList(
                 )
             }
         }
+        val anyShown = data.tiers.any { (_, comps) ->
+            q.isEmpty() || comps.any { it.first.lowercase().contains(q) }
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize()
                 .padding(horizontal = if (overlay) 10.dp else 14.dp)
         ) {
+            if (!anyShown) {
+                item(key = "empty") {
+                    Box(
+                        Modifier.fillMaxWidth().padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "No comps match",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             for ((tier, comps) in data.tiers) {
                 val shown = if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) }
                 if (shown.isEmpty()) continue

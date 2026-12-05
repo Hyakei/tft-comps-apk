@@ -8,18 +8,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,8 +85,21 @@ internal fun OverlayContent(
     val cur = current
     when {
         d == null -> Box(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-        )
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(
+                    Modifier.size(28.dp),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Loading comps…", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         guideOpen && cur != null -> GuideScreen(
             d, cur.first, cur.second, cur.third,
             onOpenComp = { n, t, s -> onCurrentChange(Triple(n, t, s)) },
@@ -106,24 +124,35 @@ internal fun OverlayContent(
             overlay = true,
             listState = overlayListState,
             header = {
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 2.dp)) {
                     Spacer(Modifier.weight(1f))
+                    // 38dp hit areas, 30dp visual circles.
                     Box(
-                        Modifier.size(30.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                        Modifier.size(38.dp)
                             .clickable { onDock() },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(AppIcons.Minus, null, Modifier.size(16.dp))
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Minus, "Dock panel", Modifier.size(16.dp))
+                        }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(4.dp))
                     Box(
-                        Modifier.size(30.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                        Modifier.size(38.dp)
                             .clickable { onStop() },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Close, null, Modifier.size(16.dp))
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Close, "Close panel", Modifier.size(16.dp))
+                        }
                     }
                 }
             }

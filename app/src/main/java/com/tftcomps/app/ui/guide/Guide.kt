@@ -2,13 +2,17 @@ package com.tftcomps.app.ui.guide
 
 import com.tftcomps.app.data.*
 import com.tftcomps.app.ui.*
+import com.tftcomps.app.ui.stats.ItemStatsSheet
 import com.tftcomps.app.ui.stats.UnitStatsSheet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +22,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +51,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 
 // ---------- Guide screen (main app + expanded overlay share this) ----------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GuideScreen(
     data: CompData,
@@ -61,14 +68,18 @@ fun GuideScreen(
 ) {
     val guide = data.guides[slug]
     var drawerUnit by remember { mutableStateOf<UnitEntry?>(null) }
+    var itemSheet by remember { mutableStateOf<ItemStat?>(null) }
+    var itemNameNote by remember { mutableStateOf<String?>(null) }
     val openUnit: (UnitEntry) -> Unit = { u ->
         if (stats?.units?.containsKey(u.icon) == true) drawerUnit = u
     }
-    // Back closes the stats drawer first instead of leaving the guide.
-    // Only where a back dispatcher exists (the main activity) — the
-    // overlay window provides none, so it is skipped there.
+    // Back closes an open sheet/drawer first instead of leaving the
+    // guide. Only where a back dispatcher exists (the main activity) —
+    // the overlay window provides none, so it is skipped there.
     if (LocalOnBackPressedDispatcherOwner.current != null) {
-        BackHandler(enabled = drawerUnit != null) { drawerUnit = null }
+        BackHandler(enabled = itemSheet != null || drawerUnit != null) {
+            if (itemSheet != null) itemSheet = null else drawerUnit = null
+        }
     }
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -208,21 +219,28 @@ fun GuideScreen(
                         Box(
                             Modifier.padding(top = 16.dp, start = 2.dp, end = 2.dp)
                                 .size(20.dp).clip(CircleShape)
-                                .background(Color(0xFF3A3F4D)),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("+", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(
+                                "+", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
                     Box {
                         UnitTile(e, 52.dp)
                         Box(
                             Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp)
-                                .clip(CircleShape).background(Color(0xFF3A3F4D))
-                                .border(1.dp, Color(0xFF4A5064), CircleShape)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                         ) {
-                            Text("Lv ${e.level}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(
+                                "Lv ${e.level}", fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
                 }
@@ -241,21 +259,51 @@ fun GuideScreen(
             FlowTiles(guide.early, 58.dp, onUnit = openUnit)
         }
 
-        // Item priority
+        // Item priority — icons are tappable: with stats loaded, a tap
+        // opens the item's stats sheet; otherwise the item's name is
+        // shown under the row so unfamiliar items can be identified.
         if (guide.iprio.isNotEmpty()) {
             SectionTitle("Item Priority")
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Spacer(Modifier.weight(1f))
                 guide.iprio.forEachIndexed { i, api ->
                     if (i > 0) {
-                        Text("›", fontSize = 15.sp, color = Color(0xFF8A90A0), modifier = Modifier.padding(horizontal = 5.dp))
+                        Text(
+                            "›", fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
                     }
-                    AssetImage(itemPath(api), Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
+                    val found = stats?.items?.firstOrNull { it.api == api }
+                    Box(
+                        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                if (found != null) {
+                                    itemSheet = found
+                                    itemNameNote = null
+                                } else {
+                                    itemNameNote = prettifyItemApi(api)
+                                }
+                            }
+                            .semantics {
+                                contentDescription = found?.name ?: prettifyItemApi(api)
+                            }
+                    ) {
+                        AssetImage(itemPath(api), Modifier.fillMaxSize())
+                    }
                 }
-                Spacer(Modifier.weight(1f))
+            }
+            val note = itemNameNote
+            if (note != null) {
+                Text(
+                    note, fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
             }
         }
 
@@ -283,39 +331,55 @@ fun GuideScreen(
         Spacer(Modifier.height(28.dp))
     }
     if (onBack != null) {
+        // 38dp hit area, 32dp visual circle.
         Box(
-            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp)
-                .size(30.dp).clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+            Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 8.dp)
+                .size(38.dp)
                 .clickable { onBack() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(AppIcons.Back, null, Modifier.size(18.dp))
+            Box(
+                Modifier.size(32.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(AppIcons.Back, "Back", Modifier.size(18.dp))
+            }
         }
     }
     if (onDock != null || onStop != null) {
-        Row(Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 10.dp)) {
+        Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 8.dp)) {
             if (onDock != null) {
                 Box(
-                    Modifier.size(30.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                    Modifier.size(38.dp)
                         .clickable { onDock() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(AppIcons.Minus, null, Modifier.size(16.dp))
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(AppIcons.Minus, "Dock panel", Modifier.size(16.dp))
+                    }
                 }
             }
             if (onDock != null && onStop != null) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(4.dp))
             }
             if (onStop != null) {
                 Box(
-                    Modifier.size(30.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                    Modifier.size(38.dp)
                         .clickable { onStop() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Close, null, Modifier.size(16.dp))
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Close, "Close panel", Modifier.size(16.dp))
+                    }
                 }
             }
         }
@@ -325,7 +389,27 @@ fun GuideScreen(
     if (du != null && duStats != null && stats != null) {
         UnitStatsSheet(du, duStats, stats.patch) { drawerUnit = null }
     }
+    val ish = itemSheet
+    if (ish != null && stats != null) {
+        ItemStatsSheet(ish, stats, onClose = { itemSheet = null }) { entry, _ ->
+            itemSheet = null
+            drawerUnit = entry
+        }
     }
+    }
+}
+
+/** Fallback display name for an item api name (used when stats data
+ *  has no entry for it): strips the set prefix/suffix and splits
+ *  camelCase, e.g. DA_BFSword19 -> "BF Sword". */
+private fun prettifyItemApi(api: String): String {
+    var s = api.removePrefix("DA_")
+    if (s.length > 2 && s[s.length - 2].isDigit() && s.last().isDigit()) {
+        s = s.dropLast(2)
+    }
+    val spaced = s.replace("_", " ")
+        .replace(Regex("(?<=[a-z])(?=[A-Z])"), " ")
+    return spaced.replaceFirstChar { it.uppercase() }
 }
 
 @Composable
