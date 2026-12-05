@@ -12,7 +12,7 @@ Output: stats.json at repo root + app/src/main/assets/stats.json (identical).
 Units are keyed by the app's local unit icon filename so the app can look a
 unit up directly from any board tile.
 """
-import json, urllib.request, sys, os
+import json, re, urllib.request, sys, os
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -67,6 +67,25 @@ def item_name(api):
     n = api.replace('DA_Item_', '').replace('DA_', '').replace('_', ' ')
     n = ''.join(' ' + c if c.isupper() else c for c in n)
     return ' '.join(n.split())
+
+def item_recipe(api):
+    """Component apiNames for craftable items (PocketBase `composition`)."""
+    rec = item_info.get(api)
+    if not rec:
+        return []
+    return [c for c in (rec.get('composition') or []) if isinstance(c, str) and c]
+
+def item_desc(api):
+    """Plain-text effect description (PocketBase `description`). The
+    source text is already clean prose; strip any stray HTML tags and
+    collapse blank-line runs defensively."""
+    rec = item_info.get(api)
+    if not rec:
+        return ''
+    d = (rec.get('description') or '').strip()
+    d = re.sub(r'<[^>]+>', '', d)
+    d = re.sub(r'\n{3,}', '\n\n', d)
+    return d.strip()
 
 # ---------- MetaTFT performance (Platinum+) ----------
 dist = json.loads(get('https://api-hc.metatft.com/tft-stat-api/units_distribution'
@@ -272,6 +291,36 @@ for unit, rows in pairs.items():
         item_delta_sum[r['itemName']] += (r['place'] / r['count'] - uavg) * r['count']
         item_delta_n[r['itemName']] += r['count']
 
+# Best Item Holders per item, from ALL unit x item pairs — the pool
+# MetaTFT's item page ranks its holders from. (Deriving holders from
+# the per-unit top-6 lists instead buried strong pairs whose item
+# never cracked that unit's scored top 6.) Ranked by place change vs
+# the unit's overall average, best first, play rate as tiebreak. The
+# 100-pair floor keeps noisy low-sample outliers out; the per-unit
+# lists above keep their looser 20-pair floor because MetaTFT's score
+# formula ranks those. Only units the app has stats for are included,
+# so the sheet can open their drawer.
+api_icon = {u['api']: icon for icon, u in units_out.items()}
+holders_by_item = defaultdict(list)
+for unit, rows in pairs.items():
+    icon = api_icon.get(unit)
+    tot = unit_tot.get(unit)
+    if not icon or not tot:
+        continue
+    uavg = tot['place'] / tot['count']
+    for r in rows:
+        if r['count'] < 100 or r['itemName'] == 'TFT_Emblem_CHANGEME':
+            continue
+        avg = r['place'] / r['count']
+        holders_by_item[r['itemName']].append({
+            'unit': icon,
+            'delta': round(avg - uavg, 2),
+            'play': round(r['count'] / tot['count'] * 100, 1),
+            'avg': round(avg, 2),
+        })
+for lst in holders_by_item.values():
+    lst.sort(key=lambda h: (h['delta'], -h['play']))
+
 def item_type(api):
     if '_Emblem' in api:
         return 'emblem'
@@ -295,7 +344,7 @@ for r in items_feed['results']:
         continue
     if not ensure_item_icon(api):
         continue
-    items_out.append({
+    entry = {
         'api': api, 'name': item_name(api), 'bonus': bonus_text(api),
         'avg': round(sum((i + 1) * pl[i] for i in range(8)) / n, 2),
         'top4': round(sum(pl[:4]) / n * 100, 1),
@@ -305,7 +354,18 @@ for r in items_feed['results']:
         'delta': round(item_delta_sum[api] / item_delta_n[api], 2)
                  if item_delta_n.get(api) else None,
         'type': item_type(api),
-    })
+    }
+    # Optional fields, omitted when empty to keep stats.json compact.
+    recipe = [c for c in item_recipe(api) if ensure_item_icon(c)]
+    if len(recipe) >= 2:
+        entry['recipe'] = recipe
+    desc = item_desc(api)
+    if desc:
+        entry['desc'] = desc
+    holders = holders_by_item.get(api, [])[:8]
+    if holders:
+        entry['holders'] = holders
+    items_out.append(entry)
 items_out.sort(key=lambda r: -r['games'])
 print(f'global items: {len(items_out)}', file=sys.stderr)
 

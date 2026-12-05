@@ -34,10 +34,24 @@ data class UnitStats(
     val items: List<UnitItemStat>, val builds: List<UnitBuild>
 )
 
+/** One Best Item Holders row: a unit (by icon file) that performs
+ *  well with an item, ranked by place change vs the unit's average. */
+data class ItemHolder(
+    val unit: String, val delta: Double, val play: Double, val avg: Double
+)
+
 data class ItemStat(
     val api: String, val name: String, val bonus: String,
     val avg: Double, val top4: Double, val win: Double, val games: Int,
-    val pick: Double = 0.0, val delta: Double? = null, val type: String = "regular"
+    val pick: Double = 0.0, val delta: Double? = null, val type: String = "regular",
+    /** Component item apiNames for craftable items; empty otherwise. */
+    val recipe: List<String> = emptyList(),
+    /** Plain-text effect description; empty when the source has none. */
+    val desc: String = "",
+    /** Precomputed Best Item Holders (MetaTFT-aligned); empty in
+     *  older cached stats.json — the sheet falls back to deriving
+     *  holders from the per-unit best-items lists. */
+    val holders: List<ItemHolder> = emptyList()
 )
 
 data class TraitStat(
@@ -124,13 +138,32 @@ fun parseStats(text: String): StatsData {
     if (ij2 != null) {
         for (i in 0 until ij2.length()) {
             val it = ij2.getJSONObject(i)
+            val recipe = mutableListOf<String>()
+            val rj = it.optJSONArray("recipe")
+            if (rj != null) {
+                for (j in 0 until rj.length()) recipe.add(rj.getString(j))
+            }
+            val holders = mutableListOf<ItemHolder>()
+            val hj = it.optJSONArray("holders")
+            if (hj != null) {
+                for (j in 0 until hj.length()) {
+                    val h = hj.getJSONObject(j)
+                    holders.add(ItemHolder(
+                        h.getString("unit"), h.getDouble("delta"),
+                        h.getDouble("play"), h.getDouble("avg")
+                    ))
+                }
+            }
             itemStats.add(ItemStat(
                 it.getString("api"), it.getString("name"), it.optString("bonus"),
                 it.getDouble("avg"), it.getDouble("top4"), it.getDouble("win"),
                 it.getInt("games"),
                 pick = it.optDouble("pick"),
                 delta = if (it.isNull("delta")) null else it.getDouble("delta"),
-                type = it.optString("type", "regular")
+                type = it.optString("type", "regular"),
+                recipe = recipe,
+                desc = it.optString("desc"),
+                holders = holders
             ))
         }
     }

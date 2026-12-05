@@ -209,10 +209,24 @@ fun ItemStatsSheet(
     onOpenUnit: (UnitEntry, UnitStats) -> Unit
 ) {
     val bestUnits = remember(item, stats) {
-        stats.units.entries.flatMap { (icon, u) ->
-            u.items.filter { it.api == item.api }
-                .map { Triple(icon, u, it) }
-        }.sortedWith(compareBy({ it.third.delta }, { -it.third.play }))
+        if (item.holders.isNotEmpty()) {
+            // Precomputed by the sync from ALL unit×item pairs
+            // (MetaTFT's item-page pool), ranked by place change.
+            item.holders.mapNotNull { h ->
+                val u = stats.units[h.unit] ?: return@mapNotNull null
+                Triple(
+                    h.unit, u,
+                    UnitItemStat(item.api, item.name, item.bonus, h.avg, h.delta, h.play)
+                )
+            }
+        } else {
+            // Older cached stats.json: derive from the per-unit
+            // best-items lists, as before.
+            stats.units.entries.flatMap { (icon, u) ->
+                u.items.filter { it.api == item.api }
+                    .map { Triple(icon, u, it) }
+            }.sortedWith(compareBy({ it.third.delta }, { -it.third.play }))
+        }
     }
     StatsSheetScaffold(onClose = onClose) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -252,6 +266,49 @@ fun ItemStatsSheet(
                         }
                     }
                     SheetCloseButton(onClose)
+                }
+                if (item.recipe.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "RECIPE", fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 10.dp)
+                        )
+                        item.recipe.forEachIndexed { i, comp ->
+                            if (i > 0) {
+                                Text(
+                                    "+", fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 5.dp)
+                                )
+                            }
+                            Box(
+                                Modifier.size(30.dp).clip(RoundedHexShape)
+                                    .background(Color(0xFF7E22CE)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AssetImage(
+                                    itemPath(comp),
+                                    Modifier.fillMaxSize(0.80f).clip(RoundedHexShape)
+                                )
+                            }
+                        }
+                    }
+                }
+                if (item.desc.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            item.desc, fontSize = 12.5.sp, lineHeight = 17.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Column(
