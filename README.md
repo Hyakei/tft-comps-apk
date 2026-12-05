@@ -1,44 +1,85 @@
 # TFT Comps — Android App
 
-Unofficial companion app for Teamfight Tactics **Set 19 (Patch 19.1b)**.
-Comp guides from [TFT Academy](https://tftacademy.com/tierlist/comps), stats from [MetaTFT](https://www.metatft.com), unlock conditions from [Mobalytics](https://mobalytics.gg/tft/unlocks).
-
-## Download
-
-**[Download TFT_COMPS.APK](https://github.com/Hyakei/tft-comps-apk/releases/download/TFT_TESTING_37/TFT_COMPS.APK)** — from the [latest release](https://github.com/Hyakei/tft-comps-apk/releases/tag/TFT_TESTING_37).
-
-Install it on Android (min Android 7.0). If Play Protect blocks the install, tap **"Install anyway"** — the app is self-signed, which is why Google doesn't recognise it.
-
-## Screenshot
+Unofficial companion app for Teamfight Tactics **Set 19 (Patch 19.1b)**.  
+Comp guides from [TFT Academy](https://tftacademy.com/tierlist/comps), stats from [MetaTFT](https://www.metatft.com), and unlock conditions from [Mobalytics](https://mobalytics.gg/tft/unlocks).
 
 <img src="docs/screenshot-tier-list.jpg" width="320" alt="TFT Comps — Set 19 tier list with comp cards">
 
+## Download & Install
+
+Download the APK from the **[Latest Release](https://github.com/Hyakei/tft-comps-apk/releases/latest)**.
+
+- Requires **Android 7.0 (API 24)** or higher.
+- If Play Protect warns about an unrecognized developer, tap **"Install anyway"** — the APK is self-signed.
+- **Upgrading across the signing key migration:** If you installed an older build signed with the previous keystore, uninstall the old app first before installing newer releases. Once on the new key, future builds update in place.
+
 ## Features
 
-- **Tier list** — all comps (S / A / B / C / X), searchable, with play-style chips (Fast 8, 1-Cost Reroll, …), unlock badges, and each carry's items shown right on its hex
-- **Full guides in-app** — team code copy, required augment, unlock list, sub comps, level-up path, early / flex / alt units, item priority, and a positioning board with item fans and optional champion names
-- **Floating overlay** — an edge tab opens a resizable panel over the game: comp list, mini bar, and the full guide, each with its own back / dock / close buttons
-- **Unit stats drawer** — tap any champion on the board: base stats per star level, performance, best builds and best items (MetaTFT, Platinum+)
-- **Stats menu** — Champions, Items and Traits tables in MetaTFT layout, with cost / type filters, an item detail sheet, and search
-- **Material 3** — dark theme with wallpaper (Monet) colors
+- **Tier list** — All comps (S / A / B / C / X), searchable, with play-style chips (`Fast 8`, `1-Cost Reroll`, …), unlock badges, and carry items shown directly on the hex
+- **Full in-app guides** — Team code copy, required augment, unlock list, sub-comps, level-up path, early / flex / alt units, item priority, and a positioning board with item fans and optional champion names
+- **Floating overlay** — Edge tab that opens a resizable panel over the game with the comp list, mini bar, and full guide, each with back / dock / close controls
+- **Unit stats drawer** — Tap any champion on the board for base stats per star level, performance, best builds, and best items (MetaTFT, Platinum+)
+- **Stats menu** — Champions, Items, and Traits tables in a MetaTFT-style layout with cost/type filters, item detail sheets, and search
+- **In-app updater** — Checks GitHub Releases for newer versioned APKs and hands them straight to the Android installer
+- **Material 3** — Dark theme with dynamic wallpaper (Monet) colors
 
-## Data & updates
+## Data & Live Sync
 
-The app works offline with bundled data, and refreshes itself when online:
+The app works offline using bundled assets and refreshes automatically when online:
 
-- On launch it fetches the newest `data.json` (comps) and `stats.json` (unit / item / trait stats) from this repo
-- Both files are **auto-synced every 6 hours** — comps from TFT Academy, stats from MetaTFT — so tier changes and new stats reach the app without a new APK
-- A new APK is only needed for app features, not for data
+- On launch, it checks for updated `data.json` (comps) and `stats.json` (unit / item / trait stats) from the repository root (`raw.githubusercontent.com`) and caches them on disk.
+- Identical fallback copies live in `app/src/main/assets/` for first-launch and offline use.
+- Both files are **auto-synced every 6 hours** (comps from TFT Academy, stats from MetaTFT), so meta shifts reach the app without needing a new APK.
 
-## Build it yourself
+### Sync Scripts
 
-Builds are manual: **Actions** tab → **Build APK** → **Run workflow** → download the `tft-comps-release-apk` artifact when it finishes.
+```bash
+python3 scripts/sync_comps.py      # Sync data.json (root + assets)
+python3 scripts/sync_stats.py      # Sync stats.json (root + assets)
+python3 scripts/validate_data.py   # Validate generated data & icon references
+```
 
-## Tech
+## Build It Yourself
+
+### GitHub Actions (Release APK)
+Trigger the workflow manually: **Actions** → **Build APK** → **Run workflow**, then download the `tft-comps-release-apk` artifact.
+
+Release signing uses GitHub Actions secrets (no keystore is committed to the repo):
+- `KEYSTORE_BASE64` — Base64-encoded PKCS12 keystore
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS`
+- `KEY_PASSWORD`
+
+### Local Build (Debug APK)
+Debug builds work out of the box without any signing secrets:
+
+```bash
+./gradlew assembleDebug
+```
+
+## Project Structure
+
+```text
+├── data.json / stats.json              # Live-sync copies fetched by the app
+├── scripts/                            # Data sync & validation scripts
+└── app/src/main/
+    ├── assets/                         # Offline fallback JSON + WebP icons
+    └── java/com/tftcomps/app/
+        ├── MainActivity.kt             # App entry point
+        ├── data/                       # Data, StatsData, Settings
+        ├── ui/
+        │   ├── Ui.kt, AppIcons.kt      # Shared Compose UI & icons
+        │   ├── guide/                  # Comp guide screen, board, units, traits, tips
+        │   └── stats/                  # Stats menu tabs & unit/item detail sheets
+        ├── service/                    # Floating OverlayService, UI & lifecycle owners
+        └── util/                       # GitHubUpdater, CrashLog
+```
+
+## Tech Stack
 
 - Native Android: **Kotlin + Jetpack Compose**, Material 3, no WebView
 - Package: `com.tftcomps.app` — Min SDK 24, Target/Compile SDK 34, JDK 17, AGP 8.5.2, Gradle 8.7
-- Release builds are signed with a fixed keystore, so every build updates in place
+- Release APKs are signed via CI secrets so updates install cleanly in place
 
 ## Disclaimer
 
