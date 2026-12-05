@@ -294,12 +294,31 @@ for unit, rows in pairs.items():
 # Best Item Holders per item, from ALL unit x item pairs — the pool
 # MetaTFT's item page ranks its holders from. (Deriving holders from
 # the per-unit top-6 lists instead buried strong pairs whose item
-# never cracked that unit's scored top 6.) Ranked by place change vs
-# the unit's overall average, best first, play rate as tiebreak. The
-# 100-pair floor keeps noisy low-sample outliers out; the per-unit
-# lists above keep their looser 20-pair floor because MetaTFT's score
-# formula ranks those. Only units the app has stats for are included,
-# so the sheet can open their drawer.
+# never cracked that unit's scored top 6.)
+#
+# NOTE: there is NO Platinum+ pairs feed. tft-stat-api has no
+# unit_items/item_units endpoint (404), and comps-api/unit_items
+# silently ignores the rank parameter (identical counts with and
+# without it) — so pairs are the full ranked pool, while the item's
+# headline stats above are Platinum+. MetaTFT's item page computes
+# its holders on a filtered backend sample (its displayed play
+# rates prove a different denominator: Ahri x Radiant Blue Buff
+# shows 1.1% there vs 0.58% of her full-pool boards), so an exact
+# replica is impossible from the public feed — but its Tier column
+# shows holders are NOT ranked by raw place change: high-frequency
+# units lead even with a weaker delta, and near-0% play-rate units
+# sink despite a gaudy delta. So holders are ranked with the same
+# weighted score the per-unit best-items lists use — place change
+# balanced by play rate (s) and the unit's share of the item's
+# total usage (ipick) — plus two floors: 100+ pairs, and the pair
+# must account for 1.5%+ of the item's total usage. (A floor on
+# play-rate-per-unit does NOT work: on rare items even the top
+# holders sit under 0.3%, because the denominator is the unit's
+# total boards. The item-usage share is the discriminating floor —
+# e.g. on Radiant Blue Buff it keeps Renata/Zeri/Ahri/Aurora/
+# Seraphine at 3%+ while cutting Senna 1.11%, Teemo 0.84% and
+# Annie 1.22%.) Only units the app has stats for are included, so
+# the sheet can open their drawer.
 api_icon = {u['api']: icon for icon, u in units_out.items()}
 holders_by_item = defaultdict(list)
 for unit, rows in pairs.items():
@@ -311,15 +330,25 @@ for unit, rows in pairs.items():
     for r in rows:
         if r['count'] < 100 or r['itemName'] == 'TFT_Emblem_CHANGEME':
             continue
+        ipick = r['count'] / max(1, item_tot[r['itemName']])
+        if ipick < 0.015:
+            continue
+        upick = r['count'] / tot['count']
         avg = r['place'] / r['count']
+        delta = avg - uavg
+        s = 1.0 if upick >= 0.08 else (upick / 0.08) ** 0.5
+        score = -(delta - 0.5) * 0.7 * s * ipick ** 0.1
         holders_by_item[r['itemName']].append({
             'unit': icon,
-            'delta': round(avg - uavg, 2),
-            'play': round(r['count'] / tot['count'] * 100, 1),
+            'delta': round(delta, 2),
+            'play': round(upick * 100, 1),
             'avg': round(avg, 2),
+            '_score': score,
         })
 for lst in holders_by_item.values():
-    lst.sort(key=lambda h: (h['delta'], -h['play']))
+    lst.sort(key=lambda h: -h['_score'])
+    for h in lst:
+        del h['_score']
 
 def item_type(api):
     if '_Emblem' in api:
