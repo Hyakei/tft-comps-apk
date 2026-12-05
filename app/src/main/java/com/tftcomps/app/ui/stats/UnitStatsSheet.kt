@@ -72,40 +72,51 @@ fun UnitStatsSheet(entry: UnitEntry, stats: UnitStats, patch: String, onClose: (
                 Modifier.verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                // Header
+                // Header. The name/badges group is the row's only
+                // weighted child, so it spans all the space up to the
+                // close button; inside it the name takes whatever the
+                // unweighted badges leave (fill = false) and only
+                // ellipsizes when it truly runs out of room. (Before,
+                // a second weighted Spacer after the badges split the
+                // free space in half and names like "Baron Nashor"
+                // truncated into the empty half.)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HexUnit(unitPath(entry.icon), stats.cost, 52.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        stats.name, fontSize = 21.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        Modifier.size(24.dp).clip(CircleShape)
-                            .background(Color(0xFFEAB308)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            stats.cost.toString(), fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold, color = Color(0xFF111111)
+                            stats.name, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
-                    }
-                    if (stats.tier != null) {
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(8.dp))
                         Box(
-                            Modifier.clip(RoundedCornerShape(7.dp))
-                                .background(unitTierColor(stats.tier))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                            Modifier.size(24.dp).clip(CircleShape)
+                                .background(Color(0xFFEAB308)),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "TIER ${stats.tier}", fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold, color = Color(0xFF14161C)
+                                stats.cost.toString(), fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold, color = Color(0xFF111111)
                             )
                         }
+                        if (stats.tier != null) {
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                Modifier.clip(RoundedCornerShape(7.dp))
+                                    .background(unitTierColor(stats.tier))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    "TIER ${stats.tier}", fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold, color = Color(0xFF14161C)
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
                     SheetCloseButton(onClose)
                 }
                 // Traits — flow so they wrap instead of clipping when narrow

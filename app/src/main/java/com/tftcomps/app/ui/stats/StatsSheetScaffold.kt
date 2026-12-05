@@ -108,15 +108,22 @@ internal fun StatsSheetScaffold(
     }
 }
 
-/** Shared sheet close button: 38dp hit area, 30dp visual circle. */
+/**
+ * Shared sheet close button: 38dp hit area with the 32dp visual circle
+ * aligned to the END of the hit box, so the circle sits flush with the
+ * sheet's right content edge (a centered circle would leave it inset
+ * by half the hit-area slack, misaligned with the cards below).
+ * The glyph is the Material Close vector icon, centered by the Icon
+ * composable — no font padding can shift it.
+ */
 @Composable
 internal fun SheetCloseButton(onClose: () -> Unit) {
     Box(
         Modifier.size(38.dp).clickable { onClose() },
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.CenterEnd
     ) {
         Box(
-            Modifier.size(30.dp).clip(CircleShape)
+            Modifier.size(32.dp).clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {

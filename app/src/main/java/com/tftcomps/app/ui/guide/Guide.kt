@@ -331,12 +331,13 @@ fun GuideScreen(
         Spacer(Modifier.height(28.dp))
     }
     if (onBack != null) {
-        // 38dp hit area, 32dp visual circle.
+        // 38dp hit area, 32dp visual circle aligned to the start edge
+        // so it sits flush instead of floating inset in the hit box.
         Box(
             Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 8.dp)
                 .size(38.dp)
                 .clickable { onBack() },
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.CenterStart
         ) {
             Box(
                 Modifier.size(32.dp).clip(CircleShape)
@@ -353,7 +354,7 @@ fun GuideScreen(
                 Box(
                     Modifier.size(38.dp)
                         .clickable { onDock() },
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.CenterEnd
                 ) {
                     Box(
                         Modifier.size(32.dp).clip(CircleShape)
@@ -371,7 +372,7 @@ fun GuideScreen(
                 Box(
                     Modifier.size(38.dp)
                         .clickable { onStop() },
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.CenterEnd
                 ) {
                     Box(
                         Modifier.size(32.dp).clip(CircleShape)

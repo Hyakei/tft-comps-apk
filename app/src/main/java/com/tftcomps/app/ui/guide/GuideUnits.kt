@@ -155,11 +155,13 @@ fun MiniBar(
 @Composable
 private fun MiniButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     // 38dp hit area around the 28dp visual circle — the mini bar is
-    // used mid-game, where missed taps are costly.
+    // used mid-game, where missed taps are costly. The circle aligns
+    // to the end of its hit box so the last button sits flush with
+    // the bar's right edge (and spacing stays uniform across the row).
     Box(
         Modifier.padding(start = 2.dp).size(38.dp)
             .clickable { onClick() },
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.CenterEnd
     ) {
         Box(
             Modifier.size(28.dp).clip(CircleShape)

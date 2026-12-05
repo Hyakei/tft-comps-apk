@@ -126,11 +126,12 @@ internal fun OverlayContent(
             header = {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 2.dp)) {
                     Spacer(Modifier.weight(1f))
-                    // 38dp hit areas, 30dp visual circles.
+                    // 38dp hit areas, 30dp visual circles aligned to
+                    // the end edge so they sit flush, not inset.
                     Box(
                         Modifier.size(38.dp)
                             .clickable { onDock() },
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.CenterEnd
                     ) {
                         Box(
                             Modifier.size(30.dp).clip(CircleShape)
@@ -144,7 +145,7 @@ internal fun OverlayContent(
                     Box(
                         Modifier.size(38.dp)
                             .clickable { onStop() },
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.CenterEnd
                     ) {
                         Box(
                             Modifier.size(30.dp).clip(CircleShape)

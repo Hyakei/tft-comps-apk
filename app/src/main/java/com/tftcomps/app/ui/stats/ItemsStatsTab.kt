@@ -230,7 +230,12 @@ fun ItemStatsSheet(
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f, fill = false)) {
+                    // fill = true: the column spans all space up to the
+                    // close button, so the name ellipsizes only at the
+                    // true edge (a trailing weighted Spacer here used
+                    // to steal half the free space, same truncation
+                    // bug as the unit sheet).
+                    Column(Modifier.weight(1f)) {
                         Text(
                             item.name, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -243,7 +248,6 @@ fun ItemStatsSheet(
                             )
                         }
                     }
-                    Spacer(Modifier.weight(1f))
                     SheetCloseButton(onClose)
                 }
                 Spacer(Modifier.height(12.dp))
