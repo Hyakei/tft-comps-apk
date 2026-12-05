@@ -14,7 +14,7 @@ import java.net.URL
 
 val TIER_COLORS = mapOf(
     "S" to Color(0xFFFE3E4B), "A" to Color(0xFFFF8D1B), "B" to Color(0xFFF2E82F),
-    "C" to Color(0xFFB7FF3B), "X" to Color(0xFF12FFDD)
+    "C" to Color(0xFFB7FF3B), "X" to Color(0xFF0D9488)
 )
 
 fun ringColor(cost: Int): Color = when (cost) {

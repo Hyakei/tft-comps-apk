@@ -273,12 +273,13 @@ fun TraitChip(api: String, name: String, count: Int) {
 @Composable
 fun XBadge(letter: String) {
     Box(
-        Modifier.size(15.dp).clip(RoundedCornerShape(4.dp))
-            .background(TIER_COLORS[letter] ?: Color.Gray),
+        Modifier.size(18.dp).clip(CircleShape)
+            .background(TIER_COLORS[letter] ?: Color.Gray)
+            .border(1.5.dp, Color(0xFF111318), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            letter, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold,
+            letter, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
             color = Color(0xFF14100C)
         )
     }
@@ -443,9 +444,12 @@ private fun CompRow(
                 Box {
                     HexUnit(guide.thumb, carryCost, 46.dp)
                     if (guide.xbadge != null) {
+                        // Badge centre sits exactly on the hex's top-left
+                        // vertex: (0, 25% of the 46dp hex's 53.13dp
+                        // height) = 13.28dp down, minus half the badge.
                         Box(
                             Modifier.align(Alignment.TopStart)
-                                .offset(x = (-3).dp, y = (-3).dp)
+                                .offset(x = (-9).dp, y = 4.28.dp)
                         ) {
                             XBadge(guide.xbadge)
                         }
