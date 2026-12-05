@@ -1,0 +1,363 @@
+package com.tftcomps.app.ui.stats
+
+
+import com.tftcomps.app.data.*
+import com.tftcomps.app.ui.*
+
+import java.util.Locale
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Stats browser: Champions / Items / Traits tabs over the same stats.json
+ * that feeds the unit drawer. Opened from the main header's chart button.
+ */
+@Composable
+internal fun ItemsTab(stats: StatsData, q: String, onOpen: (ItemStat) -> Unit) {
+    var typeFilter by remember { mutableStateOf("all") }
+    val rows = remember(stats, q, typeFilter) {
+        stats.items
+            .filter { q.isEmpty() || it.name.lowercase().contains(q) }
+            .filter { typeFilter == "all" || it.type == typeFilter }
+            .sortedWith(compareBy({ it.avg }, { it.name }))
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, bottom = 6.dp)
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Type:", fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(6.dp))
+            for ((key, label) in listOf(
+                "all" to "All", "regular" to "Regular", "emblem" to "Emblem",
+                "artifact" to "Artifact", "radiant" to "Radiant"
+            )) {
+                val on = typeFilter == key
+                Box(
+                    Modifier.padding(end = 5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (on) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        .clickable { typeFilter = key }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (on) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        if (rows.isEmpty()) {
+            EmptyNote("No item data yet — it arrives with the next stats sync.")
+            return@Column
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "ITEM", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "AVG PLACE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
+            )
+            Text(
+                "WIN RATE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
+            )
+            Text(
+                "FREQUENCY", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End, modifier = Modifier.width(78.dp)
+            )
+        }
+        Box(
+            Modifier.fillMaxWidth().height(1.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(rows, key = { "i-${it.api}" }) { item ->
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clickable { onOpen(item) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.size(30.dp).clip(RoundedHexShape)
+                                    .background(Color(0xFF7E22CE)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AssetImage(
+                                    itemPath(item.api),
+                                    Modifier.fillMaxSize(0.80f).clip(RoundedHexShape)
+                                )
+                            }
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                item.name, fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            String.format(Locale.US, "%.2f", item.avg),
+                            fontSize = 14.5.sp, fontWeight = FontWeight.Bold,
+                            color = avgColor(item.avg), textAlign = TextAlign.End,
+                            modifier = Modifier.width(56.dp)
+                        )
+                        Text(
+                            fmtPct(item.win), fontSize = 12.5.sp,
+                            textAlign = TextAlign.End, modifier = Modifier.width(56.dp)
+                        )
+                        Column(
+                            Modifier.width(78.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                fmtGames(item.games), fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                fmtPct(item.pick), fontSize = 10.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().height(1.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(14.dp)) }
+        }
+    }
+}
+
+private data class TraitRow(
+    val api: String, val label: String,
+    val avg: Double, val win: Double, val pick: Double, val games: Int
+)
+
+@Composable
+fun ItemStatsSheet(
+    item: ItemStat, stats: StatsData, onClose: () -> Unit,
+    onOpenUnit: (UnitEntry, UnitStats) -> Unit
+) {
+    val bestUnits = remember(item, stats) {
+        stats.units.entries.flatMap { (icon, u) ->
+            u.items.filter { it.api == item.api }
+                .map { Triple(icon, u, it) }
+        }.sortedWith(compareBy({ it.third.delta }, { -it.third.play }))
+    }
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().background(Color(0xB3000000))
+                .clickable { onClose() }
+        )
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .background(Color(0xFF101014))
+        ) {
+            Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.width(38.dp).height(4.dp).clip(CircleShape)
+                        .background(Color(0xFF3A3F47))
+                )
+            }
+            Column(
+                Modifier.verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(52.dp).clip(RoundedHexShape)
+                            .background(Color(0xFF7E22CE)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AssetImage(
+                            itemPath(item.api),
+                            Modifier.fillMaxSize(0.80f).clip(RoundedHexShape)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f, fill = false)) {
+                        Text(
+                            item.name, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        if (item.bonus.isNotEmpty()) {
+                            Text(
+                                item.bonus, fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier.size(28.dp).clip(CircleShape)
+                            .background(Color(0xFF262B33))
+                            .clickable { onClose() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Close, null, Modifier.size(15.dp), tint = Color(0xFFCFD4DE))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF18181B))
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
+                ) {
+                    Text(
+                        "PERFORMANCE", fontSize = 10.5.sp, fontWeight = FontWeight.Bold,
+                        color = Color(0xFF9AA0A8), modifier = Modifier.padding(start = 8.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        PerfCell(
+                            String.format(Locale.US, "%.2f", item.avg), "AVG PLACE",
+                            avgColor(item.avg), Modifier.weight(1f)
+                        )
+                        PerfCell(fmtPct(item.top4), "TOP 4", Color.White, Modifier.weight(1f))
+                        PerfCell(fmtPct(item.win), "WIN", Color.White, Modifier.weight(1f))
+                        PerfCell(fmtGames(item.games), "GAMES", Color.White, Modifier.weight(1f))
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("Best Units", fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                if (bestUnits.isEmpty()) {
+                    Text(
+                        "No unit data for this item yet.",
+                        fontSize = 12.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(
+                            "UNIT", fontSize = 10.sp, color = Color(0xFF9AA0A8),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "AVG", fontSize = 10.sp, color = Color(0xFF9AA0A8),
+                            textAlign = TextAlign.End, modifier = Modifier.width(40.dp)
+                        )
+                        Text(
+                            "DELTA", fontSize = 10.sp, color = Color(0xFF9AA0A8),
+                            textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
+                        )
+                        Text(
+                            "PLAY RATE", fontSize = 10.sp, color = Color(0xFF9AA0A8),
+                            textAlign = TextAlign.End, modifier = Modifier.width(62.dp)
+                        )
+                    }
+                    bestUnits.forEach { (icon, u, ui) ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                                .clickable {
+                                    onOpenUnit(UnitEntry(u.name, icon, emptyList(), u.cost), u)
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                HexUnit(unitPath(icon), u.cost, 34.dp)
+                                Spacer(Modifier.width(9.dp))
+                                Text(
+                                    u.name, fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                String.format(Locale.US, "%.2f", ui.avg), fontSize = 13.sp,
+                                textAlign = TextAlign.End, modifier = Modifier.width(40.dp)
+                            )
+                            Text(
+                                fmtDelta(ui.delta), fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (ui.delta < 0) Color(0xFF4ADE80)
+                                else Color(0xFFF87171),
+                                textAlign = TextAlign.End, modifier = Modifier.width(52.dp)
+                            )
+                            Text(
+                                fmtPct(ui.play), fontSize = 12.5.sp,
+                                textAlign = TextAlign.End, modifier = Modifier.width(62.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    "Item & unit stats: MetaTFT · Platinum+ · Patch ${stats.patch}",
+                    fontSize = 10.5.sp, color = Color(0xFF6B7280)
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+    }
+}

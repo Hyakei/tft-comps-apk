@@ -32,45 +32,18 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
-import androidx.savedstate.SavedStateRegistry
-import androidx.savedstate.SavedStateRegistryController
-import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -83,6 +56,7 @@ import kotlin.math.roundToInt
  * Requires the "Display over other apps" permission
  * (SYSTEM_ALERT_WINDOW), granted by the user in Settings.
  */
+
 class OverlayService : Service() {
     private lateinit var wm: WindowManager
     private var panel: LinearLayout? = null
@@ -534,31 +508,6 @@ class OverlayService : Service() {
     }
 
     /** Lifecycle/viewmodel/saved-state owners for the overlay's ComposeView. */
-    private class OverlayOwners : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
-        private val registry = LifecycleRegistry(this)
-        override val lifecycle: Lifecycle get() = registry
-        override val viewModelStore = ViewModelStore()
-        private val savedStateController = SavedStateRegistryController.create(this)
-        override val savedStateRegistry: SavedStateRegistry
-            get() = savedStateController.savedStateRegistry
-
-        fun create() {
-            savedStateController.performRestore(null)
-            registry.currentState = Lifecycle.State.CREATED
-        }
-
-        fun resume() {
-            registry.currentState = Lifecycle.State.RESUMED
-        }
-
-        fun destroy() {
-            registry.currentState = Lifecycle.State.DESTROYED
-            viewModelStore.clear()
-        }
-    }
-
-    // ----- Overlay actions (called from the Compose content) -----
-
     private fun selectComp(sel: Triple<String, String, String>) {
         current = sel
         guideOpen = false
@@ -584,97 +533,6 @@ class OverlayService : Service() {
         val cm = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
         cm?.setPrimaryClip(ClipData.newPlainText("team code", text))
         Toast.makeText(this, "Team code copied", Toast.LENGTH_SHORT).show()
-    }
-
-    @Composable
-    private fun OverlayContent() {
-        var data by remember { mutableStateOf<CompData?>(null) }
-        var stats by remember { mutableStateOf<StatsData?>(null) }
-        // Hoisted above the mode branches: selecting a comp unmounts the
-        // list (mini bar / guide branch), which used to reset its scroll
-        // to the top when coming back to the full tier list.
-        val overlayListState = rememberLazyListState()
-        LaunchedEffect(Unit) {
-            // Same cache-first flow as the main app: disk cache first,
-            // refresh swaps in only on a real payload change, bundled
-            // asset only as the no-cache/no-connection fallback.
-            val cached = withContext(Dispatchers.IO) { DataRepo.loadCached(this@OverlayService) }
-            if (data == null) data = cached
-            val cachedStats = withContext(Dispatchers.IO) { StatsRepo.loadCached(this@OverlayService) }
-            if (stats == null) stats = cachedStats
-            val r = withContext(Dispatchers.IO) { DataRepo.refresh(this@OverlayService) }
-            if (r is RefreshResult.Updated) data = r.data
-            val rs = withContext(Dispatchers.IO) { StatsRepo.refresh(this@OverlayService) }
-            if (rs is RefreshResult.Updated) stats = rs.data
-            if (data == null) {
-                val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(this@OverlayService) }
-                if (data == null) data = bundled
-            }
-            if (stats == null) {
-                val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(this@OverlayService) }
-                if (stats == null) stats = bundledStats
-            }
-        }
-        val d = data
-        val cur = current
-        when {
-            d == null -> Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            )
-            guideOpen && cur != null -> GuideScreen(
-                d, cur.first, cur.second, cur.third,
-                onOpenComp = { n, t, s -> current = Triple(n, t, s) },
-                onCopy = { copyFromOverlay(it) },
-                stats = stats,
-                onBack = { closeGuide() },
-                onDock = { dock() },
-                onStop = { stopSelf() }
-            )
-            curMode == "mini" && cur != null -> MiniBar(
-                d, cur.first, cur.second, cur.third,
-                onExpand = { expandGuide() },
-                onCopy = { copyFromOverlay(it) },
-                onList = { backToList() },
-                onDock = { dock() },
-                onStop = { stopSelf() }
-            )
-            else -> CompList(
-                d, "", {},
-                onOpen = { n, t, s -> selectComp(Triple(n, t, s)) },
-                onOpenExternal = { slug ->
-                    val i = Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://tftacademy.com/tierlist/comps/$slug")
-                    )
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(i)
-                },
-                overlay = true,
-                listState = overlayListState,
-                header = {
-                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
-                        Spacer(Modifier.weight(1f))
-                        Box(
-                            Modifier.size(30.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { dock() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(AppIcons.Minus, null, Modifier.size(16.dp))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            Modifier.size(30.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { stopSelf() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.Close, null, Modifier.size(16.dp))
-                        }
-                    }
-                }
-            )
-        }
     }
 
     private fun buildPanel() {
@@ -730,7 +588,30 @@ class OverlayService : Service() {
         cv.setViewTreeViewModelStoreOwner(own)
         cv.setViewTreeSavedStateRegistryOwner(own)
         cv.setContent {
-            TftTheme(dynamic = Prefs.monet(this@OverlayService)) { OverlayContent() }
+            TftTheme(dynamic = Prefs.monet(this@OverlayService)) {
+                OverlayContent(
+                    context = this@OverlayService,
+                    curMode = curMode,
+                    current = current,
+                    guideOpen = guideOpen,
+                    onCurrentChange = { current = it },
+                    onSelectComp = { selectComp(it) },
+                    onExpandGuide = { expandGuide() },
+                    onCloseGuide = { closeGuide() },
+                    onBackToList = { backToList() },
+                    onCopy = { copyFromOverlay(it) },
+                    onDock = { dock() },
+                    onStop = { stopSelf() },
+                    onOpenExternal = { slug ->
+                        val i = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://tftacademy.com/tierlist/comps/$slug")
+                        )
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(i)
+                    }
+                )
+            }
         }
         p.addView(
             cv, LinearLayout.LayoutParams(

@@ -1,0 +1,132 @@
+package com.tftcomps.app.service
+
+import com.tftcomps.app.data.*
+import com.tftcomps.app.ui.*
+import com.tftcomps.app.ui.guide.*
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun OverlayContent(
+    context: android.content.Context,
+    curMode: String,
+    current: Triple<String, String, String>?,
+    guideOpen: Boolean,
+    onCurrentChange: (Triple<String, String, String>) -> Unit,
+    onSelectComp: (Triple<String, String, String>) -> Unit,
+    onExpandGuide: () -> Unit,
+    onCloseGuide: () -> Unit,
+    onBackToList: () -> Unit,
+    onCopy: (String) -> Unit,
+    onDock: () -> Unit,
+    onStop: () -> Unit,
+    onOpenExternal: (String) -> Unit
+) {
+    var data by remember { mutableStateOf<CompData?>(null) }
+    var stats by remember { mutableStateOf<StatsData?>(null) }
+    // Hoisted above the mode branches: selecting a comp unmounts the
+    // list (mini bar / guide branch), which used to reset its scroll
+    // to the top when coming back to the full tier list.
+    val overlayListState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        // Same cache-first flow as the main app: disk cache first,
+        // refresh swaps in only on a real payload change, bundled
+        // asset only as the no-cache/no-connection fallback.
+        val cached = withContext(Dispatchers.IO) { DataRepo.loadCached(context) }
+        if (data == null) data = cached
+        val cachedStats = withContext(Dispatchers.IO) { StatsRepo.loadCached(context) }
+        if (stats == null) stats = cachedStats
+        val r = withContext(Dispatchers.IO) { DataRepo.refresh(context) }
+        if (r is RefreshResult.Updated) data = r.data
+        val rs = withContext(Dispatchers.IO) { StatsRepo.refresh(context) }
+        if (rs is RefreshResult.Updated) stats = rs.data
+        if (data == null) {
+            val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(context) }
+            if (data == null) data = bundled
+        }
+        if (stats == null) {
+            val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(context) }
+            if (stats == null) stats = bundledStats
+        }
+    }
+    val d = data
+    val cur = current
+    when {
+        d == null -> Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+        )
+        guideOpen && cur != null -> GuideScreen(
+            d, cur.first, cur.second, cur.third,
+            onOpenComp = { n, t, s -> onCurrentChange(Triple(n, t, s)) },
+            onCopy = { onCopy(it) },
+            stats = stats,
+            onBack = { onCloseGuide() },
+            onDock = { onDock() },
+            onStop = { onStop() }
+        )
+        curMode == "mini" && cur != null -> MiniBar(
+            d, cur.first, cur.second, cur.third,
+            onExpand = { onExpandGuide() },
+            onCopy = { onCopy(it) },
+            onList = { onBackToList() },
+            onDock = { onDock() },
+            onStop = { onStop() }
+        )
+        else -> CompList(
+            d, "", {},
+            onOpen = { n, t, s -> onSelectComp(Triple(n, t, s)) },
+            onOpenExternal = { slug -> onOpenExternal(slug) },
+            overlay = true,
+            listState = overlayListState,
+            header = {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 2.dp)) {
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { onDock() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(AppIcons.Minus, null, Modifier.size(16.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.size(30.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { onStop() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Close, null, Modifier.size(16.dp))
+                    }
+                }
+            }
+        )
+    }
+}
