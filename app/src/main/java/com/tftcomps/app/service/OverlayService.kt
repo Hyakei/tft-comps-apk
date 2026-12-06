@@ -35,8 +35,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -45,10 +43,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
@@ -395,16 +391,10 @@ class OverlayService : Service() {
             tabAttached = false
             tab = null
         }
-        val p = panelRoot
-        if (panelShown && p != null) {
-            wm.removeView(p)
-            panelShown = false
-        }
-        val mr = miniRoot
-        if (miniShown && mr != null) {
-            wm.removeView(mr)
-            miniShown = false
-        }
+        // Dispose both windows' compositions explicitly before
+        // the shared owners are destroyed.
+        hidePanelWindow()
+        hideMiniWindow()
         owners?.destroy()
         super.onDestroy()
     }
@@ -669,8 +659,8 @@ class OverlayService : Service() {
         mp.width = (dm.widthPixels * (if (land) 0.52 else 0.80)).toInt()
         val sp = getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
         val (x, y) = clampedMiniPos(
-            if (sp.contains("mini_x")) sp.getInt("mini_x", 0) else mp.x,
-            if (sp.contains("mini_y")) sp.getInt("mini_y", 0) else mp.y
+            sp.getInt("mini_x", dp(10)),
+            sp.getInt("mini_y", dp(90))
         )
         mp.x = x
         mp.y = y
@@ -791,12 +781,14 @@ class OverlayService : Service() {
         private var dragWinY = 0
         private var dragCandidate = false
         private var dragging = false
+        private var dragDownT = 0L
 
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             return when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     dragCandidate = ev.x < width * 0.32f && ev.y < dp(52)
                     dragging = false
+                    dragDownT = System.currentTimeMillis()
                     dragStartX = ev.rawX
                     dragStartY = ev.rawY
                     val mp = miniParams
@@ -844,9 +836,13 @@ class OverlayService : Service() {
                         val dx = ev.rawX - dragStartX
                         dragging = false
                         dragCandidate = false
-                        // A quick upward fling from the bar docks.
+                        // A quick upward fling from the bar docks
+                        // (the <500ms duration guard matches
+                        // DragTouch: a slow upward drag to
+                        // reposition near the top must not dock).
                         if (ev.actionMasked == MotionEvent.ACTION_UP &&
-                            dy < -dp(50) && abs(dy) > abs(dx) * 1.2f
+                            dy < -dp(50) && abs(dy) > abs(dx) * 1.2f &&
+                            System.currentTimeMillis() - dragDownT < 500
                         ) {
                             dock()
                         } else if (mp != null) {
