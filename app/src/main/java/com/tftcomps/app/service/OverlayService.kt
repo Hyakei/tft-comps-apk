@@ -634,7 +634,7 @@ class OverlayService : Service() {
         // owners' lifecycle is destroyed — in onDestroy — so the
         // composition survives detach/reattach cycles.
         cv.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnLifecycleDestroyed
+            ViewCompositionStrategy.DisposeOnLifecycleDestroyed(own.lifecycle)
         )
         cv.setViewTreeLifecycleOwner(own)
         cv.setViewTreeViewModelStoreOwner(own)
