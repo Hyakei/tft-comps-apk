@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -129,11 +130,55 @@ class MainActivity : ComponentActivity() {
                 var checkingUpdate by remember { mutableStateOf(false) }
                 var updateStatus by remember { mutableStateOf<String?>(null) }
                 var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+                var loadFailed by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 // Hoisted above the when-branches so the tier list keeps its
                 // scroll position while a guide is open (the branch switch
                 // unmounts CompList, which used to reset the scroll to top).
                 val mainListState = rememberLazyListState()
+
+                // Cache-first loading, shared by the first launch and the
+                // error screen's retry: the disk cache shows instantly; the
+                // bundled asset is the immediate fallback when there is no
+                // cache (a first install with no connection used to wait out
+                // both network refresh timeouts before anything appeared);
+                // the refresh then swaps in only on a real payload change.
+                // loadFailed ends true only when nothing could be loaded, so
+                // the UI can offer a retry instead of spinning forever.
+                val reloadData: suspend () -> Unit = {
+                    loadFailed = false
+                    val cached = withContext(Dispatchers.IO) {
+                        DataRepo.loadCached(this@MainActivity)
+                    }
+                    if (data == null) data = cached
+                    val cachedStats = withContext(Dispatchers.IO) {
+                        StatsRepo.loadCached(this@MainActivity)
+                    }
+                    if (stats == null) stats = cachedStats
+                    if (data == null) {
+                        val bundled = withContext(Dispatchers.IO) {
+                            DataRepo.loadBundled(this@MainActivity)
+                        }
+                        if (data == null) data = bundled
+                    }
+                    if (stats == null) {
+                        val bundledStats = withContext(Dispatchers.IO) {
+                            StatsRepo.loadBundled(this@MainActivity)
+                        }
+                        if (stats == null) stats = bundledStats
+                    }
+                    if (Prefs.autoSync(this@MainActivity)) {
+                        val r = withContext(Dispatchers.IO) {
+                            DataRepo.refresh(this@MainActivity)
+                        }
+                        if (r is RefreshResult.Updated) data = r.data
+                        val rs = withContext(Dispatchers.IO) {
+                            StatsRepo.refresh(this@MainActivity)
+                        }
+                        if (rs is RefreshResult.Updated) stats = rs.data
+                    }
+                    loadFailed = data == null
+                }
 
                 LaunchedEffect(Unit) {
                     if (Prefs.autoFloat(this@MainActivity) &&
@@ -152,43 +197,7 @@ class MainActivity : ComponentActivity() {
                     crashText = withContext(Dispatchers.IO) {
                         CrashLog.pending(this@MainActivity)
                     }
-                    // Cache-first loading: the last server payload is
-                    // kept on disk and shown instantly, so a launch no
-                    // longer flashes the bundled (stale) tier list
-                    // before the sync lands. The refresh swaps data in
-                    // only when the payload actually changed, and the
-                    // bundled asset is the last-resort fallback for a
-                    // first install with no cache and no connection.
-                    val cached = withContext(Dispatchers.IO) {
-                        DataRepo.loadCached(this@MainActivity)
-                    }
-                    if (data == null) data = cached
-                    val cachedStats = withContext(Dispatchers.IO) {
-                        StatsRepo.loadCached(this@MainActivity)
-                    }
-                    if (stats == null) stats = cachedStats
-                    if (Prefs.autoSync(this@MainActivity)) {
-                        val r = withContext(Dispatchers.IO) {
-                            DataRepo.refresh(this@MainActivity)
-                        }
-                        if (r is RefreshResult.Updated) data = r.data
-                        val rs = withContext(Dispatchers.IO) {
-                            StatsRepo.refresh(this@MainActivity)
-                        }
-                        if (rs is RefreshResult.Updated) stats = rs.data
-                    }
-                    if (data == null) {
-                        val bundled = withContext(Dispatchers.IO) {
-                            DataRepo.loadBundled(this@MainActivity)
-                        }
-                        if (data == null) data = bundled
-                    }
-                    if (stats == null) {
-                        val bundledStats = withContext(Dispatchers.IO) {
-                            StatsRepo.loadBundled(this@MainActivity)
-                        }
-                        if (stats == null) stats = bundledStats
-                    }
+                    reloadData()
                     val upd = withContext(Dispatchers.IO) { GitHubUpdater.check() }
                     if (upd != null) updateInfo = upd
                 }
@@ -276,9 +285,31 @@ class MainActivity : ComponentActivity() {
                             .background(MaterialTheme.colorScheme.background),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        if (loadFailed) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(32.dp)
+                            ) {
+                                Text(
+                                    "Couldn't load comp data",
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.size(8.dp))
+                                Text(
+                                    "The bundled data could not be read and no network copy was available. Check your connection, then try again.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.size(16.dp))
+                                Button(onClick = { scope.launch { reloadData() } }) {
+                                    Text("Try again")
+                                }
+                            }
+                        } else {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                     sel != null -> {
                         BackHandler { selected = null }

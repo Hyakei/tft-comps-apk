@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -70,6 +73,37 @@ internal fun OverlayContent(
 ) {
     var data by remember { mutableStateOf(initialData) }
     var stats by remember { mutableStateOf(initialStats) }
+    var loadFailed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Cache-first loading, shared by the cold start and the error
+    // screen's retry (mirrors MainActivity): disk cache first, bundled
+    // asset immediately when there is no cache (no waiting out the
+    // network timeouts on a first launch), then the refresh swaps in
+    // only on a real payload change. loadFailed ends true only when
+    // nothing could be loaded, so the UI offers a retry instead of
+    // spinning forever.
+    val reloadData: suspend () -> Unit = {
+        loadFailed = false
+        val cached = withContext(Dispatchers.IO) { DataRepo.loadCached(context) }
+        if (data == null) data = cached
+        val cachedStats = withContext(Dispatchers.IO) { StatsRepo.loadCached(context) }
+        if (stats == null) stats = cachedStats
+        if (data == null) {
+            val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(context) }
+            if (data == null) data = bundled
+        }
+        if (stats == null) {
+            val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(context) }
+            if (stats == null) stats = bundledStats
+        }
+        if (Prefs.autoSync(context)) {
+            val r = withContext(Dispatchers.IO) { DataRepo.refresh(context) }
+            if (r is RefreshResult.Updated) data = r.data
+            val rs = withContext(Dispatchers.IO) { StatsRepo.refresh(context) }
+            if (rs is RefreshResult.Updated) stats = rs.data
+        }
+        loadFailed = data == null
+    }
     // Keep the service's copies current, so the next fresh
     // composition (the next reopen from the edge tab) starts with
     // this data already in hand and never flashes the loading state.
@@ -149,25 +183,7 @@ internal fun OverlayContent(
         // nothing to load or refresh. The cache-first load below
         // runs only when the service has no data yet (cold start).
         if (initialData != null && initialStats != null) return@LaunchedEffect
-        // Same cache-first flow as the main app: disk cache first,
-        // refresh swaps in only on a real payload change, bundled
-        // asset only as the no-cache/no-connection fallback.
-        val cached = withContext(Dispatchers.IO) { DataRepo.loadCached(context) }
-        if (data == null) data = cached
-        val cachedStats = withContext(Dispatchers.IO) { StatsRepo.loadCached(context) }
-        if (stats == null) stats = cachedStats
-        val r = withContext(Dispatchers.IO) { DataRepo.refresh(context) }
-        if (r is RefreshResult.Updated) data = r.data
-        val rs = withContext(Dispatchers.IO) { StatsRepo.refresh(context) }
-        if (rs is RefreshResult.Updated) stats = rs.data
-        if (data == null) {
-            val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(context) }
-            if (data == null) data = bundled
-        }
-        if (stats == null) {
-            val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(context) }
-            if (stats == null) stats = bundledStats
-        }
+        reloadData()
     }
     val d = data
     val cur = current
@@ -176,16 +192,38 @@ internal fun OverlayContent(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(
-                    Modifier.size(28.dp),
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "Loading comps…", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (loadFailed) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(
+                        "Couldn't load comp data", fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Check your connection, then try again.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { scope.launch { reloadData() } }) {
+                        Text("Try again", fontSize = 12.sp)
+                    }
+                }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(
+                        Modifier.size(28.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Loading comps…", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         curMode == "guide" && cur != null -> GuideScreen(
