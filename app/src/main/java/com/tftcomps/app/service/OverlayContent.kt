@@ -200,9 +200,10 @@ internal fun OverlayContent(
         )
         else -> Box(Modifier.fillMaxSize()) {
             // The list fills the whole panel and its LazyColumn
-            // scrolls up BEHIND the overlaid —/✕ controls, exactly
-            // like the guide's content scrolls behind its overlaid
-            // buttons. The controls used to be an in-flow header row
+            // scrolls up BEHIND the overlaid —/✕ controls (the
+            // guide, by contrast, keeps its controls in a fixed top
+            // bar above its scroll content). The controls used to be
+            // an in-flow header row
             // stacked above the LazyColumn: a mostly-empty ~48dp
             // dark band (a weight-1 spacer plus two small circles)
             // that capped the list's viewport, so cards clipped at

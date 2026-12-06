@@ -58,13 +58,22 @@ fun deltaColor(delta: Double): Color =
 
 fun fmtDelta(d: Double): String = String.format(Locale.US, "%+.2f", d)
 fun fmtPct(d: Double): String = String.format(Locale.US, "%.1f%%", d)
-fun fmtGames(n: Int): String = String.format(Locale.US, "%,d", n)
+/** Compact game counts: 1.2M / 624.6K / 12,345 — the full form
+ *  wrapped the GAMES cell onto two lines in the narrow sheets. */
+fun fmtGames(n: Int): String = when {
+    n >= 1_000_000 -> String.format(Locale.US, "%.1fM", n / 1_000_000.0)
+    n >= 100_000 -> String.format(Locale.US, "%.1fK", n / 1_000.0)
+    else -> String.format(Locale.US, "%,d", n)
+}
 private fun starScale(base: Int, mult: Double): Int = floor(base * mult + 0.5).toInt()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun UnitStatsSheet(entry: UnitEntry, stats: UnitStats, patch: String, onClose: () -> Unit) {
-    StatsSheetScaffold(onClose = onClose) {
+fun UnitStatsSheet(
+    entry: UnitEntry, stats: UnitStats, patch: String, onClose: () -> Unit,
+    overlay: Boolean = false
+) {
+    StatsSheetScaffold(onClose = onClose, overlay = overlay) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 340.dp
             val colW = if (compact) 44.dp else 52.dp
@@ -168,7 +177,7 @@ fun UnitStatsSheet(entry: UnitEntry, stats: UnitStats, patch: String, onClose: (
                 StatRow("Armor", null, null, stats.armor.toString(), colW)
                 StatRow("Magic Resist", null, null, stats.mr.toString(), colW)
                 StatRow("Mana", null, null,
-                    if (stats.mana == null) "—" else "${stats.manaStart} / ${stats.mana}", colW)
+                    if (stats.mana == null) "—" else "${stats.manaStart}/${stats.mana}", colW)
                 StatRow("Range", null, null, stats.range.toString(), colW)
 
                 // Performance
@@ -384,19 +393,31 @@ private fun StatRow(label: String, v1: String?, v2: String?, v3: String, colW: D
             modifier = Modifier.weight(1f)
         )
         if (v1 != null) {
-            Text(v1, fontSize = 13.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(colW))
+            Text(
+                v1, fontSize = 13.5.sp, textAlign = TextAlign.End,
+                maxLines = 1, softWrap = false, modifier = Modifier.width(colW)
+            )
         }
         if (v2 != null) {
-            Text(v2, fontSize = 13.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(colW))
+            Text(
+                v2, fontSize = 13.5.sp, textAlign = TextAlign.End,
+                maxLines = 1, softWrap = false, modifier = Modifier.width(colW)
+            )
         }
-        Text(v3, fontSize = 13.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(colW))
+        Text(
+            v3, fontSize = 13.5.sp, textAlign = TextAlign.End,
+            maxLines = 1, softWrap = false, modifier = Modifier.width(colW)
+        )
     }
 }
 
 @Composable
 fun PerfCell(value: String, label: String, color: Color, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(
+            value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = color,
+            maxLines = 1, softWrap = false
+        )
         Text(label, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

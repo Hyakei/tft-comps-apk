@@ -37,5 +37,3 @@ import androidx.savedstate.SavedStateRegistryOwner
             viewModelStore.clear()
         }
     }
-
-    // ----- Overlay actions (called from the Compose content) -----

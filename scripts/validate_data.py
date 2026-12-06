@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Validate the comp data before a build (CI step + local check).
+"""Validate the comp + stats data before a build (CI step + local check).
 
 Catches the accident classes this project has actually hit:
-- data.json that does not parse (the v1.7 editor-paste corruption),
-- bundled index.html data literals drifting from data.json,
-- guides referencing icon files that were never uploaded.
+- data.json / stats.json that do not parse (the v1.7 editor-paste corruption),
+- bundled copies in assets/ drifting from the repo-root files,
+- guides / stats entries referencing icon files that were never uploaded.
 
 Usage: python3 scripts/validate_data.py [repo-root]
 Exit code 0 = valid (warnings allowed), 1 = errors found.
@@ -65,6 +65,50 @@ def main():
         bundled = None
     if data is not None and bundled is not None and bundled != data:
         err("assets/data.json != data.json (bundled fallback drifted)")
+
+    # 2b. stats.json parses, has the expected top-level shape, its
+    #     bundled copy matches, and its referenced icons exist.
+    try:
+        stats = json.loads((ROOT / "stats.json").read_text())
+    except Exception as ex:
+        err(f"stats.json does not parse: {ex}")
+        stats = None
+    try:
+        bundled_stats = json.loads((ASSETS / "stats.json").read_text())
+    except Exception as ex:
+        err(f"assets/stats.json does not parse: {ex}")
+        bundled_stats = None
+    if stats is not None and bundled_stats is not None and bundled_stats != stats:
+        err("assets/stats.json != stats.json (bundled fallback drifted)")
+    if stats is not None:
+        for key in ("patch", "units", "items", "traits"):
+            if key not in stats:
+                err(f"stats.json missing top-level key {key!r}")
+        if isinstance(stats.get("units"), dict):
+            for icon, u in stats["units"].items():
+                need_file(f"units/{icon}", f"stats unit {u.get('name', icon)}")
+                for t in u.get("traits") or []:
+                    if t.get("api"):
+                        need_file(
+                            f"traits/{t['api']}.webp",
+                            f"stats unit {u.get('name')} trait {t.get('name')}",
+                        )
+                for it in u.get("items") or []:
+                    need_file(
+                        f"items/{it['api']}.webp",
+                        f"stats unit {u.get('name')} item {it.get('name')}",
+                    )
+        if isinstance(stats.get("items"), list):
+            for it in stats["items"]:
+                need_file(f"items/{it['api']}.webp", f"stats item {it.get('name')}")
+                for h in it.get("holders") or []:
+                    need_file(
+                        f"units/{h['unit']}",
+                        f"stats item {it.get('name')} holder",
+                    )
+        if isinstance(stats.get("traits"), list):
+            for t in stats["traits"]:
+                need_file(f"traits/{t['api']}.webp", f"stats trait {t.get('name')}")
 
     if data is None:
         return finish()

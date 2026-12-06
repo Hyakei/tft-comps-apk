@@ -85,19 +85,75 @@ fun GuideScreen(
             if (itemSheet != null) itemSheet = null else drawerUnit = null
         }
     }
+    // Overlay controls (< / — / ✕) live in a fixed top bar above the
+    // scrollable content — never overlaid on it — so scrolling can no
+    // longer slide Team Code / Copy or section headers underneath
+    // them. The main app passes none of these and gets no bar.
+    val overlayControls = onBack != null || onDock != null || onStop != null
     Box(Modifier.fillMaxSize()) {
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            .verticalScroll(scrollState)
-            .padding(18.dp)
-    ) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        if (overlayControls) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onBack != null) {
+                    // 38dp hit area, 32dp visual circle aligned to
+                    // the start edge so it sits flush, not inset.
+                    Box(
+                        Modifier.size(38.dp).clickable { onBack() },
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Back, "Back", Modifier.size(18.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                if (onDock != null) {
+                    Box(
+                        Modifier.size(38.dp).clickable { onDock() },
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Minus, "Dock panel", Modifier.size(16.dp))
+                        }
+                    }
+                }
+                if (onDock != null && onStop != null) {
+                    Spacer(Modifier.width(4.dp))
+                }
+                if (onStop != null) {
+                    Box(
+                        Modifier.size(38.dp).clickable { onStop() },
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Close, "Close panel", Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(scrollState).padding(18.dp)
+        ) {
         if (topBar != null) topBar()
         if (guide == null) {
             Text("Guide not available offline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
-        }
-        if (onBack != null) {
-            Spacer(Modifier.height(38.dp))
         }
         // Title row
         Row(verticalAlignment = Alignment.Top) {
@@ -167,8 +223,16 @@ fun GuideScreen(
                     Text("Needs unlock", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                 }
                 guide.unlock.forEach { u ->
+                    // Tappable when the unit has stats: opens its
+                    // drawer, like every other unit tile in the guide.
+                    val hasStats = stats?.units?.containsKey(u.icon) == true
                     Row(
-                        Modifier.padding(top = 7.dp),
+                        Modifier.padding(top = 7.dp)
+                            .then(
+                                if (hasStats) Modifier.clickable {
+                                    openUnit(UnitEntry(u.name, u.icon, emptyList(), u.cost))
+                                } else Modifier
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         HexUnit(unitPath(u.icon), u.cost, 22.dp)
@@ -333,70 +397,19 @@ fun GuideScreen(
         BodySections(guide.body)
 
         Spacer(Modifier.height(28.dp))
-    }
-    if (onBack != null) {
-        // 38dp hit area, 32dp visual circle aligned to the start edge
-        // so it sits flush instead of floating inset in the hit box.
-        Box(
-            Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 8.dp)
-                .size(38.dp)
-                .clickable { onBack() },
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Box(
-                Modifier.size(32.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(AppIcons.Back, "Back", Modifier.size(18.dp))
-            }
-        }
-    }
-    if (onDock != null || onStop != null) {
-        Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 8.dp)) {
-            if (onDock != null) {
-                Box(
-                    Modifier.size(38.dp)
-                        .clickable { onDock() },
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(AppIcons.Minus, "Dock panel", Modifier.size(16.dp))
-                    }
-                }
-            }
-            if (onDock != null && onStop != null) {
-                Spacer(Modifier.width(4.dp))
-            }
-            if (onStop != null) {
-                Box(
-                    Modifier.size(38.dp)
-                        .clickable { onStop() },
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Close, "Close panel", Modifier.size(16.dp))
-                    }
-                }
-            }
         }
     }
     val du = drawerUnit
     val duStats = if (du != null) stats?.units?.get(du.icon) else null
     if (du != null && duStats != null && stats != null) {
-        UnitStatsSheet(du, duStats, stats.patch) { drawerUnit = null }
+        UnitStatsSheet(du, duStats, stats.patch, overlay = onBack != null) { drawerUnit = null }
     }
     val ish = itemSheet
     if (ish != null && stats != null) {
-        ItemStatsSheet(ish, stats, onClose = { itemSheet = null }) { entry, _ ->
+        ItemStatsSheet(
+            ish, stats, onClose = { itemSheet = null },
+            overlay = onBack != null
+        ) { entry, _ ->
             itemSheet = null
             drawerUnit = entry
         }

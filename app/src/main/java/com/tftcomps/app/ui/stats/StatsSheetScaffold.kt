@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,7 +47,9 @@ import kotlin.math.roundToInt
 /**
  * Shared bottom-sheet chrome for the stats sheets (unit drawer + item
  * sheet): scrim, rounded theme-colored container, drag handle, capped
- * at 85% of the available height.
+ * at 85% of the available height — 96% when opened from the overlay,
+ * where the panel is shorter and the sheet needs the extra room, plus
+ * a 32dp bottom spacer so content clears the panel's /// resize grip.
  *
  * Swipe-down-to-dismiss works from ANYWHERE on the sheet:
  * - The drag handle has its own detectVerticalDragGestures, so a drag
@@ -71,10 +74,11 @@ import kotlin.math.roundToInt
 @Composable
 internal fun StatsSheetScaffold(
     onClose: () -> Unit,
+    overlay: Boolean = false,
     content: @Composable () -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val maxSheetHeight = maxHeight * 0.85f
+        val maxSheetHeight = maxHeight * if (overlay) 0.96f else 0.85f
         val density = LocalDensity.current
         val dismissPx = with(density) { 96.dp.toPx() }
         val flingDismissPx = with(density) { 600.dp.toPx() }
@@ -179,6 +183,11 @@ internal fun StatsSheetScaffold(
                 )
             }
             content()
+            // Overlay only: lift the sheet's bottom edge above the
+            // panel's /// resize grip so the last row of content
+            // never sits underneath it. The grip stays visible and
+            // functional below the sheet.
+            if (overlay) Spacer(Modifier.height(32.dp))
         }
     }
 }

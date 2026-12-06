@@ -141,7 +141,10 @@ for unit, rows in pairs.items():
         if r['itemName'] == 'TFT_Emblem_CHANGEME':
             continue  # MetaTFT's generic emblem placeholder, not a real item
         avg = r['place'] / r['count']
-        upick = r['count'] / tot['count']
+        # Capped: the pairs feed's unit total can undercount the
+        # pairs rows (e.g. Kobuko, Teemo), so an uncapped ratio
+        # produced play rates over 100%.
+        upick = min(1.0, r['count'] / tot['count'])
         ipick = r['count'] / max(1, item_tot[r['itemName']])
         s = 1.0 if upick >= 0.08 else (upick / 0.08) ** 0.5
         score = -(avg - uavg - 0.5) * 0.7 * s * ipick ** 0.1
@@ -334,7 +337,8 @@ for unit, rows in pairs.items():
         ipick = r['count'] / max(1, item_tot[r['itemName']])
         if ipick < 0.015:
             continue
-        upick = r['count'] / tot['count']
+        # Capped, same undercount as in best_items above.
+        upick = min(1.0, r['count'] / tot['count'])
         avg = r['place'] / r['count']
         delta = avg - uavg
         s = 1.0 if upick >= 0.08 else (upick / 0.08) ** 0.5
@@ -400,8 +404,6 @@ items_out.sort(key=lambda r: -r['games'])
 print(f'global items: {len(items_out)}', file=sys.stderr)
 
 # ---------- Trait stats (Platinum+, per star level) ----------
-import re
-
 def ensure_trait_icon(api):
     path = f'{ROOT}/app/src/main/assets/traits/{api}.webp'
     if os.path.exists(path):

@@ -52,6 +52,13 @@ internal fun ChampionsTab(
     val costs = remember(stats) {
         stats.units.values.map { it.cost }.distinct().sorted()
     }
+    // Names shared by several variants (K/DA Akali vs True Damage
+    // Akali) get their variant trait appended at display time so
+    // the rows are distinguishable.
+    val dupNames = remember(stats) {
+        stats.units.values.groupingBy { it.name }.eachCount()
+            .filter { it.value > 1 }.keys
+    }
     val rows = remember(stats, q, costFilter) {
         stats.units.entries
             .filter { q.isEmpty() || it.value.name.lowercase().contains(q) }
@@ -161,8 +168,10 @@ internal fun ChampionsTab(
                                     AssetImage(unitPath(icon), Modifier.fillMaxSize())
                                 }
                                 Spacer(Modifier.width(8.dp))
+                                val variant = u.traits.lastOrNull()?.name
                                 Text(
-                                    u.name, fontSize = 12.5.sp,
+                                    if (u.name in dupNames && variant != null) "${u.name} ($variant)" else u.name,
+                                    fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis
                                 )

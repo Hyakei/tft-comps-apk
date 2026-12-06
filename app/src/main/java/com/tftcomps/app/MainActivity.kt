@@ -258,11 +258,11 @@ class MainActivity : ComponentActivity() {
                                         GitHubUpdater.unknownSourcesIntent(this@MainActivity)
                                     )
                                 }
-                            }) { Text("Update Sekarang") }
+                            }) { Text("Update now") }
                         },
                         dismissButton = {
                             TextButton(onClick = { updateInfo = null }) {
-                                Text("Nanti")
+                                Text("Later")
                             }
                         }
                     )

@@ -1108,7 +1108,9 @@ class OverlayService : Service() {
         panelParams = pp
         pp.gravity = Gravity.TOP or Gravity.START
         pp.x = dp(10)
-        pp.y = dp(90)
+        // Landscape (in-game): sit near the top so the panel clears
+        // the game's own HUD; portrait keeps the lower default.
+        pp.y = if (land0) dp(16) else dp(90)
         h.setOnTouchListener(DragTouch(pp, root, null, Runnable { dock() }))
     }
 

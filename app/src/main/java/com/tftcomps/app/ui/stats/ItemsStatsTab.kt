@@ -206,7 +206,8 @@ internal fun ItemsTab(
 @Composable
 fun ItemStatsSheet(
     item: ItemStat, stats: StatsData, onClose: () -> Unit,
-    onOpenUnit: (UnitEntry, UnitStats) -> Unit
+    onOpenUnit: (UnitEntry, UnitStats) -> Unit,
+    overlay: Boolean = false
 ) {
     val bestUnits = remember(item, stats) {
         if (item.holders.isNotEmpty()) {
@@ -228,7 +229,7 @@ fun ItemStatsSheet(
             }.sortedWith(compareBy({ it.third.delta }, { -it.third.play }))
         }
     }
-    StatsSheetScaffold(onClose = onClose) {
+    StatsSheetScaffold(onClose = onClose, overlay = overlay) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val narrow = maxWidth < 340.dp
             Column(
