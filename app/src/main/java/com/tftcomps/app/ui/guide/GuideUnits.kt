@@ -86,36 +86,51 @@ fun MiniBar(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TierBadge(tier, 22.dp)
-            Spacer(Modifier.width(7.dp))
-            Text(
-                name, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).clickable { onExpand() }
-            )
-            if (guide?.play != null) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left: tier badge + comp name only. The style pill is
+            // gone from the mini bar — sharing this narrow row, it
+            // starved the name down to a ".." stub (two weighted
+            // children split what the pill left) and on long tags
+            // like 1-COST REROLL crushed the close button into a
+            // sliver. The name now owns all leftover space.
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TierBadge(tier, 22.dp)
                 Spacer(Modifier.width(7.dp))
-                PlayChip(guide.play)
+                Text(
+                    name, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f).clickable { onExpand() }
+                )
             }
-            Spacer(Modifier.weight(1f))
-            MiniButton(onClick = onExpand) {
-                Icon(AppIcons.Expand, "Expand guide", Modifier.size(14.dp))
-            }
-            val tc = guide?.teamcode
-            if (tc != null) {
-                MiniButton(onClick = { onCopy(tc) }) {
-                    Icon(AppIcons.Copy, "Copy team code", Modifier.size(13.dp))
+            // Right: the action buttons sit outside the weighted
+            // container, so they are measured first and can never
+            // shrink or clip, whatever the comp name's length.
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                MiniButton(onClick = onExpand) {
+                    Icon(AppIcons.Expand, "Expand guide", Modifier.size(15.dp))
                 }
-            }
-            MiniButton(onClick = onList) {
-                Icon(Icons.Filled.List, "Comp list", Modifier.size(15.dp))
-            }
-            MiniButton(onClick = onDock) {
-                Icon(AppIcons.Minus, "Dock panel", Modifier.size(14.dp))
-            }
-            MiniButton(onClick = onStop) {
-                Icon(Icons.Filled.Close, "Close panel", Modifier.size(14.dp))
+                val tc = guide?.teamcode
+                if (tc != null) {
+                    MiniButton(onClick = { onCopy(tc) }) {
+                        Icon(AppIcons.Copy, "Copy team code", Modifier.size(15.dp))
+                    }
+                }
+                MiniButton(onClick = onList) {
+                    Icon(Icons.Filled.List, "Comp list", Modifier.size(15.dp))
+                }
+                MiniButton(onClick = onDock) {
+                    Icon(AppIcons.Minus, "Dock panel", Modifier.size(15.dp))
+                }
+                MiniButton(onClick = onStop) {
+                    Icon(Icons.Filled.Close, "Close panel", Modifier.size(15.dp))
+                }
             }
         }
         if (guide != null && guide.board.isNotEmpty()) {
@@ -154,19 +169,14 @@ fun MiniBar(
 
 @Composable
 private fun MiniButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-    // 38dp hit area around the 28dp visual circle — the mini bar is
-    // used mid-game, where missed taps are costly. The circle aligns
-    // to the end of its hit box so the last button sits flush with
-    // the bar's right edge (and spacing stays uniform across the row).
+    // Fixed 28dp circle with no weighted or shared measurement:
+    // it renders at exactly this size in every bar, so a long comp
+    // name can never squeeze it (the old 38dp hit boxes plus the
+    // style pill overflowed the row and clipped the last button).
     Box(
-        Modifier.padding(start = 2.dp).size(38.dp)
+        Modifier.size(28.dp).clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable { onClick() },
-        contentAlignment = Alignment.CenterEnd
-    ) {
-        Box(
-            Modifier.size(28.dp).clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) { content() }
-    }
+        contentAlignment = Alignment.Center
+    ) { content() }
 }

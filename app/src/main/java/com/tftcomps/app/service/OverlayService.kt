@@ -656,7 +656,7 @@ class OverlayService : Service() {
         // leave the bar off-screen.
         val dm: DisplayMetrics = resources.displayMetrics
         val land = dm.widthPixels > dm.heightPixels
-        mp.width = (dm.widthPixels * (if (land) 0.52 else 0.80)).toInt()
+        mp.width = (dm.widthPixels * (if (land) 0.52 else 0.88)).toInt()
         val sp = getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
         val (x, y) = clampedMiniPos(
             sp.getInt("mini_x", dp(10)),
@@ -679,7 +679,7 @@ class OverlayService : Service() {
      *  for the current display metrics. */
     private fun clampedMiniPos(x: Int, y: Int): Pair<Int, Int> {
         val dm: DisplayMetrics = resources.displayMetrics
-        val w = miniParams?.width ?: (dm.widthPixels * 0.80f).toInt()
+        val w = miniParams?.width ?: (dm.widthPixels * 0.88f).toInt()
         val h = miniParams?.height ?: dp(100)
         return Pair(
             x.coerceIn(0, max(0, dm.widthPixels - w)),
@@ -706,7 +706,7 @@ class OverlayService : Service() {
         root.setViewTreeSavedStateRegistryOwner(own)
         val dm: DisplayMetrics = resources.displayMetrics
         val land = dm.widthPixels > dm.heightPixels
-        val w = (dm.widthPixels * (if (land) 0.52 else 0.80)).toInt()
+        val w = (dm.widthPixels * (if (land) 0.52 else 0.88)).toInt()
         // NOT_FOCUSABLE (like the tab): interacting with the bar
         // must never steal window focus from the game underneath.
         // NOT_TOUCH_MODAL keeps touches outside the bar playable.
