@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -323,6 +324,7 @@ fun CompList(
     onOpenExternal: (String) -> Unit,
     overlay: Boolean,
     header: (@Composable () -> Unit)? = null,
+    topContentPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
     compact: Boolean = false
 ) {
@@ -358,7 +360,8 @@ fun CompList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize()
-                .padding(horizontal = if (overlay) 10.dp else 14.dp)
+                .padding(horizontal = if (overlay) 10.dp else 14.dp),
+            contentPadding = PaddingValues(top = topContentPadding)
         ) {
             if (!anyShown) {
                 item(key = "empty") {

@@ -203,47 +203,57 @@ internal fun OverlayContent(
             onDock = { onDock() },
             onStop = { onStop() }
         )
-        else -> CompList(
-            d, "", {},
-            onOpen = { n, t, s -> onSelectComp(Triple(n, t, s)) },
-            onOpenExternal = { slug -> onOpenExternal(slug) },
-            overlay = true,
-            listState = overlayListState,
-            compact = Prefs.compactMode(context),
-            header = {
-                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 2.dp)) {
-                    Spacer(Modifier.weight(1f))
-                    // 38dp hit areas, 30dp visual circles aligned to
-                    // the end edge so they sit flush, not inset.
+        else -> Box(Modifier.fillMaxSize()) {
+            // The list fills the whole panel and its LazyColumn
+            // scrolls up BEHIND the overlaid —/✕ controls, exactly
+            // like the guide's content scrolls behind its overlaid
+            // buttons. The controls used to be an in-flow header row
+            // stacked above the LazyColumn: a mostly-empty ~48dp
+            // dark band (a weight-1 spacer plus two small circles)
+            // that capped the list's viewport, so cards clipped at
+            // the band's bottom edge instead of flowing up to the
+            // top of the panel. topContentPadding keeps the first
+            // tier header clear of the buttons at index 0 only.
+            CompList(
+                d, "", {},
+                onOpen = { n, t, s -> onSelectComp(Triple(n, t, s)) },
+                onOpenExternal = { slug -> onOpenExternal(slug) },
+                overlay = true,
+                topContentPadding = 48.dp,
+                listState = overlayListState,
+                compact = Prefs.compactMode(context)
+            )
+            Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 8.dp)) {
+                // 38dp hit areas, 30dp visual circles aligned to
+                // the end edge so they sit flush, not inset.
+                Box(
+                    Modifier.size(38.dp)
+                        .clickable { onDock() },
+                    contentAlignment = Alignment.CenterEnd
+                ) {
                     Box(
-                        Modifier.size(38.dp)
-                            .clickable { onDock() },
-                        contentAlignment = Alignment.CenterEnd
+                        Modifier.size(30.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            Modifier.size(30.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(AppIcons.Minus, "Dock panel", Modifier.size(16.dp))
-                        }
+                        Icon(AppIcons.Minus, "Dock panel", Modifier.size(16.dp))
                     }
-                    Spacer(Modifier.width(4.dp))
+                }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    Modifier.size(38.dp)
+                        .clickable { onStop() },
+                    contentAlignment = Alignment.CenterEnd
+                ) {
                     Box(
-                        Modifier.size(38.dp)
-                            .clickable { onStop() },
-                        contentAlignment = Alignment.CenterEnd
+                        Modifier.size(30.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            Modifier.size(30.dp).clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.Close, "Close panel", Modifier.size(16.dp))
-                        }
+                        Icon(Icons.Filled.Close, "Close panel", Modifier.size(16.dp))
                     }
                 }
             }
-        )
+        }
     }
 }
