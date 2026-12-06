@@ -502,20 +502,27 @@ class MainActivity : ComponentActivity() {
             startActivity(i)
             return
         }
-        startOverlayService()
-        if (Prefs.hideOverlayInApp(this)) {
-            // Queued after the start intent: the tab stays hidden
-            // while the app is in the foreground and appears when
-            // the user switches away.
-            startService(
-                Intent(this, OverlayService::class.java)
-                    .setAction(OverlayService.ACTION_HIDE_TAB)
-            )
-        }
         Toast.makeText(
             this,
             "Floating mode on — look for the tab at the edge of your screen",
             Toast.LENGTH_LONG
         ).show()
+        // Start the overlay DOCKED (edge tab showing, panel tucked
+        // away) while this activity is still in the foreground —
+        // Android 12+/HyperOS refuse foreground-service starts from
+        // the background — then close the app so the user lands back
+        // on their game with the sidebar tab at the edge. The service
+        // is an independent foreground service (START_STICKY), so it
+        // stays alive after finish(). onStop() still sends
+        // ACTION_SHOW_TAB when "Hide overlay while app is open" is
+        // on; it lands on the same end state, so no race.
+        val svc = Intent(this, OverlayService::class.java)
+            .setAction(OverlayService.ACTION_SHOW_SIDEBAR)
+        if (Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(svc)
+        } else {
+            startService(svc)
+        }
+        finish()
     }
 }

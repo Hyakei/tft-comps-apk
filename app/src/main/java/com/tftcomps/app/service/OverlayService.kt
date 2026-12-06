@@ -72,6 +72,12 @@ class OverlayService : Service() {
 
         /** Restore the edge tab hidden by ACTION_HIDE_TAB. */
         const val ACTION_SHOW_TAB = "com.tftcomps.app.SHOW_TAB"
+
+        /** Land docked: tuck any open panel away and show the edge
+         *  tab. Sent by MainActivity's float button right before the
+         *  activity finishes, so the user lands on their game with
+         *  the sidebar tab waiting at the edge. */
+        const val ACTION_SHOW_SIDEBAR = "com.tftcomps.app.SHOW_SIDEBAR"
     }
 
     /** Set by ACTION_HIDE_TAB while MainActivity is in the foreground;
@@ -252,6 +258,17 @@ class OverlayService : Service() {
             ACTION_SHOW_TAB -> {
                 appInForeground = false
                 if (!panelShown) showTab()
+            }
+            ACTION_SHOW_SIDEBAR -> {
+                // The app is leaving the foreground (its activity is
+                // finishing right after sending this), so clear the
+                // foreground flag BEFORE dock(): dock() hides the tab
+                // again while the flag is set. MainActivity.onStop
+                // then sends ACTION_SHOW_TAB, which lands on the same
+                // end state (flag clear, tab shown; showTab() is
+                // idempotent), so the two intents cannot race.
+                appInForeground = false
+                if (panelShown) dock() else showTab()
             }
         }
         return START_STICKY
