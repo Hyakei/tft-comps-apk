@@ -1,5 +1,37 @@
 # TFT Comps — Changelog
 
+## v2.2 — TFT_TESTING_69 (2026-12-07)
+
+### Install note
+- Same signing key as v2.1.3 / v2.1.4, so updating in place works — **if you're coming from v2.1.2 or older, uninstall the old app first** (the signing key changed in v2.1.3, and Android cannot overwrite an app signed with a different key)
+
+### Floating overlay — MiniBar is now its own window
+- The MiniBar moved into a separate window from the panel: switching is instant hide-one/show-other, with no resize ghosting and no stale-surface flash
+- Each window keeps its own position — the MiniBar drags anywhere on screen and remembers its spot; the panel drags separately and now stays clamped inside the screen
+- Both windows build a fresh view every time they open, fixing the frozen panel after docking and reopening
+- Tap a comp → MiniBar; ☰ → list; ‹ → back to MiniBar; — docks; the edge tab reopens whichever window was up
+- A slow upward drag repositions the bar instead of docking it; a quick upward fling still docks
+- MiniBar top row rebuilt: no style pill, the comp name gets the full remaining width, and all five buttons are fixed circles that can never clip or crush
+- Panel opens near the top in landscape (in-game) and lower in portrait
+
+### Overlay reliability
+- Scroll position survives minimize/reopen and list ↔ guide switches (list position and guide scroll are both remembered)
+- Reopening the panel no longer flashes "Loading comps…" — comp data and stats stay loaded while the overlay runs
+- Float-button flow fixed: permission, panel-open, and overlay-off cases all behave
+- The guide's ‹ — ✕ controls now sit in a fixed top bar above the scroll, so Team Code / Copy and section headers never slide underneath them
+
+### Stats sheets
+- Sheets opened from the overlay use nearly the full panel height (96%) with room above the resize grip
+- Game counts are compact now (1.2M, 624.6K) so GAMES never wraps onto two lines; Mana shows as `0/30`
+- Play rates are capped at 100% — some champions showed 124.3% before
+- Item sheets show the recipe, the item description, and the top-12 best units for that item
+- Champions tab tells same-name variants apart: Akali (K/DA) vs Akali (True Damage)
+- "Needs unlock" rows in guides open the champion's stats when available
+
+### Data & maintenance
+- Stats regenerated (patch 19.1b): 91 champions, 144 items, 111 traits; the play-rate cap is now in the sync script itself
+- `validate_data.py` now checks `stats.json` too (parses, bundled copy matches, icons exist)
+
 ## v2.1.4 — TFT_TESTING_55 (2026-12-05)
 
 ### Install note
