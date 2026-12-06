@@ -205,10 +205,13 @@ internal fun ItemsTab(
 
 @Composable
 fun ItemStatsSheet(
-    item: ItemStat, stats: StatsData, onClose: () -> Unit,
-    onOpenUnit: (UnitEntry, UnitStats) -> Unit,
-    overlay: Boolean = false
+    item: ItemStat, stats: StatsData,
+    overlay: Boolean = false, onClose: () -> Unit,
+    onOpenUnit: (UnitEntry, UnitStats) -> Unit
 ) {
+    // overlay sits before the lambdas on purpose: the trailing
+    // lambda at every call site is onOpenUnit, and it must stay
+    // the last parameter or Kotlin binds it to overlay instead.
     val bestUnits = remember(item, stats) {
         if (item.holders.isNotEmpty()) {
             // Precomputed by the sync from ALL unit×item pairs

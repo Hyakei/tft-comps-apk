@@ -70,9 +70,12 @@ private fun starScale(base: Int, mult: Double): Int = floor(base * mult + 0.5).t
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UnitStatsSheet(
-    entry: UnitEntry, stats: UnitStats, patch: String, onClose: () -> Unit,
-    overlay: Boolean = false
+    entry: UnitEntry, stats: UnitStats, patch: String,
+    overlay: Boolean = false, onClose: () -> Unit
 ) {
+    // overlay sits before onClose on purpose: the trailing lambda
+    // at every call site is onClose, and it must stay the last
+    // parameter or Kotlin binds it to overlay instead.
     StatsSheetScaffold(onClose = onClose, overlay = overlay) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 340.dp
