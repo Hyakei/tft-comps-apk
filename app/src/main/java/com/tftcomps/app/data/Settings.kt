@@ -333,11 +333,12 @@ fun SettingsScreen(
             CardDivider()
             SettingAction(
                 "Floating position",
-                "Where the floating tab sits on the screen edge",
+                "Where the floating tab and mini bar sit on screen",
                 "Reset"
             ) {
                 ctx.getSharedPreferences("overlay", Context.MODE_PRIVATE)
-                    .edit().remove("tab_left").remove("tab_y").apply()
+                    .edit().remove("tab_left").remove("tab_y")
+                    .remove("mini_x").remove("mini_y").apply()
                 Toast.makeText(ctx, "Floating position reset to default", Toast.LENGTH_SHORT).show()
             }
             CardDivider()

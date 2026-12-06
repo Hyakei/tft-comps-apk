@@ -45,12 +45,9 @@ internal fun OverlayContent(
     context: android.content.Context,
     curMode: String,
     current: Triple<String, String, String>?,
-    guideOpen: Boolean,
     onCurrentChange: (Triple<String, String, String>) -> Unit,
     onSelectComp: (Triple<String, String, String>) -> Unit,
-    onExpandGuide: () -> Unit,
     onCloseGuide: () -> Unit,
-    onBackToList: () -> Unit,
     onCopy: (String) -> Unit,
     onDock: () -> Unit,
     onStop: () -> Unit,
@@ -146,6 +143,12 @@ internal fun OverlayContent(
             .collect { v -> onGuideScrollChanged(slug, v) }
     }
     LaunchedEffect(Unit) {
+        // The service already holds this session's payloads (the
+        // panel was reopened, or shown after the MiniBar window):
+        // the states above were seeded from them, so there is
+        // nothing to load or refresh. The cache-first load below
+        // runs only when the service has no data yet (cold start).
+        if (initialData != null && initialStats != null) return@LaunchedEffect
         // Same cache-first flow as the main app: disk cache first,
         // refresh swaps in only on a real payload change, bundled
         // asset only as the no-cache/no-connection fallback.
@@ -185,7 +188,7 @@ internal fun OverlayContent(
                 )
             }
         }
-        guideOpen && cur != null -> GuideScreen(
+        curMode == "guide" && cur != null -> GuideScreen(
             d, cur.first, cur.second, cur.third,
             onOpenComp = { n, t, s -> onCurrentChange(Triple(n, t, s)) },
             onCopy = { onCopy(it) },
@@ -194,14 +197,6 @@ internal fun OverlayContent(
             onDock = { onDock() },
             onStop = { onStop() },
             scrollState = guideScrollState
-        )
-        curMode == "mini" && cur != null -> MiniBar(
-            d, cur.first, cur.second, cur.third,
-            onExpand = { onExpandGuide() },
-            onCopy = { onCopy(it) },
-            onList = { onBackToList() },
-            onDock = { onDock() },
-            onStop = { onStop() }
         )
         else -> Box(Modifier.fillMaxSize()) {
             // The list fills the whole panel and its LazyColumn

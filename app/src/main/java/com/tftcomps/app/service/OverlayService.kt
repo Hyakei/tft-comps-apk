@@ -32,8 +32,16 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -101,13 +109,33 @@ class OverlayService : Service() {
     private var tab: TextView? = null
     private var tabParams: WindowManager.LayoutParams? = null
     private var tabAttached = false
-    private var miniActive = false
     private var owners: OverlayOwners? = null
 
-    // Compose-observed overlay state.
+    // The MiniBar's OWN window (see buildMini): separate from the
+    // panel window, so switching between them is hide-one /
+    // show-the-other and neither window ever resizes. A resized
+    // overlay window makes SurfaceFlinger present the stale buffer
+    // of the old mode inside the new bounds — the switch ghosting
+    // that the single-window design could not shake.
+    private var miniRoot: MiniRootLayout? = null
+    private var miniParams: WindowManager.LayoutParams? = null
+    private var miniComposeView: ComposeView? = null
+    private var miniShown = false
+
+    /** Which window the edge tab reopens: the one that was up when
+     *  the float was docked. */
+    private var lastWindow = "panel"
+
+    /** True while either overlay window is attached. The intents
+     *  and dock() key off this, so a window and the edge tab (or
+     *  two windows) are never attached at once. */
+    private val anyWindowShown: Boolean get() = panelShown || miniShown
+
+    // Compose-observed overlay state. curMode is the PANEL's
+    // content mode ("list" / "guide"); the MiniBar lives in its
+    // own window and is not a panel mode anymore.
     private var curMode by mutableStateOf("list")
     private var current by mutableStateOf<Triple<String, String, String>?>(null)
-    private var guideOpen by mutableStateOf(false)
 
     // Scroll positions persisted OUTSIDE the composition, as plain
     // ints: if the panel's ComposeView is ever fully recreated (not
@@ -124,9 +152,10 @@ class OverlayService : Service() {
     // fresh ComposeView (every reopen from the edge tab) starts with
     // the data already in hand instead of flashing "Loading comps…"
     // while its LaunchedEffect reloads from disk. Null only until
-    // the first load completes (genuine cold start).
-    private var loadedData: CompData? = null
-    private var loadedStats: StatsData? = null
+    // the first load completes (genuine cold start). Snapshot state,
+    // because the MiniBar window's composition reads them too.
+    private var loadedData by mutableStateOf<CompData?>(null)
+    private var loadedStats by mutableStateOf<StatsData?>(null)
 
     // Mode-switch coordination (see applyMode): the window resize
     // and the Compose content flip must not land in different
@@ -138,13 +167,10 @@ class OverlayService : Service() {
     private var pendingLayoutListener: View.OnLayoutChangeListener? = null
     private var pendingSwitchRunnable: Runnable? = null
 
-    // Sizes the panel window for the current mode. List and guide share
-    // a compact corner-panel footprint (LoLCHESS-style) in landscape;
-    // the mini bar is a slim strip.
+    // Sizes the panel window for the current mode. List and guide
+    // share a compact corner-panel footprint (LoLCHESS-style) in
+    // landscape.
     private fun applyMode(mode: String) {
-        miniActive = mode == "mini"
-        handle?.visibility = if (miniActive) View.GONE else View.VISIBLE
-        grip?.visibility = if (miniActive) View.GONE else View.VISIBLE
         val pp = panelParams
         if (pp == null) {
             curMode = mode
@@ -154,21 +180,16 @@ class OverlayService : Service() {
         val land = dm.widthPixels > dm.heightPixels
         val newW: Int
         val newH: Int
-        if (miniActive) {
-            newW = (dm.widthPixels * (if (land) 0.52 else 0.80)).toInt()
-            newH = dp(100)
+        // "list" and "guide" share the same compact footprint — the
+        // expanded guide matches the list panel's size. A size the
+        // user set with the resize grip wins over the preset.
+        val saved = savedSize(mode)
+        if (saved != null) {
+            newW = clampW(saved.first, dm)
+            newH = clampH(saved.second, dm)
         } else {
-            // "list" and "guide" share the same compact footprint — the
-            // expanded guide matches the list panel's size. A size the
-            // user set with the resize grip wins over the preset.
-            val saved = savedSize(mode)
-            if (saved != null) {
-                newW = clampW(saved.first, dm)
-                newH = clampH(saved.second, dm)
-            } else {
-                newW = (dm.widthPixels * (if (land) 0.46 else 0.88)).toInt()
-                newH = (dm.heightPixels * (if (land) 0.82 else 0.62)).toInt()
-            }
+            newW = (dm.widthPixels * (if (land) 0.46 else 0.88)).toInt()
+            newH = (dm.heightPixels * (if (land) 0.82 else 0.62)).toInt()
         }
         val sizeChanged = pp.width != newW || pp.height != newH
         pp.width = newW
@@ -194,9 +215,10 @@ class OverlayService : Service() {
         }
         // The resize and the content flip used to be fired together
         // and land in different frames: curMode flipped at once, so
-        // the new content composed at the OLD window size (mini bar
-        // inside the tall list panel, list clipped inside the 100dp
-        // mini window) while the stale surface ghosted over it.
+        // the new content composed at the OLD window size while the
+        // stale surface ghosted over it. (This deferral now only
+        // serves list <-> guide switches whose saved sizes differ;
+        // the MiniBar has its own window and never resizes.)
         // Now: hide the content with alpha (never detach or GONE —
         // the ComposeView stays attached, its WindowRecomposer
         // stays live and keeps measuring at the new size) and flip
@@ -315,7 +337,7 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (moved && !miniActive) {
+                    if (moved) {
                         saveSize(curMode, pp.width, pp.height)
                     }
                     true
@@ -340,13 +362,13 @@ class OverlayService : Service() {
         when (intent?.action) {
             ACTION_HIDE_TAB -> {
                 appInForeground = true
-                // While the panel is open the tab is already hidden;
+                // While a window is open the tab is already hidden;
                 // the flag alone covers that case (dock() checks it).
-                if (!panelShown) hideTab()
+                if (!anyWindowShown) hideTab()
             }
             ACTION_SHOW_TAB -> {
                 appInForeground = false
-                if (!panelShown) showTab()
+                if (!anyWindowShown) showTab()
             }
             ACTION_SHOW_SIDEBAR -> {
                 // The app is leaving the foreground (its activity is
@@ -357,7 +379,7 @@ class OverlayService : Service() {
                 // end state (flag clear, tab shown; showTab() is
                 // idempotent), so the two intents cannot race.
                 appInForeground = false
-                if (panelShown) dock() else showTab()
+                if (anyWindowShown) dock() else showTab()
             }
         }
         return START_STICKY
@@ -377,6 +399,11 @@ class OverlayService : Service() {
         if (panelShown && p != null) {
             wm.removeView(p)
             panelShown = false
+        }
+        val mr = miniRoot
+        if (miniShown && mr != null) {
+            wm.removeView(mr)
+            miniShown = false
         }
         owners?.destroy()
         super.onDestroy()
@@ -517,7 +544,7 @@ class OverlayService : Service() {
                     val moved = abs(e.rawX - downX) > dp(8) ||
                         abs(e.rawY - downY) > dp(8)
                     if (!moved && System.currentTimeMillis() - downT < 350) {
-                        showPanel()
+                        reopenLastWindow()
                     } else {
                         val left = tp.x + tp.width / 2 < dm.widthPixels / 2
                         placeTab(left, tp.y)
@@ -530,6 +557,9 @@ class OverlayService : Service() {
     }
 
     private fun showPanel() {
+        lastWindow = "panel"
+        // Mutual exclusion: the MiniBar window goes away first.
+        hideMiniWindow()
         // Drop any switch callback left over from before the dock,
         // and make sure the content starts visible.
         switchToken++
@@ -563,74 +593,198 @@ class OverlayService : Service() {
         }
     }
 
-    // ----- Edge dock: swipe up tucks the float into a slim edge tab -----
-
-    private fun tabBackground(left: Boolean): GradientDrawable {
-        val r = dp(10).toFloat()
-        // Corner radii order: TL, TR, BR, BL (x/y pairs). Only the
-        // corners facing into the screen are rounded.
-        val radii = if (left) {
-            floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
-        } else {
-            floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-        }
-        return GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(0xFF2A2F3A.toInt())
-            cornerRadii = radii
-        }
+    /** The edge tab reopens whichever window was up at dock time. */
+    private fun reopenLastWindow() {
+        if (lastWindow == "mini" && current != null) showMini() else showPanel()
     }
 
-    /** Tucks the panel into the edge tab. Triggered by a swipe up on
-     *  the panel handle or the mini bar. */
-    private fun dock() {
+    /** Removes the panel window and disposes its ComposeView (the
+     *  fresh-ComposeView-on-show pattern: a detached ComposeView's
+     *  WindowRecomposer is cancelled by removeView(), and reusing
+     *  it revives a composition whose clicks and recompositions are
+     *  dead). Everything worth keeping lives in the service fields. */
+    private fun hidePanelWindow() {
         if (!panelShown) return
-        // A mode switch may be mid-flight (content hidden, waiting
-        // for the resize): cancel it so its callback can never fire
-        // against the next panel. The ComposeView is disposed below
-        // anyway, and the fresh one starts visible.
         switchToken++
         cancelPendingSwitch()
         val p = panelRoot ?: return
         wm.removeView(p)
         panelShown = false
-        // Dispose the panel's ComposeView outright: removeView()
-        // cancels its WindowRecomposer, and re-adding the same view
-        // later revives a composition whose recomposer is dead — the
-        // panel redraws but ignores every touch. showPanel() builds
-        // a fresh ComposeView instead; all state worth keeping lives
-        // in this service's fields, not in the composition.
         composeView?.let { cv ->
             cv.disposeComposition()
             (cv.parent as? android.view.ViewGroup)?.removeView(cv)
         }
         composeView = null
-        // The tab returns to its PERSISTED spot (tab_left / tab_y,
-        // which only a user drag of the tab itself updates). It used
-        // to be placed at the docking panel's vertical center, which
-        // made it jump: the tall guide panel and the short mini bar
-        // have very different centers, and placeTab() also overwrote
-        // the persisted Y with that derived value on every dock.
-        showTab()
-        // "Hide overlay while app is open": if TFT Comps itself is in
-        // the foreground, the tab stays tucked away until it leaves.
-        if (appInForeground) hideTab()
     }
 
-    private fun handleButton(text: String): TextView {
-        val v = TextView(this)
-        v.text = text
-        v.setTextColor(0xFFC6CCDC.toInt())
-        v.textSize = 13f
-        v.gravity = Gravity.CENTER
-        v.layoutParams = LinearLayout.LayoutParams(dp(38), dp(26))
-        return v
+    /** Removes the MiniBar window and disposes its ComposeView,
+     *  same pattern as hidePanelWindow(). */
+    private fun hideMiniWindow() {
+        if (!miniShown) return
+        val r = miniRoot ?: return
+        wm.removeView(r)
+        miniShown = false
+        miniComposeView?.let { cv ->
+            cv.disposeComposition()
+            (cv.parent as? android.view.ViewGroup)?.removeView(cv)
+        }
+        miniComposeView = null
     }
 
-    // In mini mode the window drags NATIVELY from the mini bar's grip
-    // zone (left part of the title row): drags are intercepted once they
-    // pass a small slop, so taps and the bar's buttons still work.
-    private inner class PanelLayout : LinearLayout(this@OverlayService) {
+    /** Shows the MiniBar in its own window, hiding the panel.
+     *  The bar renders from the service's loaded data and selected
+     *  comp; without them there is nothing to show (unreachable in
+     *  practice — selecting a comp requires the loaded list — so
+     *  the panel, which loads the data, is the fallback). */
+    private fun showMini() {
+        if (current == null || loadedData == null) {
+            showPanel()
+            return
+        }
+        lastWindow = "mini"
+        hidePanelWindow()
+        if (miniRoot == null) {
+            buildMini()
+        }
+        if (miniComposeView == null) {
+            // Fresh ComposeView on every show, same as the panel:
+            // the one from the last show was disposed on hide.
+            val own = owners ?: return
+            val cv = createMiniComposeView(own)
+            miniComposeView = cv
+            miniRoot?.addView(
+                cv, android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        val mp = miniParams ?: return
+        // Recompute the width for the current orientation and clamp
+        // the remembered spot on-screen: rotating between the
+        // launcher (portrait) and the game (landscape) must never
+        // leave the bar off-screen.
+        val dm: DisplayMetrics = resources.displayMetrics
+        val land = dm.widthPixels > dm.heightPixels
+        mp.width = (dm.widthPixels * (if (land) 0.52 else 0.80)).toInt()
+        val sp = getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
+        val (x, y) = clampedMiniPos(
+            if (sp.contains("mini_x")) sp.getInt("mini_x", 0) else mp.x,
+            if (sp.contains("mini_y")) sp.getInt("mini_y", 0) else mp.y
+        )
+        mp.x = x
+        mp.y = y
+        if (!miniShown) {
+            // The tab must not overlap the bar; it returns on dock.
+            hideTab()
+            val r = miniRoot ?: return
+            // User-set panel opacity (Settings → Floating panel).
+            r.alpha = Prefs.overlayOpacity(this)
+            wm.addView(r, mp)
+            miniShown = true
+        }
+    }
+
+    /** Clamps a MiniBar position so the bar stays fully on-screen
+     *  for the current display metrics. */
+    private fun clampedMiniPos(x: Int, y: Int): Pair<Int, Int> {
+        val dm: DisplayMetrics = resources.displayMetrics
+        val w = miniParams?.width ?: (dm.widthPixels * 0.80f).toInt()
+        val h = miniParams?.height ?: dp(100)
+        return Pair(
+            x.coerceIn(0, max(0, dm.widthPixels - w)),
+            y.coerceIn(0, max(0, dm.heightPixels - h))
+        )
+    }
+
+    /** Builds the MiniBar window's root and params (once; the
+     *  ComposeView inside is recreated on every show). */
+    private fun buildMini() {
+        val root = MiniRootLayout()
+        miniRoot = root
+        root.setBackgroundColor(0xFF1D2026.toInt())
+        // Rounded corners, same treatment as the panel window.
+        root.clipToOutline = true
+        root.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(16).toFloat())
+            }
+        }
+        val own = ensureOwners()
+        root.setViewTreeLifecycleOwner(own)
+        root.setViewTreeViewModelStoreOwner(own)
+        root.setViewTreeSavedStateRegistryOwner(own)
+        val dm: DisplayMetrics = resources.displayMetrics
+        val land = dm.widthPixels > dm.heightPixels
+        val w = (dm.widthPixels * (if (land) 0.52 else 0.80)).toInt()
+        // NOT_FOCUSABLE (like the tab): interacting with the bar
+        // must never steal window focus from the game underneath.
+        // NOT_TOUCH_MODAL keeps touches outside the bar playable.
+        val mp = WindowManager.LayoutParams(
+            w, dp(100), overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        )
+        miniParams = mp
+        mp.gravity = Gravity.TOP or Gravity.START
+        mp.x = dp(10)
+        mp.y = dp(90)
+    }
+
+    /** A fresh ComposeView hosting ONLY the MiniBar composable,
+     *  fed directly from the service's loaded data and selected
+     *  comp — no list/guide states, no load effects: the panel's
+     *  composition owns loading and refreshing. */
+    private fun createMiniComposeView(own: OverlayOwners): ComposeView {
+        val cv = ComposeView(this)
+        cv.setViewTreeLifecycleOwner(own)
+        cv.setViewTreeViewModelStoreOwner(own)
+        cv.setViewTreeSavedStateRegistryOwner(own)
+        cv.setContent {
+            TftTheme(dynamic = Prefs.monet(this@OverlayService)) {
+                val d = loadedData
+                val cur = current
+                if (d != null && cur != null) {
+                    MiniBar(
+                        d, cur.first, cur.second, cur.third,
+                        onExpand = { expandGuide() },
+                        onCopy = { copyFromOverlay(it) },
+                        onList = { backToList() },
+                        onDock = { dock() },
+                        onStop = { stopSelf() }
+                    )
+                } else {
+                    // Unreachable in practice (showMini guards on
+                    // data + comp): a plain themed bar rather than
+                    // a broken composition.
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        Text(
+                            cur?.first ?: "",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.align(Alignment.CenterStart)
+                                .padding(start = 12.dp)
+                        )
+                    }
+                }
+            }
+        }
+        return cv
+    }
+
+    /** The MiniBar window's root: drags the bar by its grip zone
+     *  (left part of the title row), like the old in-panel mini
+     *  mode — drags are intercepted once they pass a small slop,
+     *  so taps and the bar's buttons still work. The dragged spot
+     *  is the bar's own (mini_x / mini_y, never the panel's
+     *  w_/h_ size keys), clamped on-screen, and a quick upward
+     *  fling docks. */
+    private inner class MiniRootLayout :
+        android.widget.FrameLayout(this@OverlayService) {
         private var dragStartX = 0f
         private var dragStartY = 0f
         private var dragWinX = 0
@@ -639,19 +793,16 @@ class OverlayService : Service() {
         private var dragging = false
 
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-            if (!miniActive) {
-                return super.onInterceptTouchEvent(ev)
-            }
             return when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     dragCandidate = ev.x < width * 0.32f && ev.y < dp(52)
                     dragging = false
                     dragStartX = ev.rawX
                     dragStartY = ev.rawY
-                    val pp = panelParams
-                    if (pp != null) {
-                        dragWinX = pp.x
-                        dragWinY = pp.y
+                    val mp = miniParams
+                    if (mp != null) {
+                        dragWinX = mp.x
+                        dragWinY = mp.y
                     }
                     false
                 }
@@ -671,15 +822,19 @@ class OverlayService : Service() {
 
         override fun onTouchEvent(ev: MotionEvent): Boolean {
             if (dragging) {
-                val pp = panelParams
+                val mp = miniParams
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_MOVE -> {
-                        if (pp != null) {
-                            pp.x = dragWinX + (ev.rawX - dragStartX).roundToInt()
-                            pp.y = dragWinY + (ev.rawY - dragStartY).roundToInt()
-                            val root = panelRoot
-                            if (panelShown && root != null) {
-                                wm.updateViewLayout(root, pp)
+                        if (mp != null) {
+                            val (x, y) = clampedMiniPos(
+                                dragWinX + (ev.rawX - dragStartX).roundToInt(),
+                                dragWinY + (ev.rawY - dragStartY).roundToInt()
+                            )
+                            mp.x = x
+                            mp.y = y
+                            val root = miniRoot
+                            if (miniShown && root != null) {
+                                wm.updateViewLayout(root, mp)
                             }
                         }
                         return true
@@ -689,11 +844,17 @@ class OverlayService : Service() {
                         val dx = ev.rawX - dragStartX
                         dragging = false
                         dragCandidate = false
-                        // A quick upward fling from the mini bar docks.
+                        // A quick upward fling from the bar docks.
                         if (ev.actionMasked == MotionEvent.ACTION_UP &&
                             dy < -dp(50) && abs(dy) > abs(dx) * 1.2f
                         ) {
                             dock()
+                        } else if (mp != null) {
+                            getSharedPreferences(
+                                "overlay", android.content.Context.MODE_PRIVATE
+                            ).edit()
+                                .putInt("mini_x", mp.x).putInt("mini_y", mp.y)
+                                .apply()
                         }
                         return true
                     }
@@ -704,26 +865,61 @@ class OverlayService : Service() {
         }
     }
 
+    // ----- Edge dock: swipe up tucks the float into a slim edge tab -----
+
+    private fun tabBackground(left: Boolean): GradientDrawable {
+        val r = dp(10).toFloat()
+        // Corner radii order: TL, TR, BR, BL (x/y pairs). Only the
+        // corners facing into the screen are rounded.
+        val radii = if (left) {
+            floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+        } else {
+            floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+        }
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(0xFF2A2F3A.toInt())
+            cornerRadii = radii
+        }
+    }
+
+    /** Tucks the float into the edge tab, whichever window is up.
+     *  Triggered by a swipe up on the panel handle or the mini
+     *  bar, or by the — button in either window. */
+    private fun dock() {
+        if (!anyWindowShown) return
+        // Both windows go away (their ComposeViews are disposed;
+        // state worth keeping lives in this service's fields), and
+        // the tab returns to its PERSISTED spot (tab_left / tab_y,
+        // which only a user drag of the tab itself updates — it
+        // used to be placed at the docking panel's vertical center,
+        // which made it jump between docks).
+        hidePanelWindow()
+        hideMiniWindow()
+        showTab()
+        // "Hide overlay while app is open": if TFT Comps itself is in
+        // the foreground, the tab stays tucked away until it leaves.
+        if (appInForeground) hideTab()
+    }
+
     /** Lifecycle/viewmodel/saved-state owners for the overlay's ComposeView. */
     private fun selectComp(sel: Triple<String, String, String>) {
         current = sel
-        guideOpen = false
-        applyMode("mini")
+        showMini()
     }
 
     private fun expandGuide() {
-        guideOpen = true
         applyMode("guide")
+        showPanel()
     }
 
     private fun closeGuide() {
-        guideOpen = false
-        applyMode("mini")
+        showMini()
     }
 
     private fun backToList() {
-        guideOpen = false
         applyMode("list")
+        showPanel()
     }
 
     private fun copyFromOverlay(text: String) {
@@ -754,12 +950,9 @@ class OverlayService : Service() {
                     context = this@OverlayService,
                     curMode = curMode,
                     current = current,
-                    guideOpen = guideOpen,
                     onCurrentChange = { current = it },
                     onSelectComp = { selectComp(it) },
-                    onExpandGuide = { expandGuide() },
                     onCloseGuide = { closeGuide() },
-                    onBackToList = { backToList() },
                     onCopy = { copyFromOverlay(it) },
                     onDock = { dock() },
                     onStop = { stopSelf() },
@@ -791,6 +984,18 @@ class OverlayService : Service() {
         return cv
     }
 
+    /** The shared lifecycle/viewmodel/saved-state owners for both
+     *  windows' ComposeViews: created once, RESUMED for the whole
+     *  life of the service, destroyed in onDestroy(). */
+    private fun ensureOwners(): OverlayOwners {
+        owners?.let { return it }
+        val own = OverlayOwners()
+        owners = own
+        own.create()
+        own.resume()
+        return own
+    }
+
     private fun buildPanel() {
         // The window's root view is a plain wrapper: Compose's window
         // recomposer resolves the view-tree owners from the root view
@@ -798,7 +1003,7 @@ class OverlayService : Service() {
         // good measure, on the panel and the ComposeView too).
         val root = android.widget.FrameLayout(this)
         panelRoot = root
-        val p = PanelLayout()
+        val p = LinearLayout(this)
         panel = p
         p.orientation = LinearLayout.VERTICAL
         p.setBackgroundColor(0xFF1D2026.toInt())
@@ -826,10 +1031,7 @@ class OverlayService : Service() {
         h.addView(title)
         p.addView(h)
 
-        val own = OverlayOwners()
-        owners = own
-        own.create()
-        own.resume()
+        val own = ensureOwners()
         // Register the owners on every level of the window hierarchy:
         // the wrapper root (where the window recomposer looks), the
         // panel, and the ComposeView itself.
@@ -853,8 +1055,7 @@ class OverlayService : Service() {
             )
         )
 
-        // Resize grip in the panel's bottom-right corner (list/guide
-        // modes only; applyMode hides it in mini mode).
+        // Resize grip in the panel's bottom-right corner.
         val gr = ResizeGripView()
         grip = gr
         gr.setOnTouchListener(ResizeTouch())
