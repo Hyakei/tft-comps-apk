@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,19 +54,36 @@ internal fun OverlayContent(
     onCopy: (String) -> Unit,
     onDock: () -> Unit,
     onStop: () -> Unit,
-    onOpenExternal: (String) -> Unit
+    onOpenExternal: (String) -> Unit,
+    // Scroll persistence owned by OverlayService (plain ints there):
+    // the initial values seed the states if this composition is ever
+    // recreated, and the callbacks keep the service's copy current.
+    initialListIndex: Int = 0,
+    initialListOffset: Int = 0,
+    onListScrollChanged: (Int, Int) -> Unit = { _, _ -> },
+    initialGuideScroll: Int = 0,
+    onGuideScrollChanged: (String?, Int) -> Unit = { _, _ -> }
 ) {
     var data by remember { mutableStateOf<CompData?>(null) }
     var stats by remember { mutableStateOf<StatsData?>(null) }
     // Hoisted above the mode branches: selecting a comp unmounts the
     // list (mini bar / guide branch), which used to reset its scroll
     // to the top when coming back to the full tier list.
-    val overlayListState = rememberLazyListState()
+    val overlayListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialListIndex,
+        initialFirstVisibleItemScrollOffset = initialListOffset
+    )
+    LaunchedEffect(overlayListState) {
+        snapshotFlow {
+            overlayListState.firstVisibleItemIndex to
+                overlayListState.firstVisibleItemScrollOffset
+        }.collect { (i, o) -> onListScrollChanged(i, o) }
+    }
     // Same hoisting for the guide's scroll: it survives the
     // guide <-> mini/list branch switches and (with the panel's
     // DisposeOnLifecycleDestroyed strategy) minimize/restore. It
     // resets only when a different comp is selected.
-    val guideScrollState = rememberScrollState()
+    val guideScrollState = rememberScrollState(initial = initialGuideScroll)
     var guideScrollSlug by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(current?.third) {
         val slug = current?.third
@@ -73,6 +91,11 @@ internal fun OverlayContent(
             guideScrollState.scrollTo(0)
             guideScrollSlug = slug
         }
+    }
+    LaunchedEffect(guideScrollState, current?.third) {
+        val slug = current?.third
+        snapshotFlow { guideScrollState.value }
+            .collect { v -> onGuideScrollChanged(slug, v) }
     }
     LaunchedEffect(Unit) {
         // Same cache-first flow as the main app: disk cache first,

@@ -103,6 +103,17 @@ class OverlayService : Service() {
     private var current by mutableStateOf<Triple<String, String, String>?>(null)
     private var guideOpen by mutableStateOf(false)
 
+    // Scroll positions persisted OUTSIDE the composition, as plain
+    // ints: if the panel's ComposeView is ever fully recreated (not
+    // just detached), these seed the recreated list/guide scroll
+    // states, so the tier list never resets to the top across
+    // dock/reopen cycles. They are plain service fields, so they die
+    // with the service — stopping the overlay (✕) is the reset.
+    private var savedListIndex = 0
+    private var savedListOffset = 0
+    private var savedGuideScroll = 0
+    private var savedGuideSlug: String? = null
+
     // Sizes the panel window for the current mode. List and guide share
     // a compact corner-panel footprint (LoLCHESS-style) in landscape;
     // the mini bar is a slim strip.
@@ -654,6 +665,16 @@ class OverlayService : Service() {
                     onCopy = { copyFromOverlay(it) },
                     onDock = { dock() },
                     onStop = { stopSelf() },
+                    initialListIndex = savedListIndex,
+                    initialListOffset = savedListOffset,
+                    onListScrollChanged = { i, o ->
+                        savedListIndex = i; savedListOffset = o
+                    },
+                    initialGuideScroll =
+                        if (savedGuideSlug == current?.third) savedGuideScroll else 0,
+                    onGuideScrollChanged = { slug, v ->
+                        savedGuideSlug = slug; savedGuideScroll = v
+                    },
                     onOpenExternal = { slug ->
                         val i = Intent(
                             Intent.ACTION_VIEW,
