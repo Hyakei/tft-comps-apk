@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -625,6 +626,16 @@ class OverlayService : Service() {
         p.setViewTreeViewModelStoreOwner(own)
         p.setViewTreeSavedStateRegistryOwner(own)
         val cv = ComposeView(this)
+        // dock() removes the panel from the WindowManager and
+        // showPanel() re-adds it. A ComposeView's default strategy
+        // disposes its composition on detach, which threw away every
+        // remembered state on each minimize/restore (tier list and
+        // guide scroll positions, loaded data). Dispose only when the
+        // owners' lifecycle is destroyed — in onDestroy — so the
+        // composition survives detach/reattach cycles.
+        cv.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnLifecycleDestroyed
+        )
         cv.setViewTreeLifecycleOwner(own)
         cv.setViewTreeViewModelStoreOwner(own)
         cv.setViewTreeSavedStateRegistryOwner(own)

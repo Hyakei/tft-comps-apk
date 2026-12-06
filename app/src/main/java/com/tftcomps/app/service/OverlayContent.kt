@@ -7,6 +7,7 @@ import com.tftcomps.app.ui.guide.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,6 +61,19 @@ internal fun OverlayContent(
     // list (mini bar / guide branch), which used to reset its scroll
     // to the top when coming back to the full tier list.
     val overlayListState = rememberLazyListState()
+    // Same hoisting for the guide's scroll: it survives the
+    // guide <-> mini/list branch switches and (with the panel's
+    // DisposeOnLifecycleDestroyed strategy) minimize/restore. It
+    // resets only when a different comp is selected.
+    val guideScrollState = rememberScrollState()
+    var guideScrollSlug by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(current?.third) {
+        val slug = current?.third
+        if (slug != null && slug != guideScrollSlug) {
+            guideScrollState.scrollTo(0)
+            guideScrollSlug = slug
+        }
+    }
     LaunchedEffect(Unit) {
         // Same cache-first flow as the main app: disk cache first,
         // refresh swaps in only on a real payload change, bundled
@@ -107,7 +121,8 @@ internal fun OverlayContent(
             stats = stats,
             onBack = { onCloseGuide() },
             onDock = { onDock() },
-            onStop = { onStop() }
+            onStop = { onStop() },
+            scrollState = guideScrollState
         )
         curMode == "mini" && cur != null -> MiniBar(
             d, cur.first, cur.second, cur.third,

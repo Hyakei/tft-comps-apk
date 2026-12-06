@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +65,10 @@ fun GuideScreen(
     stats: StatsData? = null,
     onBack: (() -> Unit)? = null,
     onDock: (() -> Unit)? = null,
-    onStop: (() -> Unit)? = null
+    onStop: (() -> Unit)? = null,
+    /** Hoisted by the overlay so the scroll survives branch switches
+     *  and minimize/restore; the main app uses the default. */
+    scrollState: ScrollState = rememberScrollState()
 ) {
     val guide = data.guides[slug]
     var drawerUnit by remember { mutableStateOf<UnitEntry?>(null) }
@@ -84,7 +88,7 @@ fun GuideScreen(
     Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(18.dp)
     ) {
         if (topBar != null) topBar()
