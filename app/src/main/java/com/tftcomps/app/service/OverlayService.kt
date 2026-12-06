@@ -120,6 +120,14 @@ class OverlayService : Service() {
     private var savedGuideScroll = 0
     private var savedGuideSlug: String? = null
 
+    // The last loaded comp/stats payloads, held by the service so a
+    // fresh ComposeView (every reopen from the edge tab) starts with
+    // the data already in hand instead of flashing "Loading comps…"
+    // while its LaunchedEffect reloads from disk. Null only until
+    // the first load completes (genuine cold start).
+    private var loadedData: CompData? = null
+    private var loadedStats: StatsData? = null
+
     // Sizes the panel window for the current mode. List and guide share
     // a compact corner-panel footprint (LoLCHESS-style) in landscape;
     // the mini bar is a slim strip.
@@ -485,15 +493,10 @@ class OverlayService : Service() {
         }
     }
 
-    /** Tucks the panel into the edge tab on the nearest screen edge,
-     *  at the panel's height. Triggered by a swipe up on the panel
-     *  handle or the mini bar. */
+    /** Tucks the panel into the edge tab. Triggered by a swipe up on
+     *  the panel handle or the mini bar. */
     private fun dock() {
         if (!panelShown) return
-        val pp = panelParams ?: return
-        val dm: DisplayMetrics = resources.displayMetrics
-        val left = pp.x + pp.width / 2 < dm.widthPixels / 2
-        val centerY = pp.y + pp.height / 2
         val p = panelRoot ?: return
         wm.removeView(p)
         panelShown = false
@@ -508,7 +511,13 @@ class OverlayService : Service() {
             (cv.parent as? android.view.ViewGroup)?.removeView(cv)
         }
         composeView = null
-        placeTab(left, centerY - dp(58) / 2)
+        // The tab returns to its PERSISTED spot (tab_left / tab_y,
+        // which only a user drag of the tab itself updates). It used
+        // to be placed at the docking panel's vertical center, which
+        // made it jump: the tall guide panel and the short mini bar
+        // have very different centers, and placeTab() also overwrote
+        // the persisted Y with that derived value on every dock.
+        showTab()
         // "Hide overlay while app is open": if TFT Comps itself is in
         // the foreground, the tab stays tucked away until it leaves.
         if (appInForeground) hideTab()
@@ -671,6 +680,9 @@ class OverlayService : Service() {
                     onGuideScrollChanged = { slug, v ->
                         savedGuideSlug = slug; savedGuideScroll = v
                     },
+                    initialData = loadedData,
+                    initialStats = loadedStats,
+                    onDataLoaded = { d, s -> loadedData = d; loadedStats = s },
                     onOpenExternal = { slug ->
                         val i = Intent(
                             Intent.ACTION_VIEW,

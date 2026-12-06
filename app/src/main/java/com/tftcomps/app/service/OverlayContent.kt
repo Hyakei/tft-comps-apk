@@ -63,16 +63,59 @@ internal fun OverlayContent(
     onListScrollChanged: (Int, Int) -> Unit = { _, _ -> },
     initialGuideScroll: Int = 0,
     initialGuideSlug: String? = null,
-    onGuideScrollChanged: (String?, Int) -> Unit = { _, _ -> }
+    onGuideScrollChanged: (String?, Int) -> Unit = { _, _ -> },
+    // Data persistence owned by OverlayService: the payloads it
+    // already loaded seed this composition (no "Loading comps…"
+    // flash on reopen), and every load/refresh is reported back.
+    initialData: CompData? = null,
+    initialStats: StatsData? = null,
+    onDataLoaded: (CompData?, StatsData?) -> Unit = { _, _ -> }
 ) {
-    var data by remember { mutableStateOf<CompData?>(null) }
-    var stats by remember { mutableStateOf<StatsData?>(null) }
+    var data by remember { mutableStateOf(initialData) }
+    var stats by remember { mutableStateOf(initialStats) }
+    // Keep the service's copies current, so the next fresh
+    // composition (the next reopen from the edge tab) starts with
+    // this data already in hand and never flashes the loading state.
+    LaunchedEffect(data, stats) { onDataLoaded(data, stats) }
     // Hoisted above the mode branches: selecting a comp unmounts the
     // list (mini bar / guide branch), which used to reset its scroll
     // to the top when coming back to the full tier list.
+    // Sanitize the restored scroll position against the data the
+    // list will first render. The item layout mirrors CompList: one
+    // header item per non-empty tier, then its comp items, then a
+    // trailing spacer item. Two failure modes otherwise: an index
+    // past the end of a since-shrunk list, and — the visible one —
+    // an offset saved against a tall comp card landing on a ~42dp
+    // tier header after the data changed under the saved position:
+    // LazyColumn then leaves a blank gap at the top of the list
+    // (seen at the A→B boundary) until the next scroll re-anchors.
+    val safeListIndex: Int
+    val safeListOffset: Int
+    val seedData = initialData
+    if (seedData != null) {
+        var idx = 0
+        var lastIndex = 0
+        var indexIsHeader = false
+        for ((_, comps) in seedData.tiers) {
+            if (comps.isEmpty()) continue
+            if (initialListIndex == idx) indexIsHeader = true
+            idx += 1 + comps.size
+            lastIndex = idx // the trailing spacer item sits here
+        }
+        safeListIndex = initialListIndex.coerceIn(0, lastIndex)
+        safeListOffset = if (indexIsHeader && safeListIndex == initialListIndex) {
+            val headerPx = (42 * context.resources.displayMetrics.density).toInt()
+            initialListOffset.coerceIn(0, headerPx)
+        } else {
+            initialListOffset
+        }
+    } else {
+        safeListIndex = initialListIndex
+        safeListOffset = initialListOffset
+    }
     val overlayListState = rememberLazyListState(
-        initialFirstVisibleItemIndex = initialListIndex,
-        initialFirstVisibleItemScrollOffset = initialListOffset
+        initialFirstVisibleItemIndex = safeListIndex,
+        initialFirstVisibleItemScrollOffset = safeListOffset
     )
     LaunchedEffect(overlayListState) {
         snapshotFlow {
