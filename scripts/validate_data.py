@@ -4,7 +4,10 @@
 Catches the accident classes this project has actually hit:
 - data.json / stats.json that do not parse (the v1.7 editor-paste corruption),
 - bundled copies in assets/ drifting from the repo-root files,
-- guides / stats entries referencing icon files that were never uploaded.
+- guides / stats entries referencing icon files that were never uploaded,
+- near-empty payloads: an upstream API change returning 200 with no
+  guides/units must fail here instead of being auto-committed by the
+  sync workflow and bundled into the next release.
 
 Usage: python3 scripts/validate_data.py [repo-root]
 Exit code 0 = valid (warnings allowed), 1 = errors found.
@@ -19,6 +22,17 @@ ASSETS = ROOT / "app" / "src" / "main" / "assets"
 
 errors = []
 warnings = []
+
+# Minimum-content floors (Set 19 baseline, Dec 2026: 52 guides / 40 tier
+# rows / 91 units / 144 items / 111 traits). The sync workflow auto-commits
+# whatever the upstream APIs return; without floors, an empty-but-200
+# upstream response would silently poison data.json/stats.json and the
+# bundled assets. Adjust on a set rollover.
+MIN_GUIDES = 40
+MIN_TIER_ROWS = 30
+MIN_STATS_UNITS = 80
+MIN_STATS_ITEMS = 100
+MIN_STATS_TRAITS = 80
 
 
 def err(msg):
@@ -52,10 +66,22 @@ def main():
     except Exception as ex:
         err(f"data.json does not parse: {ex}")
         data = None
+    data_keys_ok = False
     if data is not None:
+        data_keys_ok = True
         for key in ("patch", "tiers", "guides", "subs"):
             if key not in data:
+                data_keys_ok = False
                 err(f"data.json missing top-level key {key!r}")
+        if isinstance(data.get("guides"), dict) and len(data["guides"]) < MIN_GUIDES:
+            err(f"data.json has only {len(data['guides'])} guides "
+                f"(expected >= {MIN_GUIDES}) — upstream returned too little?")
+        if isinstance(data.get("tiers"), list):
+            rows = sum(len(r[1]) for r in data["tiers"]
+                       if isinstance(r, list) and len(r) > 1 and isinstance(r[1], list))
+            if rows < MIN_TIER_ROWS:
+                err(f"data.json has only {rows} tier rows "
+                    f"(expected >= {MIN_TIER_ROWS}) — upstream returned too little?")
 
     # 2. The bundled copy in assets parses and equals data.json.
     try:
@@ -84,8 +110,20 @@ def main():
         for key in ("patch", "units", "items", "traits"):
             if key not in stats:
                 err(f"stats.json missing top-level key {key!r}")
+        if isinstance(stats.get("units"), dict) and len(stats["units"]) < MIN_STATS_UNITS:
+            err(f"stats.json has only {len(stats['units'])} units "
+                f"(expected >= {MIN_STATS_UNITS}) — upstream returned too little?")
+        if isinstance(stats.get("items"), list) and len(stats["items"]) < MIN_STATS_ITEMS:
+            err(f"stats.json has only {len(stats['items'])} items "
+                f"(expected >= {MIN_STATS_ITEMS}) — upstream returned too little?")
+        if isinstance(stats.get("traits"), list) and len(stats["traits"]) < MIN_STATS_TRAITS:
+            err(f"stats.json has only {len(stats['traits'])} traits "
+                f"(expected >= {MIN_STATS_TRAITS}) — upstream returned too little?")
         if isinstance(stats.get("units"), dict):
             for icon, u in stats["units"].items():
+                if not isinstance(u, dict):
+                    err(f"stats unit {icon}: malformed entry {u!r}")
+                    continue
                 need_file(f"units/{icon}", f"stats unit {u.get('name', icon)}")
                 for t in u.get("traits") or []:
                     if t.get("api"):
@@ -94,23 +132,39 @@ def main():
                             f"stats unit {u.get('name')} trait {t.get('name')}",
                         )
                 for it in u.get("items") or []:
+                    api = it.get("api") if isinstance(it, dict) else None
+                    if not api:
+                        err(f"stats unit {u.get('name')}: malformed item entry {it!r}")
+                        continue
                     need_file(
-                        f"items/{it['api']}.webp",
+                        f"items/{api}.webp",
                         f"stats unit {u.get('name')} item {it.get('name')}",
                     )
         if isinstance(stats.get("items"), list):
             for it in stats["items"]:
-                need_file(f"items/{it['api']}.webp", f"stats item {it.get('name')}")
+                api = it.get("api") if isinstance(it, dict) else None
+                if not api:
+                    err(f"stats item: malformed entry {it!r}")
+                    continue
+                need_file(f"items/{api}.webp", f"stats item {it.get('name')}")
                 for h in it.get("holders") or []:
+                    unit = h.get("unit") if isinstance(h, dict) else None
+                    if not unit:
+                        err(f"stats item {it.get('name')}: malformed holder {h!r}")
+                        continue
                     need_file(
-                        f"units/{h['unit']}",
+                        f"units/{unit}",
                         f"stats item {it.get('name')} holder",
                     )
         if isinstance(stats.get("traits"), list):
             for t in stats["traits"]:
-                need_file(f"traits/{t['api']}.webp", f"stats trait {t.get('name')}")
+                api = t.get("api") if isinstance(t, dict) else None
+                if not api:
+                    err(f"stats trait: malformed entry {t!r}")
+                    continue
+                need_file(f"traits/{api}.webp", f"stats trait {t.get('name')}")
 
-    if data is None:
+    if data is None or not data_keys_ok:
         return finish()
     tiers, guides, subs = data["tiers"], data["guides"], data["subs"]
 

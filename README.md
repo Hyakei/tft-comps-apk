@@ -50,12 +50,24 @@ Release signing uses GitHub Actions secrets (no keystore is committed to the rep
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
 
+> **Keep an offline backup of the keystore behind `KEYSTORE_BASE64`.** GitHub
+> Secrets are write-only — if the keystore is lost, the signing key changes and
+> every existing install must uninstall/reinstall. Current release cert
+> (v2.1.3 and later), SHA-256:
+> `31:1D:42:FE:52:C3:92:EA:A8:0F:A3:E0:3D:E6:5F:AE:D3:C1:53:C8:62:F9:C5:CA:33:88:E3:6A:18:82:98:30`
+
 ### Local Build (Debug APK)
-Debug builds work out of the box without any signing secrets:
+Debug builds work out of the box without any signing secrets.
+Prerequisites: **JDK 17** and **Android SDK Platform 34** (`ANDROID_HOME` set,
+or `sdk.dir` in `local.properties`). The Gradle wrapper is committed, so a
+fresh clone builds directly (the first run downloads Gradle 8.7):
 
 ```bash
 ./gradlew assembleDebug
 ```
+
+Pull requests and pushes to `main` are checked automatically
+(`.github/workflows/pr-checks.yml`): data validation plus a debug build.
 
 ## Project Structure
 
