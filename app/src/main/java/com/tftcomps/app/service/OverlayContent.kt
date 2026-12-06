@@ -62,6 +62,7 @@ internal fun OverlayContent(
     initialListOffset: Int = 0,
     onListScrollChanged: (Int, Int) -> Unit = { _, _ -> },
     initialGuideScroll: Int = 0,
+    initialGuideSlug: String? = null,
     onGuideScrollChanged: (String?, Int) -> Unit = { _, _ -> }
 ) {
     var data by remember { mutableStateOf<CompData?>(null) }
@@ -80,11 +81,15 @@ internal fun OverlayContent(
         }.collect { (i, o) -> onListScrollChanged(i, o) }
     }
     // Same hoisting for the guide's scroll: it survives the
-    // guide <-> mini/list branch switches and (with the panel's
-    // DisposeOnLifecycleDestroyed strategy) minimize/restore. It
-    // resets only when a different comp is selected.
+    // guide <-> mini/list branch switches, and the service's saved
+    // value/slug seed it when the panel's ComposeView is recreated
+    // after a dock. It resets only when a different comp is
+    // selected. Seeding guideScrollSlug with the saved slug matters:
+    // without it, a composition recreated in guide mode would read
+    // "slug changed" on its first frame and scroll the restored
+    // guide back to 0.
     val guideScrollState = rememberScrollState(initial = initialGuideScroll)
-    var guideScrollSlug by remember { mutableStateOf<String?>(null) }
+    var guideScrollSlug by remember { mutableStateOf(initialGuideSlug) }
     LaunchedEffect(current?.third) {
         val slug = current?.third
         if (slug != null && slug != guideScrollSlug) {

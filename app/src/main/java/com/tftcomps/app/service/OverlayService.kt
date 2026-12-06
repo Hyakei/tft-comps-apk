@@ -39,7 +39,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -86,6 +85,7 @@ class OverlayService : Service() {
      *  the view-tree owners) from this root view, so the owners are
      *  registered on it. */
     private var panelRoot: android.widget.FrameLayout? = null
+    private var composeView: ComposeView? = null
     private var panelParams: WindowManager.LayoutParams? = null
     private var panelShown = false
     private var handle: LinearLayout? = null
@@ -425,6 +425,19 @@ class OverlayService : Service() {
         if (panel == null) {
             buildPanel()
         }
+        if (composeView == null) {
+            // Reopen after a dock: build a FRESH ComposeView (see
+            // createComposeView for why the detached one is never
+            // reused). The owners are the service's, still RESUMED.
+            val own = owners ?: return
+            val cv = createComposeView(own)
+            composeView = cv
+            panel?.addView(
+                cv, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+                )
+            )
+        }
         if (!panelShown) {
             applyMode(curMode)
             // The tab must not overlap the panel; it returns on dock.
@@ -467,6 +480,17 @@ class OverlayService : Service() {
         val p = panelRoot ?: return
         wm.removeView(p)
         panelShown = false
+        // Dispose the panel's ComposeView outright: removeView()
+        // cancels its WindowRecomposer, and re-adding the same view
+        // later revives a composition whose recomposer is dead — the
+        // panel redraws but ignores every touch. showPanel() builds
+        // a fresh ComposeView instead; all state worth keeping lives
+        // in this service's fields, not in the composition.
+        composeView?.let { cv ->
+            cv.disposeComposition()
+            (cv.parent as? android.view.ViewGroup)?.removeView(cv)
+        }
+        composeView = null
         placeTab(left, centerY - dp(58) / 2)
         // "Hide overlay while app is open": if TFT Comps itself is in
         // the foreground, the tab stays tucked away until it leaves.
@@ -588,6 +612,62 @@ class OverlayService : Service() {
         Toast.makeText(this, "Team code copied", Toast.LENGTH_SHORT).show()
     }
 
+    /** A fresh ComposeView hosting the overlay content. A NEW one is
+     *  created on the first show and on every reopen from the edge
+     *  tab: reusing the view that dock() detached left its
+     *  composition bound to the WindowRecomposer that removeView()
+     *  cancelled, so the reopened panel redrew its last frame while
+     *  every click handler and recomposition stayed dead (the
+     *  TESTING_59/60 freeze). The default composition strategy
+     *  (dispose on detach) applies. Everything that must survive a
+     *  dock — mode, current comp, scroll ints — lives in this
+     *  service's fields, and the owners stay RESUMED for the
+     *  service's whole life, so recreation loses nothing. */
+    private fun createComposeView(own: OverlayOwners): ComposeView {
+        val cv = ComposeView(this)
+        cv.setViewTreeLifecycleOwner(own)
+        cv.setViewTreeViewModelStoreOwner(own)
+        cv.setViewTreeSavedStateRegistryOwner(own)
+        cv.setContent {
+            TftTheme(dynamic = Prefs.monet(this@OverlayService)) {
+                OverlayContent(
+                    context = this@OverlayService,
+                    curMode = curMode,
+                    current = current,
+                    guideOpen = guideOpen,
+                    onCurrentChange = { current = it },
+                    onSelectComp = { selectComp(it) },
+                    onExpandGuide = { expandGuide() },
+                    onCloseGuide = { closeGuide() },
+                    onBackToList = { backToList() },
+                    onCopy = { copyFromOverlay(it) },
+                    onDock = { dock() },
+                    onStop = { stopSelf() },
+                    initialListIndex = savedListIndex,
+                    initialListOffset = savedListOffset,
+                    onListScrollChanged = { i, o ->
+                        savedListIndex = i; savedListOffset = o
+                    },
+                    initialGuideScroll =
+                        if (savedGuideSlug == current?.third) savedGuideScroll else 0,
+                    initialGuideSlug = savedGuideSlug,
+                    onGuideScrollChanged = { slug, v ->
+                        savedGuideSlug = slug; savedGuideScroll = v
+                    },
+                    onOpenExternal = { slug ->
+                        val i = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse("https://tftacademy.com/tierlist/comps/$slug")
+                        )
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(i)
+                    }
+                )
+            }
+        }
+        return cv
+    }
+
     private fun buildPanel() {
         // The window's root view is a plain wrapper: Compose's window
         // recomposer resolves the view-tree owners from the root view
@@ -636,56 +716,8 @@ class OverlayService : Service() {
         p.setViewTreeLifecycleOwner(own)
         p.setViewTreeViewModelStoreOwner(own)
         p.setViewTreeSavedStateRegistryOwner(own)
-        val cv = ComposeView(this)
-        // dock() removes the panel from the WindowManager and
-        // showPanel() re-adds it. A ComposeView's default strategy
-        // disposes its composition on detach, which threw away every
-        // remembered state on each minimize/restore (tier list and
-        // guide scroll positions, loaded data). Dispose only when the
-        // owners' lifecycle is destroyed — in onDestroy — so the
-        // composition survives detach/reattach cycles.
-        cv.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnLifecycleDestroyed(own.lifecycle)
-        )
-        cv.setViewTreeLifecycleOwner(own)
-        cv.setViewTreeViewModelStoreOwner(own)
-        cv.setViewTreeSavedStateRegistryOwner(own)
-        cv.setContent {
-            TftTheme(dynamic = Prefs.monet(this@OverlayService)) {
-                OverlayContent(
-                    context = this@OverlayService,
-                    curMode = curMode,
-                    current = current,
-                    guideOpen = guideOpen,
-                    onCurrentChange = { current = it },
-                    onSelectComp = { selectComp(it) },
-                    onExpandGuide = { expandGuide() },
-                    onCloseGuide = { closeGuide() },
-                    onBackToList = { backToList() },
-                    onCopy = { copyFromOverlay(it) },
-                    onDock = { dock() },
-                    onStop = { stopSelf() },
-                    initialListIndex = savedListIndex,
-                    initialListOffset = savedListOffset,
-                    onListScrollChanged = { i, o ->
-                        savedListIndex = i; savedListOffset = o
-                    },
-                    initialGuideScroll =
-                        if (savedGuideSlug == current?.third) savedGuideScroll else 0,
-                    onGuideScrollChanged = { slug, v ->
-                        savedGuideSlug = slug; savedGuideScroll = v
-                    },
-                    onOpenExternal = { slug ->
-                        val i = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://tftacademy.com/tierlist/comps/$slug")
-                        )
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        startActivity(i)
-                    }
-                )
-            }
-        }
+        val cv = createComposeView(own)
+        composeView = cv
         p.addView(
             cv, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
