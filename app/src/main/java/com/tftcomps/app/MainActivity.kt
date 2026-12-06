@@ -131,6 +131,8 @@ class MainActivity : ComponentActivity() {
                 var updateStatus by remember { mutableStateOf<String?>(null) }
                 var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
                 var loadFailed by remember { mutableStateOf(false) }
+                var favorites by remember { mutableStateOf(Prefs.favorites(this@MainActivity)) }
+                var recents by remember { mutableStateOf(Prefs.recents(this@MainActivity)) }
                 val scope = rememberCoroutineScope()
                 // Hoisted above the when-branches so the tier list keeps its
                 // scroll position while a guide is open (the branch switch
@@ -315,7 +317,10 @@ class MainActivity : ComponentActivity() {
                         BackHandler { selected = null }
                         GuideScreen(
                             d, sel.first, sel.second, sel.third,
-                            onOpenComp = { n, t, s -> selected = Triple(n, t, s) },
+                            onOpenComp = { n, t, s ->
+                                recents = Prefs.recordRecent(this@MainActivity, s)
+                                selected = Triple(n, t, s)
+                            },
                             onCopy = { copyCode(it) },
                             stats = stats
                         )
@@ -432,7 +437,15 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         listState = mainListState,
-                        onOpen = { n, t, s -> selected = Triple(n, t, s) },
+                        onOpen = { n, t, s ->
+                            recents = Prefs.recordRecent(this@MainActivity, s)
+                            selected = Triple(n, t, s)
+                        },
+                        favorites = favorites,
+                        recents = recents,
+                        onToggleFavorite = { slug ->
+                            favorites = Prefs.toggleFavorite(this@MainActivity, slug)
+                        },
                         onOpenExternal = { slug ->
                             startActivity(
                                 Intent(

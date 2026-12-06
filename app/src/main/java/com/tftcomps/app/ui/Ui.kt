@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -313,6 +314,69 @@ fun UnlockBadge(count: Int) {
     }
 }
 
+@Composable
+private fun PinnedHeader(title: String, count: Int, overlay: Boolean, favorite: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = if (overlay) 10.dp else 16.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (favorite) {
+            Icon(
+                Icons.Filled.Star, null,
+                Modifier.size(if (overlay) 20.dp else 24.dp), tint = Gold
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            title, fontSize = if (overlay) 13.sp else 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            "$count comp${if (count == 1) "" else "s"}",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun CompEntryRow(
+    data: CompData,
+    name: String,
+    tier: String,
+    slug: String,
+    overlay: Boolean,
+    compact: Boolean,
+    favorite: Boolean,
+    onToggleFavorite: (String) -> Unit,
+    onOpen: (String, String, String) -> Unit,
+    onOpenExternal: (String) -> Unit,
+    showDivider: Boolean
+) {
+    val guide = data.guides[slug]
+    if (guide != null) {
+        CompRow(
+            data, name, tier, slug, guide, overlay, compact,
+            favorite = favorite, onToggleFavorite = { onToggleFavorite(slug) }
+        ) { onOpen(name, tier, slug) }
+    } else {
+        PlainRow(
+            name, tier, overlay, compact,
+            favorite = favorite, onToggleFavorite = { onToggleFavorite(slug) }
+        ) { onOpenExternal(slug) }
+    }
+    if (overlay) {
+        Spacer(Modifier.height(8.dp))
+    } else if (showDivider) {
+        // Minimalist main list: flat rows split by a hairline.
+        Box(
+            Modifier.fillMaxWidth().height(1.dp)
+                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        )
+    }
+}
+
 // ---------- Comp list ----------
 
 @Composable
@@ -326,9 +390,33 @@ fun CompList(
     header: (@Composable () -> Unit)? = null,
     topContentPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
-    compact: Boolean = false
+    compact: Boolean = false,
+    favorites: Set<String> = emptySet(),
+    recents: List<String> = emptyList(),
+    onToggleFavorite: (String) -> Unit = {}
 ) {
     val q = query.trim().lowercase()
+    // Pinned sections (favorites, then recents) shown above the tier
+    // sections when not searching; those slugs are excluded from their
+    // tier sections below so nothing renders twice.
+    val bySlug = mutableMapOf<String, Pair<String, String>>()
+    for ((tier, comps) in data.tiers) for ((name, slug) in comps) {
+        bySlug[slug] = name to tier
+    }
+    val pinnedFavorites = mutableListOf<Triple<String, String, String>>()
+    val pinnedRecents = mutableListOf<Triple<String, String, String>>()
+    if (q.isEmpty()) {
+        for ((tier, comps) in data.tiers) for ((name, slug) in comps) {
+            if (slug in favorites) pinnedFavorites.add(Triple(name, tier, slug))
+        }
+        for (slug in recents) {
+            if (slug in favorites) continue
+            val nt = bySlug[slug] ?: continue
+            pinnedRecents.add(Triple(nt.first, nt.second, slug))
+        }
+    }
+    val pinnedSlugs = pinnedFavorites.map { it.third }.toSet() +
+        pinnedRecents.map { it.third }.toSet()
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (header != null) header()
         if (!overlay) {
@@ -377,8 +465,35 @@ fun CompList(
                     }
                 }
             }
+            if (pinnedFavorites.isNotEmpty()) {
+                item(key = "h-favorites") {
+                    PinnedHeader("Favorites", pinnedFavorites.size, overlay, favorite = true)
+                }
+                itemsIndexed(pinnedFavorites, key = { _, it -> "f-${it.third}" }) { index, (name, tier, slug) ->
+                    CompEntryRow(
+                        data, name, tier, slug, overlay, compact,
+                        favorite = true, onToggleFavorite = onToggleFavorite,
+                        onOpen = onOpen, onOpenExternal = onOpenExternal,
+                        showDivider = index < pinnedFavorites.lastIndex
+                    )
+                }
+            }
+            if (pinnedRecents.isNotEmpty()) {
+                item(key = "h-recent") {
+                    PinnedHeader("Recent", pinnedRecents.size, overlay, favorite = false)
+                }
+                itemsIndexed(pinnedRecents, key = { _, it -> "r-${it.third}" }) { index, (name, tier, slug) ->
+                    CompEntryRow(
+                        data, name, tier, slug, overlay, compact,
+                        favorite = false, onToggleFavorite = onToggleFavorite,
+                        onOpen = onOpen, onOpenExternal = onOpenExternal,
+                        showDivider = index < pinnedRecents.lastIndex
+                    )
+                }
+            }
             for ((tier, comps) in data.tiers) {
-                val shown = if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) }
+                val shown = (if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) })
+                    .filter { it.second !in pinnedSlugs }
                 if (shown.isEmpty()) continue
                 item(key = "h-$tier") {
                     Row(
@@ -400,23 +515,12 @@ fun CompList(
                     }
                 }
                 itemsIndexed(shown, key = { _, it -> "c-${it.second}" }) { index, (name, slug) ->
-                    val guide = data.guides[slug]
-                    if (guide != null) {
-                        CompRow(data, name, tier, slug, guide, overlay, compact) { onOpen(name, tier, slug) }
-                    } else {
-                        PlainRow(name, tier, overlay, compact) { onOpenExternal(slug) }
-                    }
-                    if (overlay) {
-                        Spacer(Modifier.height(8.dp))
-                    } else if (index < shown.lastIndex) {
-                        // Minimalist main list: flat rows split by a hairline.
-                        Box(
-                            Modifier.fillMaxWidth().height(1.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                                )
-                        )
-                    }
+                    CompEntryRow(
+                        data, name, tier, slug, overlay, compact,
+                        favorite = slug in favorites, onToggleFavorite = onToggleFavorite,
+                        onOpen = onOpen, onOpenExternal = onOpenExternal,
+                        showDivider = index < shown.lastIndex
+                    )
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
@@ -449,6 +553,8 @@ private fun CompRow(
     guide: Guide,
     overlay: Boolean,
     compact: Boolean = false,
+    favorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val tierColor = TIER_COLORS[tier] ?: Color.Gray
@@ -518,6 +624,20 @@ private fun CompRow(
                         Spacer(Modifier.width(6.dp))
                         XBadge(guide.xbadge)
                     }
+                    Spacer(Modifier.width(2.dp))
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape)
+                            .clickable { onToggleFavorite() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Star,
+                            contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
+                            tint = if (favorite) Gold
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
                 if (guide.style.isNotEmpty()) {
                     Text(
@@ -574,7 +694,10 @@ private fun CompRow(
 @Composable
 private fun PlainRow(
     name: String, tier: String, overlay: Boolean,
-    compact: Boolean = false, onClick: () -> Unit
+    compact: Boolean = false,
+    favorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
+    onClick: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth()
@@ -594,6 +717,19 @@ private fun PlainRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Box(
+            Modifier.size(32.dp).clip(CircleShape)
+                .clickable { onToggleFavorite() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Star,
+                contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
+                tint = if (favorite) Gold
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
         Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

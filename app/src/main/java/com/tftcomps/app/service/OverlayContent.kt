@@ -74,6 +74,8 @@ internal fun OverlayContent(
     var data by remember { mutableStateOf(initialData) }
     var stats by remember { mutableStateOf(initialStats) }
     var loadFailed by remember { mutableStateOf(false) }
+    var favorites by remember { mutableStateOf(Prefs.favorites(context)) }
+    var recents by remember { mutableStateOf(Prefs.recents(context)) }
     val scope = rememberCoroutineScope()
     // Cache-first loading, shared by the cold start and the error
     // screen's retry (mirrors MainActivity): disk cache first, bundled
@@ -228,7 +230,10 @@ internal fun OverlayContent(
         }
         curMode == "guide" && cur != null -> GuideScreen(
             d, cur.first, cur.second, cur.third,
-            onOpenComp = { n, t, s -> onCurrentChange(Triple(n, t, s)) },
+            onOpenComp = { n, t, s ->
+                recents = Prefs.recordRecent(context, s)
+                onCurrentChange(Triple(n, t, s))
+            },
             onCopy = { onCopy(it) },
             stats = stats,
             onBack = { onCloseGuide() },
@@ -250,12 +255,20 @@ internal fun OverlayContent(
             // tier header clear of the buttons at index 0 only.
             CompList(
                 d, "", {},
-                onOpen = { n, t, s -> onSelectComp(Triple(n, t, s)) },
+                onOpen = { n, t, s ->
+                    recents = Prefs.recordRecent(context, s)
+                    onSelectComp(Triple(n, t, s))
+                },
                 onOpenExternal = { slug -> onOpenExternal(slug) },
                 overlay = true,
                 topContentPadding = 48.dp,
                 listState = overlayListState,
-                compact = Prefs.compactMode(context)
+                compact = Prefs.compactMode(context),
+                favorites = favorites,
+                recents = recents,
+                onToggleFavorite = { slug ->
+                    favorites = Prefs.toggleFavorite(context, slug)
+                }
             )
             Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 8.dp)) {
                 // 38dp hit areas, 30dp visual circles aligned to

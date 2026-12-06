@@ -92,6 +92,38 @@ object Prefs {
     fun setOverlayOpacity(ctx: Context, value: Float) {
         sp(ctx).edit().putFloat(OVERLAY_OPACITY, value.coerceIn(0.7f, 1.0f)).apply()
     }
+
+    const val FAVORITES = "favorites"
+    const val RECENT_COMPS = "recent_comps"
+
+    /** Favorite comp slugs (unordered; display order follows the tier list). */
+    fun favorites(ctx: Context): Set<String> = try {
+        sp(ctx).getString(FAVORITES, null)
+            ?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+    } catch (e: ClassCastException) {
+        emptySet()
+    }
+
+    fun toggleFavorite(ctx: Context, slug: String): Set<String> {
+        val cur = favorites(ctx).toMutableSet()
+        if (!cur.add(slug)) cur.remove(slug)
+        sp(ctx).edit().putString(FAVORITES, cur.joinToString(",")).apply()
+        return cur
+    }
+
+    /** Recently opened comp slugs, most recent first, capped at 3. */
+    fun recents(ctx: Context): List<String> = try {
+        sp(ctx).getString(RECENT_COMPS, null)
+            ?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+    } catch (e: ClassCastException) {
+        emptyList()
+    }
+
+    fun recordRecent(ctx: Context, slug: String): List<String> {
+        val next = (listOf(slug) + recents(ctx).filter { it != slug }).take(3)
+        sp(ctx).edit().putString(RECENT_COMPS, next.joinToString(",")).apply()
+        return next
+    }
 }
 
 @Composable
