@@ -128,37 +128,118 @@ class OverlayService : Service() {
     private var loadedData: CompData? = null
     private var loadedStats: StatsData? = null
 
+    // Mode-switch coordination (see applyMode): the window resize
+    // and the Compose content flip must not land in different
+    // frames. switchToken invalidates stale switch callbacks;
+    // the pending listener/runnable are the in-flight switch's
+    // completion hooks, cleaned up by whichever of dock(),
+    // showPanel(), a newer switch, or onDestroy() comes first.
+    private var switchToken = 0
+    private var pendingLayoutListener: View.OnLayoutChangeListener? = null
+    private var pendingSwitchRunnable: Runnable? = null
+
     // Sizes the panel window for the current mode. List and guide share
     // a compact corner-panel footprint (LoLCHESS-style) in landscape;
     // the mini bar is a slim strip.
     private fun applyMode(mode: String) {
-        curMode = mode
         miniActive = mode == "mini"
         handle?.visibility = if (miniActive) View.GONE else View.VISIBLE
         grip?.visibility = if (miniActive) View.GONE else View.VISIBLE
-        val pp = panelParams ?: return
+        val pp = panelParams
+        if (pp == null) {
+            curMode = mode
+            return
+        }
         val dm: DisplayMetrics = resources.displayMetrics
         val land = dm.widthPixels > dm.heightPixels
+        val newW: Int
+        val newH: Int
         if (miniActive) {
-            pp.width = (dm.widthPixels * (if (land) 0.52 else 0.80)).toInt()
-            pp.height = dp(100)
+            newW = (dm.widthPixels * (if (land) 0.52 else 0.80)).toInt()
+            newH = dp(100)
         } else {
             // "list" and "guide" share the same compact footprint — the
             // expanded guide matches the list panel's size. A size the
             // user set with the resize grip wins over the preset.
             val saved = savedSize(mode)
             if (saved != null) {
-                pp.width = clampW(saved.first, dm)
-                pp.height = clampH(saved.second, dm)
+                newW = clampW(saved.first, dm)
+                newH = clampH(saved.second, dm)
             } else {
-                pp.width = (dm.widthPixels * (if (land) 0.46 else 0.88)).toInt()
-                pp.height = (dm.heightPixels * (if (land) 0.82 else 0.62)).toInt()
+                newW = (dm.widthPixels * (if (land) 0.46 else 0.88)).toInt()
+                newH = (dm.heightPixels * (if (land) 0.82 else 0.62)).toInt()
             }
         }
+        val sizeChanged = pp.width != newW || pp.height != newH
+        pp.width = newW
+        pp.height = newH
         val p = panelRoot
-        if (panelShown && p != null) {
-            wm.updateViewLayout(p, pp)
+        if (!panelShown || p == null) {
+            // Panel not on screen: nothing can ghost. Flip now;
+            // showPanel() adds the view at this size.
+            switchToken++
+            cancelPendingSwitch()
+            curMode = mode
+            return
         }
+        wm.updateViewLayout(p, pp)
+        if (!sizeChanged) {
+            // Same footprint (e.g. list <-> guide): no resize to
+            // wait for, flip in place.
+            switchToken++
+            cancelPendingSwitch()
+            composeView?.alpha = 1f
+            curMode = mode
+            return
+        }
+        // The resize and the content flip used to be fired together
+        // and land in different frames: curMode flipped at once, so
+        // the new content composed at the OLD window size (mini bar
+        // inside the tall list panel, list clipped inside the 100dp
+        // mini window) while the stale surface ghosted over it.
+        // Now: hide the content with alpha (never detach or GONE —
+        // the ComposeView stays attached, its WindowRecomposer
+        // stays live and keeps measuring at the new size) and flip
+        // curMode only once the panel has actually been laid out at
+        // the new bounds. A 100ms fallback covers the layout
+        // callback never landing (system-clamped bounds, HyperOS
+        // quirks); the token makes any stale callback a no-op.
+        val token = ++switchToken
+        cancelPendingSwitch()
+        composeView?.alpha = 0f
+        val listener = object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                v: View, l: Int, t: Int, r: Int, b: Int,
+                ol: Int, ot: Int, orr: Int, ob: Int
+            ) {
+                if (r - l == newW && b - t == newH) finishSwitch(token, mode)
+            }
+        }
+        pendingLayoutListener = listener
+        p.addOnLayoutChangeListener(listener)
+        val fallback = Runnable { finishSwitch(token, mode) }
+        pendingSwitchRunnable = fallback
+        p.postDelayed(fallback, 100)
+    }
+
+    /** Completes a deferred mode switch: flips the Compose content
+     *  to [mode] and unhides it. A stale token (a newer switch, a
+     *  dock, a reopen, service destroy) makes this a no-op, so the
+     *  ComposeView can never be left hidden by an old callback. */
+    private fun finishSwitch(token: Int, mode: String) {
+        if (token != switchToken) return
+        cancelPendingSwitch()
+        curMode = mode
+        composeView?.alpha = 1f
+    }
+
+    private fun cancelPendingSwitch() {
+        pendingLayoutListener?.let { l ->
+            panelRoot?.removeOnLayoutChangeListener(l)
+        }
+        pendingLayoutListener = null
+        pendingSwitchRunnable?.let { r -> panelRoot?.removeCallbacks(r) }
+        pendingSwitchRunnable = null
     }
 
     // ----- Resizable panel: per-mode sizes set via the corner grip -----
@@ -284,6 +365,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        switchToken++
+        cancelPendingSwitch()
         val t = tab
         if (t != null && tabAttached) {
             wm.removeView(t)
@@ -447,6 +530,11 @@ class OverlayService : Service() {
     }
 
     private fun showPanel() {
+        // Drop any switch callback left over from before the dock,
+        // and make sure the content starts visible.
+        switchToken++
+        cancelPendingSwitch()
+        composeView?.alpha = 1f
         if (panel == null) {
             buildPanel()
         }
@@ -497,6 +585,12 @@ class OverlayService : Service() {
      *  the panel handle or the mini bar. */
     private fun dock() {
         if (!panelShown) return
+        // A mode switch may be mid-flight (content hidden, waiting
+        // for the resize): cancel it so its callback can never fire
+        // against the next panel. The ComposeView is disposed below
+        // anyway, and the fresh one starts visible.
+        switchToken++
+        cancelPendingSwitch()
         val p = panelRoot ?: return
         wm.removeView(p)
         panelShown = false
