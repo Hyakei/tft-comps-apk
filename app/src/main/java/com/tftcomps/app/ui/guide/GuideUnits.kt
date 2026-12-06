@@ -109,6 +109,9 @@ fun MiniBar(
                     modifier = Modifier.weight(1f).clickable { onExpand() }
                 )
             }
+            // Breathing room so an ellipsized name never touches
+            // the first button's circle.
+            Spacer(Modifier.width(6.dp))
             // Right: the action buttons sit outside the weighted
             // container, so they are measured first and can never
             // shrink or clip, whatever the comp name's length.

@@ -190,6 +190,11 @@ class OverlayService : Service() {
         val sizeChanged = pp.width != newW || pp.height != newH
         pp.width = newW
         pp.height = newH
+        // A resize in the other orientation could leave the panel
+        // hanging off an edge; pull it back inside the display.
+        val (px, py) = clampedPanelPos(pp, pp.x, pp.y)
+        pp.x = px
+        pp.y = py
         val p = panelRoot
         if (!panelShown || p == null) {
             // Panel not on screen: nothing can ghost. Flip now;
@@ -573,6 +578,14 @@ class OverlayService : Service() {
         }
         if (!panelShown) {
             applyMode(curMode)
+            // Reopening in the other orientation than the panel
+            // was dragged in: keep it fully on-screen.
+            val pp = panelParams
+            if (pp != null) {
+                val (cx, cy) = clampedPanelPos(pp, pp.x, pp.y)
+                pp.x = cx
+                pp.y = cy
+            }
             // The tab must not overlap the panel; it returns on dock.
             hideTab()
             val p = panelRoot ?: return
@@ -687,6 +700,21 @@ class OverlayService : Service() {
         )
     }
 
+    /** Clamps a panel position so the panel stays fully
+     *  on-screen for the current display metrics (the MiniBar has
+     *  clampedMiniPos; the panel's DragTouch never clamped, so the
+     *  panel could be dragged off an edge and stranded there
+     *  across an orientation switch). */
+    private fun clampedPanelPos(
+        params: WindowManager.LayoutParams, x: Int, y: Int
+    ): Pair<Int, Int> {
+        val dm: DisplayMetrics = resources.displayMetrics
+        return Pair(
+            x.coerceIn(0, max(0, dm.widthPixels - params.width)),
+            y.coerceIn(0, max(0, dm.heightPixels - params.height))
+        )
+    }
+
     /** Builds the MiniBar window's root and params (once; the
      *  ComposeView inside is recreated on every show). */
     private fun buildMini() {
@@ -786,7 +814,10 @@ class OverlayService : Service() {
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             return when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    dragCandidate = ev.x < width * 0.32f && ev.y < dp(52)
+                    // The whole badge + name region is the grip;
+                    // 176dp from the right edge stays clear of the
+                    // five action buttons (156dp + padding).
+                    dragCandidate = ev.x < width - dp(176) && ev.y < dp(52)
                     dragging = false
                     dragDownT = System.currentTimeMillis()
                     dragStartX = ev.rawX
@@ -1106,8 +1137,13 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = startX + (e.rawX - downX).toInt()
-                    params.y = startY + (e.rawY - downY).toInt()
+                    val (cx, cy) = clampedPanelPos(
+                        params,
+                        startX + (e.rawX - downX).toInt(),
+                        startY + (e.rawY - downY).toInt()
+                    )
+                    params.x = cx
+                    params.y = cy
                     wm.updateViewLayout(view, params)
                     true
                 }
