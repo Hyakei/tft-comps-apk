@@ -594,7 +594,7 @@ private fun CompRow(
         Row(verticalAlignment = Alignment.Top) {
             if (!overlay) {
                 Box {
-                    HexUnit(guide.thumb, carryCost, if (pinned) 38.dp else 46.dp)
+                    HexUnit(guide.thumb, carryCost, 46.dp)
                     if (guide.xbadge != null) {
                         // Badge centre sits on the midpoint of the hex's
                         // upper-left sloped edge: (25% of 46dp width,
@@ -667,26 +667,41 @@ private fun CompRow(
             }
         }
         if (guide.board.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                guide.board.forEach { e ->
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                        HexUnit(unitPath(e.icon), e.cost, if (pinned) 22.dp else 26.dp)
-                        if (e.items.isNotEmpty()) {
-                            // The unit's items fan across the bottom of
-                            // its hex, like on the in-game board.
-                            Row(
-                                Modifier.align(Alignment.BottomCenter).offset(y = 5.dp),
-                                horizontalArrangement = Arrangement.spacedBy((-3).dp)
-                            ) {
-                                e.items.forEach { item ->
-                                    AssetImage(
-                                        itemPath(item),
-                                        Modifier.size(11.dp).clip(RoundedCornerShape(3.dp))
-                                            .border(
-                                                0.75.dp, Color(0xFF0B0C0E),
-                                                RoundedCornerShape(3.dp)
-                                            )
-                                    )
+            if (pinned) {
+                // Compact pinned rows: a neat fixed-size strip, left-aligned
+                // under the title. The full rows' weight-spaced slots look
+                // sparse at small sizes and their item fans render as
+                // clutter on 20–22dp hexes, so both are dropped here.
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    guide.board.forEach { e ->
+                        HexUnit(unitPath(e.icon), e.cost, 20.dp)
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    guide.board.forEach { e ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                            HexUnit(unitPath(e.icon), e.cost, 26.dp)
+                            if (e.items.isNotEmpty()) {
+                                // The unit's items fan across the bottom of
+                                // its hex, like on the in-game board.
+                                Row(
+                                    Modifier.align(Alignment.BottomCenter).offset(y = 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy((-3).dp)
+                                ) {
+                                    e.items.forEach { item ->
+                                        AssetImage(
+                                            itemPath(item),
+                                            Modifier.size(11.dp).clip(RoundedCornerShape(3.dp))
+                                                .border(
+                                                    0.75.dp, Color(0xFF0B0C0E),
+                                                    RoundedCornerShape(3.dp)
+                                                )
+                                        )
+                                    }
                                 }
                             }
                         }
