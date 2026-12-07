@@ -271,9 +271,11 @@ fun AugmentSheet(selection: AugmentSelection, overlay: Boolean = false, onClose:
         // Min-height: short descriptions otherwise make a stubby sheet
         // hugging the screen bottom, which reads as "too low" — the
         // taller sheet lifts header + description up the screen.
+        // heightIn must sit OUTSIDE verticalScroll to raise the viewport
+        // itself (inside it only grows the scrollable content area).
         Column(
-            Modifier.verticalScroll(rememberScrollState())
-                .heightIn(min = 380.dp)
+            Modifier.heightIn(min = 440.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
