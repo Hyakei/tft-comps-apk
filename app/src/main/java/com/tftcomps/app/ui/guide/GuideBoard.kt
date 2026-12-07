@@ -69,7 +69,12 @@ internal fun PositioningBoard(guide: Guide, onUnit: (UnitEntry) -> Unit = {}) {
         //   even-row offset = half the column pitch,
         //   row pitch = 0.75H + 0.866G (rows pulled up -0.25H + 0.866G).
         // Total span of an offset row: 0.5(W+G) + 7W + 6G = 8.215W.
-        val w = maxWidth / 8.215f
+        // The divisor reserves a small inset on both sides for the item
+        // fans, which hug the bottom diagonals and spill sideways past
+        // the outer hexes — outside the board background in narrow
+        // (overlay portrait) panels.
+        val w = maxWidth / 8.535f
+        val fanInset = w * 0.16f
         val h = w * 1.155f
         val g = w * 0.11f
         val colPitch = w + g
@@ -84,7 +89,7 @@ internal fun PositioningBoard(guide: Guide, onUnit: (UnitEntry) -> Unit = {}) {
                 val row = guide.pos[r]
                 Row(
                     Modifier.offset(
-                        x = if (r % 2 == 1) colPitch / 2 else 0.dp,
+                        x = fanInset + if (r % 2 == 1) colPitch / 2 else 0.dp,
                         y = rowPitch * r
                     )
                 ) {
