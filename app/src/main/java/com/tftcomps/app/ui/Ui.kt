@@ -399,8 +399,9 @@ fun CompList(
 ) {
     val q = query.trim().lowercase()
     // Pinned sections (favorites, then recents) shown above the tier
-    // sections when not searching; those slugs are excluded from their
-    // tier sections below so nothing renders twice.
+    // sections when not searching. They are shortcuts only: the same
+    // comps still appear in their tier sections below, so the tier
+    // list itself always stays complete.
     val bySlug = mutableMapOf<String, Pair<String, String>>()
     for ((tier, comps) in data.tiers) for ((name, slug) in comps) {
         bySlug[slug] = name to tier
@@ -417,8 +418,6 @@ fun CompList(
             pinnedRecents.add(Triple(nt.first, nt.second, slug))
         }
     }
-    val pinnedSlugs = pinnedFavorites.map { it.third }.toSet() +
-        pinnedRecents.map { it.third }.toSet()
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (header != null) header()
         if (!overlay) {
@@ -496,8 +495,7 @@ fun CompList(
                 }
             }
             for ((tier, comps) in data.tiers) {
-                val shown = (if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) })
-                    .filter { it.second !in pinnedSlugs }
+                val shown = if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) }
                 if (shown.isEmpty()) continue
                 item(key = "h-$tier") {
                     Row(
