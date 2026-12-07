@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -110,7 +113,6 @@ internal fun PositioningBoard(guide: Guide, onUnit: (UnitEntry) -> Unit = {}) {
                                 ) {
                                     HexUnit(
                                         unitPath(cell.icon), cell.cost, w,
-                                        unlockBadge = unlockNames.contains(cell.name),
                                         shape = RoundedHexShape, inner = 0.93f
                                     )
                                     // Vignette over the portrait's lower
@@ -194,6 +196,32 @@ internal fun PositioningBoard(guide: Guide, onUnit: (UnitEntry) -> Unit = {}) {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            // Unlock badges last, on top of every row: rows interlock, so
+            // a badge drawn inside its hex (protruding past the top-right
+            // corner) gets covered by the hex above it. Same position and
+            // styling as HexUnit's badge, scaled to the board hexes.
+            val badgeSize = (w * 0.48f).coerceIn(15.dp, 18.dp)
+            guide.pos.forEachIndexed { r, row ->
+                row.forEachIndexed { c, cell ->
+                    if (cell != null && unlockNames.contains(cell.name)) {
+                        val cellX = fanInset +
+                            (if (r % 2 == 1) colPitch / 2 else 0.dp) + colPitch * c
+                        Box(
+                            Modifier.offset(
+                                x = cellX + w - badgeSize + 2.dp,
+                                y = rowPitch * r - 2.dp
+                            ).size(badgeSize).clip(CircleShape).background(Gold),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Lock, null,
+                                Modifier.size(badgeSize * 0.58f),
+                                tint = Color(0xFF0D0F16)
+                            )
                         }
                     }
                 }
