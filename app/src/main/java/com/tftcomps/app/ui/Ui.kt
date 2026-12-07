@@ -610,6 +610,14 @@ private fun CompRow(
             }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Pinned rows sit outside their tier sections, so each
+                    // row carries its own tier badge (same colors as the
+                    // tier headers below) — otherwise a favorite/recent
+                    // comp shows no tier at all.
+                    if (pinned) {
+                        TierBadge(tier, if (overlay) 22.dp else 26.dp)
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Text(
                         name, fontSize = if (overlay) 13.5.sp else 16.5.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1,
