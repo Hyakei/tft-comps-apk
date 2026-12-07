@@ -73,6 +73,7 @@ internal fun OverlayContent(
 ) {
     var data by remember { mutableStateOf(initialData) }
     var stats by remember { mutableStateOf(initialStats) }
+    var augmentData by remember { mutableStateOf<AugmentTierData?>(null) }
     var loadFailed by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(Prefs.favorites(context)) }
     var recents by remember { mutableStateOf(Prefs.recents(context)) }
@@ -90,6 +91,8 @@ internal fun OverlayContent(
         if (data == null) data = cached
         val cachedStats = withContext(Dispatchers.IO) { StatsRepo.loadCached(context) }
         if (stats == null) stats = cachedStats
+        val cachedAug = withContext(Dispatchers.IO) { AugmentRepo.loadCached(context) }
+        if (augmentData == null) augmentData = cachedAug
         if (data == null) {
             val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(context) }
             if (data == null) data = bundled
@@ -98,11 +101,17 @@ internal fun OverlayContent(
             val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(context) }
             if (stats == null) stats = bundledStats
         }
+        if (augmentData == null) {
+            val bundledAug = withContext(Dispatchers.IO) { AugmentRepo.loadBundled(context) }
+            if (augmentData == null) augmentData = bundledAug
+        }
         if (Prefs.autoSync(context)) {
             val r = withContext(Dispatchers.IO) { DataRepo.refresh(context) }
             if (r is RefreshResult.Updated) data = r.data
             val rs = withContext(Dispatchers.IO) { StatsRepo.refresh(context) }
             if (rs is RefreshResult.Updated) stats = rs.data
+            val ra = withContext(Dispatchers.IO) { AugmentRepo.refresh(context) }
+            if (ra is RefreshResult.Updated) augmentData = ra.data
         }
         loadFailed = data == null
     }
@@ -240,6 +249,7 @@ internal fun OverlayContent(
             },
             onCopy = { onCopy(it) },
             stats = stats,
+            augmentData = augmentData,
             onBack = { onCloseGuide() },
             onDock = { onDock() },
             onStop = { onStop() },

@@ -2,8 +2,12 @@ package com.tftcomps.app.ui.guide
 
 import com.tftcomps.app.data.*
 import com.tftcomps.app.ui.*
+import com.tftcomps.app.ui.stats.AugmentSelection
+import com.tftcomps.app.ui.stats.AugmentSheet
+import com.tftcomps.app.ui.stats.AugmentTile
 import com.tftcomps.app.ui.stats.ItemStatsSheet
 import com.tftcomps.app.ui.stats.UnitStatsSheet
+import com.tftcomps.app.ui.stats.augmentTierOf
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,6 +70,7 @@ fun GuideScreen(
     onCopy: (String) -> Unit,
     topBar: (@Composable () -> Unit)? = null,
     stats: StatsData? = null,
+    augmentData: AugmentTierData? = null,
     onBack: (() -> Unit)? = null,
     onDock: (() -> Unit)? = null,
     onStop: (() -> Unit)? = null,
@@ -76,6 +81,7 @@ fun GuideScreen(
     val guide = data.guides[slug]
     var drawerUnit by remember { mutableStateOf<UnitEntry?>(null) }
     var itemSheet by remember { mutableStateOf<ItemStat?>(null) }
+    var augmentSel by remember { mutableStateOf<AugmentSelection?>(null) }
     var itemNameNote by remember { mutableStateOf<String?>(null) }
     val openUnit: (UnitEntry) -> Unit = { u ->
         if (stats?.units?.containsKey(u.icon) == true) drawerUnit = u
@@ -84,8 +90,12 @@ fun GuideScreen(
     // guide. Only where a back dispatcher exists (the main activity) —
     // the overlay window provides none, so it is skipped there.
     if (LocalOnBackPressedDispatcherOwner.current != null) {
-        BackHandler(enabled = itemSheet != null || drawerUnit != null) {
-            if (itemSheet != null) itemSheet = null else drawerUnit = null
+        BackHandler(enabled = itemSheet != null || drawerUnit != null || augmentSel != null) {
+            when {
+                augmentSel != null -> augmentSel = null
+                itemSheet != null -> itemSheet = null
+                else -> drawerUnit = null
+            }
         }
     }
     // Overlay controls (< / — / ✕) live in a fixed top bar above the
@@ -290,6 +300,31 @@ fun GuideScreen(
             FlowTiles(guide.board, 58.dp, onUnit = openUnit)
         }
 
+        // Recommended augments for this comp (Academy's guide list;
+        // tappable tiles open the shared augment detail sheet).
+        val augData = augmentData
+        if (augData != null && guide.augs.isNotEmpty()) {
+            SectionTitle("Recommended Augments")
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                guide.augs.forEach { api ->
+                    val info = augData.augments[api]
+                    if (info != null) {
+                        val tier = augmentTierOf(augData, api, info.rarity)
+                        AugmentTile(
+                            info, Modifier.width(84.dp),
+                            tier = tier, rarity = info.rarity
+                        ) {
+                            augmentSel = AugmentSelection(info, tier ?: "?", info.rarity)
+                        }
+                    }
+                }
+            }
+        }
+
         // Level-up units
         if (guide.lvlup.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
@@ -430,6 +465,10 @@ fun GuideScreen(
             itemSheet = null
             drawerUnit = entry
         }
+    }
+    val augSel = augmentSel
+    if (augSel != null) {
+        AugmentSheet(augSel, overlay = onBack != null) { augmentSel = null }
     }
     }
 }

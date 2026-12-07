@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 var data by remember { mutableStateOf<CompData?>(null) }
                 var stats by remember { mutableStateOf<StatsData?>(null) }
+                var augmentData by remember { mutableStateOf<AugmentTierData?>(null) }
                 var query by remember { mutableStateOf("") }
                 var selected by remember { mutableStateOf<Triple<String, String, String>?>(null) }
                 var crashText by remember { mutableStateOf<String?>(null) }
@@ -171,6 +172,10 @@ class MainActivity : ComponentActivity() {
                         StatsRepo.loadCached(this@MainActivity)
                     }
                     if (stats == null) stats = cachedStats
+                    val cachedAug = withContext(Dispatchers.IO) {
+                        AugmentRepo.loadCached(this@MainActivity)
+                    }
+                    if (augmentData == null) augmentData = cachedAug
                     if (data == null) {
                         val bundled = withContext(Dispatchers.IO) {
                             DataRepo.loadBundled(this@MainActivity)
@@ -183,6 +188,12 @@ class MainActivity : ComponentActivity() {
                         }
                         if (stats == null) stats = bundledStats
                     }
+                    if (augmentData == null) {
+                        val bundledAug = withContext(Dispatchers.IO) {
+                            AugmentRepo.loadBundled(this@MainActivity)
+                        }
+                        if (augmentData == null) augmentData = bundledAug
+                    }
                     if (Prefs.autoSync(this@MainActivity)) {
                         val r = withContext(Dispatchers.IO) {
                             DataRepo.refresh(this@MainActivity)
@@ -192,6 +203,10 @@ class MainActivity : ComponentActivity() {
                             StatsRepo.refresh(this@MainActivity)
                         }
                         if (rs is RefreshResult.Updated) stats = rs.data
+                        val ra = withContext(Dispatchers.IO) {
+                            AugmentRepo.refresh(this@MainActivity)
+                        }
+                        if (ra is RefreshResult.Updated) augmentData = ra.data
                     }
                     loadFailed = data == null
                 }
@@ -340,7 +355,8 @@ class MainActivity : ComponentActivity() {
                                 selected = Triple(n, t, s)
                             },
                             onCopy = { copyCode(it) },
-                            stats = stats
+                            stats = stats,
+                            augmentData = augmentData
                         )
                     }
                     showStats && stats != null -> {
@@ -390,6 +406,10 @@ class MainActivity : ComponentActivity() {
                                         StatsRepo.refresh(this@MainActivity)
                                     }
                                     if (rs is RefreshResult.Updated) stats = rs.data
+                                    val ra = withContext(Dispatchers.IO) {
+                                        AugmentRepo.refresh(this@MainActivity)
+                                    }
+                                    if (ra is RefreshResult.Updated) augmentData = ra.data
                                     val compLine = when (r) {
                                         is RefreshResult.Updated ->
                                             "Comp data updated — ${r.data.guides.size} guides · Patch ${r.data.patch}"
@@ -402,7 +422,13 @@ class MainActivity : ComponentActivity() {
                                         RefreshResult.UpToDate -> "Stats up to date"
                                         RefreshResult.Failed -> "Stats failed — check your connection"
                                     }
-                                    syncStatus = "$compLine\n$statsLine"
+                                    val augLine = when (ra) {
+                                        is RefreshResult.Updated ->
+                                            "Augments updated — ${ra.data.augments.size} augments · Patch ${ra.data.patch}"
+                                        RefreshResult.UpToDate -> "Augments up to date"
+                                        RefreshResult.Failed -> "Augments failed — check your connection"
+                                    }
+                                    syncStatus = "$compLine\n$statsLine\n$augLine"
                                     syncing = false
                                 }
                             },
@@ -411,7 +437,8 @@ class MainActivity : ComponentActivity() {
                                     withContext(Dispatchers.IO) {
                                         listOf(
                                             "cache_data.json", "cache_data.etag",
-                                            "cache_stats.json", "cache_stats.etag"
+                                            "cache_stats.json", "cache_stats.etag",
+                                            "cache_augments.json", "cache_augments.etag"
                                         ).forEach { java.io.File(filesDir, it).delete() }
                                     }
                                     val bundled = withContext(Dispatchers.IO) {
@@ -422,6 +449,10 @@ class MainActivity : ComponentActivity() {
                                         StatsRepo.loadBundled(this@MainActivity)
                                     }
                                     if (bundledStats != null) stats = bundledStats
+                                    val bundledAug = withContext(Dispatchers.IO) {
+                                        AugmentRepo.loadBundled(this@MainActivity)
+                                    }
+                                    if (bundledAug != null) augmentData = bundledAug
                                     val r = withContext(Dispatchers.IO) {
                                         DataRepo.refresh(this@MainActivity)
                                     }
@@ -430,6 +461,10 @@ class MainActivity : ComponentActivity() {
                                         StatsRepo.refresh(this@MainActivity)
                                     }
                                     if (rs is RefreshResult.Updated) stats = rs.data
+                                    val ra = withContext(Dispatchers.IO) {
+                                        AugmentRepo.refresh(this@MainActivity)
+                                    }
+                                    if (ra is RefreshResult.Updated) augmentData = ra.data
                                     syncStatus = "Cache cleared — data reloaded clean"
                                     Toast.makeText(
                                         this@MainActivity, "Cache cleared",

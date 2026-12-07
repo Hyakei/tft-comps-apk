@@ -144,9 +144,23 @@ def main():
         lists.append({'rarity': rarity, 'stage': e.get('stage'), 'tiers': tiers})
     lists.sort(key=lambda x: (x['rarity'], STAGE_ORDER.index(x['stage']) if x['stage'] in STAGE_ORDER else 99))
 
+    # Comp-recommended augments (data.json guides' augs) may include apis
+    # not in any tier list; include their details + icons too so guide
+    # recommendations never point at a missing detail/icon.
+    recommended = set()
+    try:
+        comp_data = json.loads((ROOT / 'data.json').read_text())
+        for g in (comp_data.get('guides') or {}).values():
+            for api in g.get('augs') or []:
+                recommended.add(api)
+    except Exception:
+        pass
+    all_apis = sorted(set(tierlisted) | recommended)
+
     augments = {}
     missing_details = []
-    for api, rarity in tierlisted.items():
+    for api in all_apis:
+        rarity = tierlisted.get(api, 0)
         rec = details_pb.get(api)
         if rec is None:
             missing_details.append(api)
@@ -165,7 +179,7 @@ def main():
     # those get a neutral placeholder (with a warning) instead of
     # failing the whole sync — the data itself is still valid.
     missing_icons = []
-    for api in sorted(tierlisted):
+    for api in all_apis:
         if not API_RE.match(api):
             missing_icons.append((api, 'bad apiName'))
             continue
@@ -204,7 +218,7 @@ def main():
     if len(sys.argv) <= 1:
         (ASSETS / 'augments.json').write_text(text)
     print(f'wrote {out_path}: {len(text)} bytes, {len(lists)} lists, '
-          f'{len(augments)} augments, {len(tierlisted)} icons')
+          f'{len(augments)} augments, {len(all_apis)} icons')
 
 
 if __name__ == '__main__':

@@ -299,6 +299,13 @@ def main():
             xbadge = {9: 'A', 10: 'B', 11: 'C'}.get(g.get('sticker') or 0)
             if xbadge:
                 out['xbadge'] = xbadge
+        augs = []
+        for a in g.get('augments') or []:
+            if isinstance(a, dict) and a.get('apiName') and a.get('disabled') is not True:
+                if a['apiName'] not in augs:
+                    augs.append(a['apiName'])
+        if augs:
+            out['augs'] = augs
         out['traits'] = guide_traits(final)
         if unlock:
             out['unlock'] = unlock

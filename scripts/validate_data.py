@@ -241,6 +241,16 @@ def main():
             if slug not in guides and tier != "X":
                 warn(f"tier {tier} comp {name} ({slug}) has no in-app guide")
 
+    # 5. Recommended augments per guide must resolve to a detail entry
+    # and an icon (checked against augments.json from section 2c).
+    aug_details = augments_data.get("augments") if isinstance(augments_data, dict) else None
+    if isinstance(aug_details, dict):
+        for slug, g in guides.items():
+            for api in g.get("augs") or []:
+                if api not in aug_details:
+                    err(f"{slug}: recommended augment {api} has no detail entry")
+                need_file(f"augments/{api}.webp", f"{slug} recommended augment {api}")
+
     return finish()
 
 

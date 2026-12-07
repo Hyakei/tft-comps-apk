@@ -216,8 +216,20 @@ fun AugmentsTab(query: String, compact: Boolean, onSelect: (AugmentSelection) ->
     }
 }
 
+/** Tier letter for an augment in the stage="All" list of its rarity. */
+internal fun augmentTierOf(data: AugmentTierData, api: String, rarity: Int): String? {
+    val list = data.lists.firstOrNull { it.rarity == rarity && it.stage == "All" } ?: return null
+    return list.tiers.entries.firstOrNull { api in it.value }?.key
+}
+
 @Composable
-private fun AugmentTile(info: AugmentInfo, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun AugmentTile(
+    info: AugmentInfo,
+    modifier: Modifier = Modifier,
+    tier: String? = null,
+    rarity: Int? = null,
+    onClick: () -> Unit
+) {
     Column(
         modifier.clickable { onClick() }.padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -234,14 +246,31 @@ private fun AugmentTile(info: AugmentInfo, modifier: Modifier = Modifier, onClic
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.height(28.dp)
         )
+        if (tier != null && rarity != null) {
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TierBadge(tier, 20.dp)
+                Spacer(Modifier.width(5.dp))
+                Box(
+                    Modifier.size(7.dp).clip(CircleShape)
+                        .background(rarityColor(rarity))
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    rarityLabel(rarity), fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
 /** Augment detail: icon, tier + rarity, stage offered at, and description. */
 @Composable
-fun AugmentSheet(selection: AugmentSelection, onClose: () -> Unit) {
+fun AugmentSheet(selection: AugmentSelection, overlay: Boolean = false, onClose: () -> Unit) {
     val info = selection.info
-    StatsSheetScaffold(onClose = onClose, overlay = false) {
+    StatsSheetScaffold(onClose = onClose, overlay = overlay) {
         // Min-height: short descriptions otherwise make a stubby sheet
         // hugging the screen bottom, which reads as "too low" — the
         // taller sheet lifts header + description up the screen.
