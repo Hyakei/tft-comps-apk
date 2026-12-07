@@ -495,7 +495,7 @@ fun CompList(
                 itemsIndexed(pinnedRecents, key = { _, it -> "r-${it.third}" }) { index, (name, tier, slug) ->
                     CompEntryRow(
                         data, name, tier, slug, overlay, compact,
-                        favorite = false, onToggleFavorite = onToggleFavorite,
+                        favorite = slug in favorites, onToggleFavorite = onToggleFavorite,
                         onOpen = onOpen, onOpenExternal = onOpenExternal,
                         showDivider = index < pinnedRecents.lastIndex,
                         pinned = true
