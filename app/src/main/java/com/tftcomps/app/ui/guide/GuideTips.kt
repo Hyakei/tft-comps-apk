@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,12 +43,12 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 // ---------- Guide screen (main app + expanded overlay share this) ----------
-/** Stage tips as a horizontally swipeable card carousel — one card per
- *  stage (Stage 2 / 3 / 4 / Level 9 cap), with the next card peeking at
- *  the end edge and tappable stage pills under the row, like Academy's
- *  guide page. Cards share the guide's surfaceVariant background so
- *  they match the other guide cards; heights are measured per guide
- *  (tallest stage wins) so long tips never clip. */
+/** Stage tips as a horizontally swipeable card carousel — one full-width
+ *  card per stage (Stage 2 / 3 / 4 / Level 9 cap) with tappable stage
+ *  pills under the row. Cards share the guide's surfaceVariant
+ *  background so they match the other guide cards; content stays
+ *  top-aligned (title anchor never moves between stages) and heights
+ *  are measured per guide (tallest stage wins) so long tips never clip. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BodySections(body: String) {
@@ -101,8 +100,7 @@ internal fun BodySections(body: String) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val textMeasurer = rememberTextMeasurer()
-        val peek = 28.dp
-        val textWidthDp = (maxWidth - peek - 32.dp).coerceAtLeast(120.dp)
+        val textWidthDp = (maxWidth - 32.dp).coerceAtLeast(120.dp)
         val textWidthPx = with(density) { textWidthDp.roundToPx() }
         val bodyStyle = TextStyle(fontSize = 13.5.sp, lineHeight = 20.sp)
         val titleStyle = TextStyle(
@@ -131,8 +129,6 @@ internal fun BodySections(body: String) {
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxWidth().height(cardHeight),
-                    contentPadding = PaddingValues(end = peek),
-                    pageSpacing = 12.dp,
                     beyondViewportPageCount = 1
                 ) { page ->
                     val (title, paras) = stages[page]
@@ -181,7 +177,14 @@ internal fun BodySections(body: String) {
                                     .padding(horizontal = 9.dp, vertical = 5.dp)
                             ) {
                                 Text(
-                                    title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                    // Shorten only the pill label so all four
+                                    // pills stay a uniform width; the card
+                                    // title keeps the full "Level 9 cap".
+                                    when (title) {
+                                        "Level 9 cap" -> "Lv9 cap"
+                                        else -> title
+                                    },
+                                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                                     color = if (selected) Color(0xFF111111)
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
