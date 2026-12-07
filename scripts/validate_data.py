@@ -33,6 +33,7 @@ MIN_TIER_ROWS = 30
 MIN_STATS_UNITS = 80
 MIN_STATS_ITEMS = 100
 MIN_STATS_TRAITS = 80
+MIN_AUGMENTS = 300
 
 
 def err(msg):
@@ -163,6 +164,41 @@ def main():
                     err(f"stats trait: malformed entry {t!r}")
                     continue
                 need_file(f"traits/{api}.webp", f"stats trait {t.get('name')}")
+
+    # 2c. augments.json parses, bundled copy matches, and every tierlisted
+    # augment has a detail entry and an icon file.
+    try:
+        augments_data = json.loads((ROOT / "augments.json").read_text())
+    except Exception as ex:
+        err(f"augments.json does not parse: {ex}")
+        augments_data = None
+    try:
+        bundled_augments = json.loads((ASSETS / "augments.json").read_text())
+    except Exception as ex:
+        err(f"assets/augments.json does not parse: {ex}")
+        bundled_augments = None
+    if augments_data is not None and bundled_augments is not None and bundled_augments != augments_data:
+        err("assets/augments.json != augments.json (bundled fallback drifted)")
+    if augments_data is not None:
+        for key in ("patch", "lists", "augments"):
+            if key not in augments_data:
+                err(f"augments.json missing top-level key {key!r}")
+        details = augments_data.get("augments")
+        if isinstance(details, dict) and len(details) < MIN_AUGMENTS:
+            err(f"augments.json has only {len(details)} augments "
+                f"(expected >= {MIN_AUGMENTS}) — upstream returned too little?")
+        if isinstance(augments_data.get("lists"), list):
+            for entry in augments_data["lists"]:
+                tiers = entry.get("tiers") if isinstance(entry, dict) else None
+                if not isinstance(tiers, dict):
+                    err(f"augments list entry malformed: {entry!r}")
+                    continue
+                for tier, apis in tiers.items():
+                    for api in apis or []:
+                        if not isinstance(details, dict) or api not in details:
+                            err(f"augments rarity={entry.get('rarity')} stage={entry.get('stage')} "
+                                f"tier {tier}: {api} has no detail entry")
+                        need_file(f"augments/{api}.webp", f"augment {api}")
 
     if data is None or not data_keys_ok:
         return finish()

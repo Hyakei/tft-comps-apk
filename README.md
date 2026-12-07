@@ -36,6 +36,7 @@ The app works offline using bundled assets and refreshes automatically when onli
 ```bash
 python3 scripts/sync_comps.py      # Sync data.json (root + assets)
 python3 scripts/sync_stats.py      # Sync stats.json (root + assets)
+python3 scripts/sync_augments.py   # Sync augments.json + icons (needs Pillow)
 python3 scripts/validate_data.py   # Validate generated data & icon references
 ```
 

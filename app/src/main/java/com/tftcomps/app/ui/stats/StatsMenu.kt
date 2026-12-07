@@ -49,8 +49,13 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var drawer by remember { mutableStateOf<Pair<UnitEntry, UnitStats>?>(null) }
     var itemSheet by remember { mutableStateOf<ItemStat?>(null) }
-    BackHandler(enabled = drawer != null || itemSheet != null) {
-        if (itemSheet != null) itemSheet = null else drawer = null
+    var augmentSel by remember { mutableStateOf<AugmentSelection?>(null) }
+    BackHandler(enabled = drawer != null || itemSheet != null || augmentSel != null) {
+        when {
+            augmentSel != null -> augmentSel = null
+            itemSheet != null -> itemSheet = null
+            else -> drawer = null
+        }
     }
     val q = query.trim().lowercase()
 
@@ -87,11 +92,11 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
             }
             // Tabs
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                listOf("Champions", "Items", "Traits").forEachIndexed { i, label ->
+                listOf("Champions", "Items", "Traits", "Augments").forEachIndexed { i, label ->
                     val on = tab == i
                     Box(
                         Modifier.weight(1f)
-                            .padding(end = if (i < 2) 6.dp else 0.dp)
+                            .padding(end = if (i < 3) 6.dp else 0.dp)
                             .clip(CircleShape)
                             .background(
                                 if (on) MaterialTheme.colorScheme.primaryContainer
@@ -129,7 +134,8 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                             when (tab) {
                                 0 -> "Search a champion…"
                                 1 -> "Search an item…"
-                                else -> "Search a trait…"
+                                2 -> "Search a trait…"
+                                else -> "Search an augment…"
                             },
                             fontSize = 14.sp
                         )
@@ -147,7 +153,8 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
             when (tab) {
                 0 -> ChampionsTab(stats, q, compact) { entry, unit -> drawer = entry to unit }
                 1 -> ItemsTab(stats, q, compact) { itemSheet = it }
-                else -> TraitsTab(stats, q, compact)
+                2 -> TraitsTab(stats, q, compact)
+                else -> AugmentsTab(q, compact) { augmentSel = it }
             }
         }
         val dr = drawer
@@ -160,6 +167,10 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                 itemSheet = null
                 drawer = entry to unit
             }
+        }
+        val aug = augmentSel
+        if (aug != null) {
+            AugmentSheet(aug) { augmentSel = null }
         }
     }
 }
