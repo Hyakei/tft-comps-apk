@@ -126,15 +126,20 @@ internal fun BodySections(body: String) {
             key(body) {
                 val pagerState = rememberPagerState(pageCount = { stages.size })
                 val scope = rememberCoroutineScope()
+                // One rounded window for the whole pager: pages are
+                // transparent, so mid-swipe the two neighboring pages
+                // merge into a single silhouette with no seam notch
+                // where their individual corners would have met.
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.fillMaxWidth().height(cardHeight),
+                    modifier = Modifier.fillMaxWidth().height(cardHeight)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                     beyondViewportPageCount = 1
                 ) { page ->
                     val (title, paras) = stages[page]
                     Column(
-                        Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                        Modifier.fillMaxSize()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
