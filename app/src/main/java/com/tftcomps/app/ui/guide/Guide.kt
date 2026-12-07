@@ -309,7 +309,7 @@ fun GuideScreen(
             Spacer(Modifier.height(18.dp))
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -349,7 +349,7 @@ fun GuideScreen(
                             }
                             Box(
                                 Modifier.clip(RoundedCornerShape(50))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Text(
