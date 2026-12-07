@@ -352,13 +352,15 @@ private fun CompEntryRow(
     onToggleFavorite: (String) -> Unit,
     onOpen: (String, String, String) -> Unit,
     onOpenExternal: (String) -> Unit,
-    showDivider: Boolean
+    showDivider: Boolean,
+    pinned: Boolean = false
 ) {
     val guide = data.guides[slug]
     if (guide != null) {
         CompRow(
             data, name, tier, slug, guide, overlay, compact,
-            favorite = favorite, onToggleFavorite = { onToggleFavorite(slug) }
+            favorite = favorite, onToggleFavorite = { onToggleFavorite(slug) },
+            pinned = pinned
         ) { onOpen(name, tier, slug) }
     } else {
         PlainRow(
@@ -474,7 +476,8 @@ fun CompList(
                         data, name, tier, slug, overlay, compact,
                         favorite = true, onToggleFavorite = onToggleFavorite,
                         onOpen = onOpen, onOpenExternal = onOpenExternal,
-                        showDivider = index < pinnedFavorites.lastIndex
+                        showDivider = index < pinnedFavorites.lastIndex,
+                        pinned = true
                     )
                 }
             }
@@ -487,7 +490,8 @@ fun CompList(
                         data, name, tier, slug, overlay, compact,
                         favorite = false, onToggleFavorite = onToggleFavorite,
                         onOpen = onOpen, onOpenExternal = onOpenExternal,
-                        showDivider = index < pinnedRecents.lastIndex
+                        showDivider = index < pinnedRecents.lastIndex,
+                        pinned = true
                     )
                 }
             }
@@ -555,6 +559,7 @@ private fun CompRow(
     compact: Boolean = false,
     favorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
+    pinned: Boolean = false,
     onClick: () -> Unit
 ) {
     val tierColor = TIER_COLORS[tier] ?: Color.Gray
@@ -578,6 +583,7 @@ private fun CompRow(
             .padding(
                 horizontal = if (overlay) 12.dp else 2.dp,
                 vertical = when {
+                    pinned -> 8.dp
                     compact && overlay -> 7.dp
                     compact -> 8.dp
                     overlay -> 10.dp
@@ -588,7 +594,7 @@ private fun CompRow(
         Row(verticalAlignment = Alignment.Top) {
             if (!overlay) {
                 Box {
-                    HexUnit(guide.thumb, carryCost, 46.dp)
+                    HexUnit(guide.thumb, carryCost, if (pinned) 38.dp else 46.dp)
                     if (guide.xbadge != null) {
                         // Badge centre sits on the midpoint of the hex's
                         // upper-left sloped edge: (25% of 46dp width,
@@ -639,14 +645,14 @@ private fun CompRow(
                         )
                     }
                 }
-                if (guide.style.isNotEmpty()) {
+                if (!pinned && guide.style.isNotEmpty()) {
                     Text(
                         guide.style, fontSize = if (overlay) 11.sp else 12.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (!overlay) {
+                if (!overlay && !pinned) {
                     val chips = guide.traits.filter { it.count >= 2 }.sortedByDescending { it.count }
                     if (chips.isNotEmpty()) {
                         FlowRow(
@@ -664,7 +670,7 @@ private fun CompRow(
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 guide.board.forEach { e ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                        HexUnit(unitPath(e.icon), e.cost, 26.dp)
+                        HexUnit(unitPath(e.icon), e.cost, if (pinned) 22.dp else 26.dp)
                         if (e.items.isNotEmpty()) {
                             // The unit's items fan across the bottom of
                             // its hex, like on the in-game board.
