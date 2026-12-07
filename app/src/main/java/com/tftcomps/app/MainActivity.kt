@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -492,52 +493,72 @@ class MainActivity : ComponentActivity() {
                         header = {
                             Row(
                                 Modifier.background(MaterialTheme.colorScheme.background)
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         "TFT Comps", fontSize = 19.sp, fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onBackground
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         "Set 19 · Patch ${d.patch}",
                                         fontSize = 11.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                // Labeled action pills: Stats is secondary,
+                                // Float (the signature feature) is primary.
                                 Box(
-                                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+                                    Modifier.clip(RoundedCornerShape(50.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { if (stats != null) showStats = true }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            AppIcons.BarChart, "Stats",
+                                            Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            "Stats", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.size(8.dp))
+                                Box(
+                                    Modifier.clip(RoundedCornerShape(50.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer)
+                                        .clickable { toggleOverlay() }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            AppIcons.Pip, "Floating mode",
+                                            Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            "Float", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.size(4.dp))
+                                Box(
+                                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
                                         .clickable { showSettings = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Filled.Settings, "Settings",
-                                        Modifier.size(19.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(Modifier.size(8.dp))
-                                Box(
-                                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                        .clickable { if (stats != null) showStats = true },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        AppIcons.BarChart, "Stats",
-                                        Modifier.size(19.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(Modifier.size(8.dp))
-                                Box(
-                                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                        .clickable { toggleOverlay() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        AppIcons.Pip, "Floating mode",
-                                        Modifier.size(19.dp),
+                                        Modifier.size(20.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
