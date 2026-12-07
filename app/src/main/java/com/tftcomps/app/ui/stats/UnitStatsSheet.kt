@@ -252,6 +252,17 @@ fun UnitStatsSheet(
                                             fontWeight = FontWeight.Bold, color = Color(0xFF14161C)
                                         )
                                     }
+                                    if (compact) {
+                                        // AVG shares the icon row, right-aligned,
+                                        // instead of floating vertically centered
+                                        // against the two-line left column (which
+                                        // made the compact row look scattered).
+                                        Spacer(Modifier.weight(1f))
+                                        Text(
+                                            String.format(Locale.US, "%.2f", b.avg), fontSize = 13.sp,
+                                            textAlign = TextAlign.End
+                                        )
+                                    }
                                 }
                                 if (compact) {
                                     Row(Modifier.padding(top = 3.dp)) {
@@ -267,11 +278,11 @@ fun UnitStatsSheet(
                                     }
                                 }
                             }
-                            Text(
-                                String.format(Locale.US, "%.2f", b.avg), fontSize = 13.sp,
-                                textAlign = TextAlign.End, modifier = Modifier.width(44.dp)
-                            )
                             if (!compact) {
+                                Text(
+                                    String.format(Locale.US, "%.2f", b.avg), fontSize = 13.sp,
+                                    textAlign = TextAlign.End, modifier = Modifier.width(44.dp)
+                                )
                                 Text(
                                     fmtDelta(b.delta), fontSize = 13.sp, fontWeight = FontWeight.Bold,
                                     color = deltaColor(b.delta), textAlign = TextAlign.End,
