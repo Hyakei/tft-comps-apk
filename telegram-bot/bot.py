@@ -203,7 +203,7 @@ class Telegram:
                 "chat_id": chat_id,
                 "text": chunk,
                 "parse_mode": "HTML",
-                "disable_web_page_preview": False,
+                "link_preview_options": {"is_disabled": True},
             }, timeout=20)
 
     def get_updates(self, offset: int, timeout: int = 30) -> list[dict]:

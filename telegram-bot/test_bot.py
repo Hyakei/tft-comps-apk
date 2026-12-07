@@ -247,6 +247,19 @@ class GhActionsNotifyTest(unittest.TestCase):
 
 
 class HelperTest(unittest.TestCase):
+    def test_send_disables_link_preview(self):
+        calls = []
+
+        class CaptureTelegram(bot.Telegram):
+            def api(self, method, payload, timeout=35):
+                calls.append((method, payload))
+                return {"ok": True}
+
+        CaptureTelegram("token-uji").send(42, "halo <b>tes</b>")
+        self.assertEqual(calls[0][0], "sendMessage")
+        self.assertEqual(calls[0][1]["link_preview_options"],
+                         {"is_disabled": True})
+
     def test_normalize_repo(self):
         self.assertEqual(bot.normalize_repo("https://github.com/a/b.git"), "a/b")
         self.assertEqual(bot.normalize_repo("a/b"), "a/b")
