@@ -28,21 +28,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bot  # noqa: E402  (formatter & klien Telegram dipakai bersama)
 
 
-def build_message(event: str, payload: dict) -> str | None:
+def build_message(event: str, payload: dict, run_url: str = "") -> str | None:
     """Susun pesan Telegram dari payload event GitHub. None = jangan kirim."""
     repo = (payload.get("repository") or {}).get("full_name", "-")
+    # Nama repo selalu dijadikan link agar pesan mudah diklik balik ke GitHub.
+    if "/" in repo and repo != "-":
+        repo_html = (f'<a href="https://github.com/{bot.E(repo)}">'
+                     f"<b>{bot.E(repo)}</b></a>")
+    else:
+        repo_html = f"<b>{bot.E(repo)}</b>"
 
     if event == "workflow_dispatch":
-        return ("🧪 <b>Pesan tes dari GitHub Actions</b>\n"
-                f"📦 Repo: <b>{bot.E(repo)}</b>\n"
-                "Koneksi bot Telegram ↔ GitHub Actions berhasil. 🎉")
+        lines = ["🧪 <b>Pesan tes dari GitHub Actions</b>",
+                 f"📦 Repo: {repo_html}"]
+        if run_url:
+            lines.append(f'🔗 <a href="{bot.E(run_url)}">'
+                         "Lihat run workflow ini di GitHub Actions</a>")
+        lines.append("Koneksi bot Telegram ↔ GitHub Actions berhasil. 🎉")
+        return "\n".join(lines)
 
     if event == "push":
         commits = payload.get("commits") or []
         if not commits:
             return None
         branch = (payload.get("ref") or "").removeprefix("refs/heads/")
-        lines = [f"📝 <b>Push baru ke {bot.E(repo)}</b> 🌿 {bot.E(branch)}\n"]
+        lines = [f"📝 <b>Push baru ke</b> {repo_html} 🌿 {bot.E(branch)}\n"]
         for c in commits[:10]:
             author = (c.get("author") or {}).get("name") or "-"
             lines.append(
@@ -52,17 +62,20 @@ def build_message(event: str, payload: dict) -> str | None:
                 f"  👤 {bot.E(author)}")
         if len(commits) > 10:
             lines.append(f"…dan {len(commits) - 10} commit lain")
+        if payload.get("compare"):
+            lines.append(f'🔗 <a href="{bot.E(payload["compare"])}">'
+                         "Lihat semua perubahan (compare)</a>")
         return "\n".join(lines)
 
     if event == "release" and payload.get("action") == "published":
         return bot.fmt_release(repo, payload.get("release") or {})
 
     if event == "pull_request" and payload.get("action") in ("opened", "reopened"):
-        return (f"📦 Repo: <b>{bot.E(repo)}</b>\n"
+        return (f"📦 Repo: {repo_html}\n"
                 + bot.fmt_pr(payload.get("pull_request") or {}))
 
     if event == "issues" and payload.get("action") == "opened":
-        return (f"📦 Repo: <b>{bot.E(repo)}</b>\n"
+        return (f"📦 Repo: {repo_html}\n"
                 + bot.fmt_issue(payload.get("issue") or {}))
 
     if event == "workflow_run" and payload.get("action") == "completed":
@@ -72,7 +85,7 @@ def build_message(event: str, payload: dict) -> str | None:
         # karena artinya artefak APK baru siap diunduh.
         if conc in ("failure", "cancelled", "timed_out") or (
                 conc == "success" and run.get("name") == "Build APK"):
-            return (f"📦 Repo: <b>{bot.E(repo)}</b>\n" + bot.fmt_workflow_run(run))
+            return (f"📦 Repo: {repo_html}\n" + bot.fmt_workflow_run(run))
         return None
 
     return None
@@ -97,7 +110,12 @@ def main(argv: list[str] | None = None) -> int:
         print("❌ --event-file / $GITHUB_EVENT_PATH tidak ada", file=sys.stderr)
         return 2
     payload = json.loads(Path(args.event_file).read_text(encoding="utf-8"))
-    text = build_message(args.event, payload)
+    server = os.getenv("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
+    repo_env = os.getenv("GITHUB_REPOSITORY", "")
+    run_id = os.getenv("GITHUB_RUN_ID", "")
+    run_url = (f"{server}/{repo_env}/actions/runs/{run_id}"
+               if repo_env and run_id else "")
+    text = build_message(args.event, payload, run_url=run_url)
     if not text:
         bot.log(f"ℹ️  Event '{args.event}' tidak perlu notifikasi.")
         return 0

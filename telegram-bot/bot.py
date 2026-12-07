@@ -256,8 +256,15 @@ def commit_author(c: dict) -> str:
     return author.get("name") or login or "-"
 
 
+def repo_link(repo: str) -> str:
+    """Nama repo sebagai link ke halaman GitHub-nya."""
+    if "/" in repo and repo != "-":
+        return f'<a href="https://github.com/{E(repo)}">{E(repo)}</a>'
+    return E(repo)
+
+
 def fmt_new_commits(repo: str, commits: list[dict]) -> str:
-    lines = [f"📝 <b>Commit baru di {E(repo)}</b>\n"]
+    lines = [f"📝 <b>Commit baru di {repo_link(repo)}</b>\n"]
     for c in commits:
         sha = (c.get("sha") or "")[:7]
         msg = E(short(first_line((c.get("commit") or {}).get("message")), 160))
@@ -269,7 +276,7 @@ def fmt_new_commits(repo: str, commits: list[dict]) -> str:
 
 
 def fmt_release(repo: str, rel: dict) -> str:
-    lines = [f"🚀 <b>Release baru di {E(repo)}</b>",
+    lines = [f"🚀 <b>Release baru di {repo_link(repo)}</b>",
              f"🏷️ <b>{E(rel.get('tag_name','-'))}</b> — "
              f"{E(short(rel.get('name') or '', 120) or '-')}",
              f"🕒 {E(fmt_time(rel.get('published_at')))}",

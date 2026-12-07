@@ -203,17 +203,24 @@ class WebhookTest(unittest.TestCase):
 class GhActionsNotifyTest(unittest.TestCase):
     def test_manual_dispatch_test_message(self):
         msg = gan.build_message("workflow_dispatch",
-                                {"repository": {"full_name": "o/r"}})
+                                {"repository": {"full_name": "o/r"}},
+                                run_url="https://github.com/o/r/actions/runs/9")
         self.assertIn("Pesan tes", msg)
+        self.assertIn('href="https://github.com/o/r"', msg)  # link repo
+        self.assertIn('href="https://github.com/o/r/actions/runs/9"', msg)  # link run
 
     def test_push_message(self):
         payload = {"repository": {"full_name": "o/r"}, "ref": "refs/heads/main",
+                   "compare": "https://github.com/o/r/compare/111...222",
                    "commits": [{"id": "abc1234def", "message": "fix: <x>",
                                 "url": "https://github.com/o/r/commit/abc1234",
                                 "author": {"name": "Hyakei"}}]}
         msg = gan.build_message("push", payload)
         self.assertIn("Push baru ke", msg)
         self.assertIn("&lt;x&gt;", msg)  # ter-escape
+        self.assertIn('href="https://github.com/o/r"', msg)  # link repo
+        self.assertIn('href="https://github.com/o/r/commit/abc1234"', msg)  # link commit
+        self.assertIn('href="https://github.com/o/r/compare/111...222"', msg)  # link compare
 
     def test_workflow_success_silent_except_build_apk(self):
         run = {"name": "PR Checks", "status": "completed", "conclusion": "success",
