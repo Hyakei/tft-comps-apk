@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -130,40 +131,39 @@ internal fun PositioningBoard(guide: Guide, onUnit: (UnitEntry) -> Unit = {}) {
                                             )
                                     )
                                     if (cell.items.isNotEmpty()) {
-                                        // V-fan: mini hexagons hugging the
-                                        // bottom diagonals — the middle one
-                                        // centred on the bottom vertex, the
-                                        // side ones raised 0.12H up the
-                                        // diagonal edges, edges touching.
+                                        // Round items along the bottom perimeter
+                                        // (like Academy's board): 1 centered on
+                                        // the bottom vertex, 2 touching side by
+                                        // side under it, 3 spread along both
+                                        // lower edges. Border = unit cost color.
                                         val iw = w * 0.36f
-                                        val ih = iw * 1.155f
-                                        val sideY = ih * 0.5f - h * 0.12f
+                                        val sideY = iw * 0.5f - h * 0.12f
                                         val placed = when (cell.items.size) {
                                             1 -> listOf(
-                                                Triple(cell.items[0], 0.dp, ih * 0.5f)
+                                                Triple(cell.items[0], 0.dp, iw * 0.5f)
                                             )
                                             2 -> listOf(
-                                                Triple(cell.items[0], -(w * 0.34f), sideY),
-                                                Triple(cell.items[1], w * 0.34f, sideY)
+                                                Triple(cell.items[0], -(w * 0.17f), iw * 0.5f),
+                                                Triple(cell.items[1], w * 0.17f, iw * 0.5f)
                                             )
                                             else -> listOf(
-                                                Triple(cell.items[0], -(w * 0.34f), sideY),
-                                                Triple(cell.items[1], 0.dp, ih * 0.5f),
-                                                Triple(cell.items[2], w * 0.34f, sideY)
+                                                Triple(cell.items[0], -(w * 0.33f), sideY),
+                                                Triple(cell.items[1], 0.dp, iw * 0.5f),
+                                                Triple(cell.items[2], w * 0.33f, sideY)
                                             )
                                         }
                                         placed.forEach { (api, xo, yo) ->
                                             Box(
                                                 Modifier.align(Alignment.BottomCenter)
                                                     .offset(x = xo, y = yo)
-                                                    .size(iw, ih).clip(RoundedHexShape)
+                                                    .size(iw).clip(CircleShape)
                                                     .background(ringColor(cell.cost)),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 AssetImage(
                                                     itemPath(api),
-                                                    Modifier.fillMaxSize(0.80f)
-                                                        .clip(RoundedHexShape)
+                                                    Modifier.fillMaxSize(0.84f)
+                                                        .clip(CircleShape)
                                                 )
                                             }
                                         }
