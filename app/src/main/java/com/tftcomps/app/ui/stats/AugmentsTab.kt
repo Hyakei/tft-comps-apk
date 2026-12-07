@@ -251,15 +251,12 @@ fun AugmentTile(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TierBadge(tier, 20.dp)
                 Spacer(Modifier.width(5.dp))
+                // Rarity is conveyed by the dot (and the icon art's own
+                // color); the word itself is redundant — and on narrow
+                // guide tiles it wrapped mid-word ("Prism/atic").
                 Box(
                     Modifier.size(7.dp).clip(CircleShape)
                         .background(rarityColor(rarity))
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    rarityLabel(rarity), fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
