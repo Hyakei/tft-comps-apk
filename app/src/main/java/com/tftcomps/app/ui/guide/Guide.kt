@@ -4,7 +4,6 @@ import com.tftcomps.app.data.*
 import com.tftcomps.app.ui.*
 import com.tftcomps.app.ui.stats.AugmentSelection
 import com.tftcomps.app.ui.stats.AugmentSheet
-import com.tftcomps.app.ui.stats.AugmentTile
 import com.tftcomps.app.ui.stats.ItemStatsSheet
 import com.tftcomps.app.ui.stats.UnitStatsSheet
 import com.tftcomps.app.ui.stats.augmentTierOf
@@ -12,6 +11,7 @@ import com.tftcomps.app.ui.stats.augmentTierOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -300,25 +300,71 @@ fun GuideScreen(
             FlowTiles(guide.board, 58.dp, onUnit = openUnit)
         }
 
-        // Recommended augments for this comp (Academy's guide list;
-        // tappable tiles open the shared augment detail sheet).
+        // Recommended augments for this comp: a simple card with a row of
+        // tappable icons (like Academy's guide page), opening the shared
+        // augment detail sheet. Augment types (Econ/Items/Combat...) are
+        // shown as pills under the row when the guide declares them.
         val augData = augmentData
         if (augData != null && guide.augs.isNotEmpty()) {
-            SectionTitle("Recommended Augments")
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Spacer(Modifier.height(18.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                guide.augs.forEach { api ->
-                    val info = augData.augments[api]
-                    if (info != null) {
-                        val tier = augmentTierOf(augData, api, info.rarity)
-                        AugmentTile(
-                            info, Modifier.width(84.dp),
-                            tier = tier, rarity = info.rarity
-                        ) {
-                            augmentSel = AugmentSelection(info, tier ?: "?", info.rarity)
+                Text(
+                    "Augments", fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    guide.augs.forEach { api ->
+                        val info = augData.augments[api]
+                        if (info != null) {
+                            AssetImage(
+                                augmentPath(api),
+                                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        val tier = augmentTierOf(augData, api, info.rarity)
+                                        augmentSel = AugmentSelection(info, tier ?: "?", info.rarity)
+                                    }
+                            )
+                        }
+                    }
+                }
+                if (guide.augTypes.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        guide.augTypes.forEachIndexed { i, t ->
+                            if (i > 0) {
+                                Text(
+                                    "›", fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 6.dp)
+                                )
+                            }
+                            Box(
+                                Modifier.clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    when (t.uppercase()) {
+                                        "ECON" -> "Econ"
+                                        "ITEMS" -> "Items"
+                                        "COMBAT" -> "Combat"
+                                        "HERO" -> "Hero"
+                                        "EMBLEM" -> "Emblem"
+                                        else -> t.lowercase().replaceFirstChar { it.uppercase() }
+                                    },
+                                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

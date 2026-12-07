@@ -306,6 +306,9 @@ def main():
                     augs.append(a['apiName'])
         if augs:
             out['augs'] = augs
+        aug_types = [t for t in (g.get('augmentTypes') or []) if isinstance(t, str) and t]
+        if aug_types:
+            out['augTypes'] = aug_types
         out['traits'] = guide_traits(final)
         if unlock:
             out['unlock'] = unlock

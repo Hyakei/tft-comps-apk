@@ -76,7 +76,9 @@ class Guide(
     val traits: List<TraitEntry>,
     val body: String,
     /** Recommended augment apiNames in Academy's order (may be empty). */
-    val augs: List<String> = emptyList()
+    val augs: List<String> = emptyList(),
+    /** Augment type tags for the guide (e.g. ECON, ITEMS, COMBAT). */
+    val augTypes: List<String> = emptyList()
 )
 
 class CompData(
@@ -187,7 +189,8 @@ fun parseCompData(text: String): CompData {
                 }
             } ?: emptyList(),
             body = g.optString("body"),
-            augs = g.optJSONArray("augs")?.strings() ?: emptyList()
+            augs = g.optJSONArray("augs")?.strings() ?: emptyList(),
+            augTypes = g.optJSONArray("augTypes")?.strings() ?: emptyList()
         )
     }
     val subs = LinkedHashMap<String, List<Triple<String, String, String>>>()
