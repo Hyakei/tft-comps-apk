@@ -53,7 +53,10 @@ internal fun TraitChips(traits: List<TraitEntry>) {
                     .padding(start = 4.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AssetImage(traitPath(t.api), Modifier.size(20.dp).clip(CircleShape))
+                AssetImage(
+                    traitPath(t.api), Modifier.size(20.dp).clip(CircleShape),
+                    tint = if (LocalIsDark.current) null else MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.width(5.dp))
                 Text(t.name, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 Spacer(Modifier.width(4.dp))

@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -120,7 +121,8 @@ fun TftTheme(dynamic: Boolean = true, dark: Boolean = true, content: @Composable
     // Gold accents readable on both schemes (the fixed #C8AA6E is too
     // pale on a light background, so light mode uses a darker gold).
     CompositionLocalProvider(
-        LocalAccentGold provides (if (dark) AccentGold else Color(0xFF8A6D1F))
+        LocalAccentGold provides (if (dark) AccentGold else Color(0xFF8A6D1F)),
+        LocalIsDark provides dark
     ) {
         MaterialTheme(colorScheme = scheme) {
             // A root Surface is what sets the content color (onBackground)
@@ -141,6 +143,9 @@ val AccentGold = Color(0xFFC8AA6E)
 
 /** Dark-mode gold accent, or a darker gold in light mode. */
 val LocalAccentGold = staticCompositionLocalOf { AccentGold }
+
+/** Whether the current theme is dark (for tinting white glyph icons). */
+val LocalIsDark = staticCompositionLocalOf { true }
 
 // ---------- Hexagon shape (pointy-top, REGULAR hexagon: 1 : 1.155) ----------
 // Vertices reach the full 0% / 100% edges; callers must give the box a
@@ -199,7 +204,7 @@ object RoundedHexShape : Shape {
 // ---------- Asset images ----------
 
 @Composable
-fun AssetImage(path: String, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+fun AssetImage(path: String, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop, tint: Color? = null) {
     val ctx = LocalContext.current
     var bmp by remember(path) { mutableStateOf<Bitmap?>(IconCache.peek(path)) }
     LaunchedEffect(path) {
@@ -209,7 +214,10 @@ fun AssetImage(path: String, modifier: Modifier = Modifier, contentScale: Conten
     }
     val b = bmp
     if (b != null) {
-        Image(b.asImageBitmap(), null, modifier, contentScale = contentScale)
+        Image(
+            b.asImageBitmap(), null, modifier, contentScale = contentScale,
+            colorFilter = tint?.let { ColorFilter.tint(it) }
+        )
     } else {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant))
     }
@@ -296,7 +304,12 @@ fun TraitChip(api: String, name: String, count: Int) {
             .padding(start = 3.dp, end = 7.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AssetImage(traitPath(api), Modifier.size(15.dp).clip(CircleShape))
+        AssetImage(
+            traitPath(api), Modifier.size(15.dp).clip(CircleShape),
+            // Trait glyphs are white silhouettes (meant for dark chips);
+            // tint them to the variant foreground in light mode.
+            tint = if (LocalIsDark.current) null else MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(Modifier.width(4.dp))
         Text(name, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(3.dp))

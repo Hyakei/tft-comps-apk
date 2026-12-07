@@ -154,7 +154,10 @@ internal fun TraitsTab(stats: StatsData, q: String, compact: Boolean = false) {
                                         .background(MaterialTheme.colorScheme.surfaceVariant),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    AssetImage(traitPath(t.api), Modifier.size(21.dp))
+                                    AssetImage(
+                                        traitPath(t.api), Modifier.size(21.dp),
+                                        tint = if (LocalIsDark.current) null else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 Spacer(Modifier.width(8.dp))
                                 Text(

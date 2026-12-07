@@ -147,7 +147,10 @@ fun UnitStatsSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (t.api != null) {
-                                    AssetImage(traitPath(t.api), Modifier.size(14.dp).clip(CircleShape))
+                                    AssetImage(
+                                        traitPath(t.api), Modifier.size(14.dp).clip(CircleShape),
+                                        tint = if (LocalIsDark.current) null else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                     Spacer(Modifier.width(5.dp))
                                 }
                                 Text(
