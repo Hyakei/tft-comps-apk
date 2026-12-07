@@ -133,6 +133,8 @@ class MainActivity : ComponentActivity() {
                 var loadFailed by remember { mutableStateOf(false) }
                 var favorites by remember { mutableStateOf(Prefs.favorites(this@MainActivity)) }
                 var recents by remember { mutableStateOf(Prefs.recents(this@MainActivity)) }
+                var showFavorites by remember { mutableStateOf(Prefs.showFavorites(this@MainActivity)) }
+                var showRecents by remember { mutableStateOf(Prefs.showRecents(this@MainActivity)) }
                 val scope = rememberCoroutineScope()
                 // Hoisted above the when-branches so the tier list keeps its
                 // scroll position while a guide is open (the branch switch
@@ -348,6 +350,16 @@ class MainActivity : ComponentActivity() {
                                 compactOn = it
                                 Prefs.set(this@MainActivity, Prefs.COMPACT_MODE, it)
                             },
+                            showFavorites = showFavorites,
+                            onShowFavoritesChange = {
+                                showFavorites = it
+                                Prefs.set(this@MainActivity, Prefs.SHOW_FAVORITES, it)
+                            },
+                            showRecents = showRecents,
+                            onShowRecentsChange = {
+                                showRecents = it
+                                Prefs.set(this@MainActivity, Prefs.SHOW_RECENTS, it)
+                            },
                             syncing = syncing,
                             syncStatus = syncStatus,
                             onSyncNow = {
@@ -450,6 +462,8 @@ class MainActivity : ComponentActivity() {
                         onToggleFavorite = { slug ->
                             favorites = Prefs.toggleFavorite(this@MainActivity, slug)
                         },
+                        showFavorites = showFavorites,
+                        showRecents = showRecents,
                         onOpenExternal = { slug ->
                             startActivity(
                                 Intent(

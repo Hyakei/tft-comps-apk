@@ -124,6 +124,15 @@ object Prefs {
         sp(ctx).edit().putString(RECENT_COMPS, next.joinToString(",")).apply()
         return next
     }
+
+    const val SHOW_FAVORITES = "show_favorites"
+    const val SHOW_RECENTS = "show_recents"
+
+    /** Whether the pinned Favorites section shows at the list top. */
+    fun showFavorites(ctx: Context) = get(ctx, SHOW_FAVORITES, true)
+
+    /** Whether the pinned Recent section shows at the list top. */
+    fun showRecents(ctx: Context) = get(ctx, SHOW_RECENTS, true)
 }
 
 @Composable
@@ -289,6 +298,10 @@ fun SettingsScreen(
     onMonetChange: (Boolean) -> Unit,
     compact: Boolean,
     onCompactChange: (Boolean) -> Unit,
+    showFavorites: Boolean = true,
+    onShowFavoritesChange: (Boolean) -> Unit = {},
+    showRecents: Boolean = true,
+    onShowRecentsChange: (Boolean) -> Unit = {},
     syncing: Boolean,
     syncStatus: String?,
     onSyncNow: () -> Unit,
@@ -423,6 +436,20 @@ fun SettingsScreen(
                 "Tighter row spacing in the comp list, stats tables, and floating panel",
                 compact
             ) { onCompactChange(it) }
+        }
+
+        SettingsCard("Favorites & Recent") {
+            SettingToggle(
+                "Show favorites",
+                "Pin your starred comps at the top of the list and floating panel",
+                showFavorites
+            ) { onShowFavoritesChange(it) }
+            CardDivider()
+            SettingToggle(
+                "Show recent comps",
+                "Pin the last 3 comps you opened at the top of the list and floating panel",
+                showRecents
+            ) { onShowRecentsChange(it) }
         }
 
         SettingsCard("Data & Updates") {

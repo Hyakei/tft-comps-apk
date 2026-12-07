@@ -395,7 +395,9 @@ fun CompList(
     compact: Boolean = false,
     favorites: Set<String> = emptySet(),
     recents: List<String> = emptyList(),
-    onToggleFavorite: (String) -> Unit = {}
+    onToggleFavorite: (String) -> Unit = {},
+    showFavorites: Boolean = true,
+    showRecents: Boolean = true
 ) {
     val q = query.trim().lowercase()
     // Pinned sections (favorites, then recents) shown above the tier
@@ -409,13 +411,19 @@ fun CompList(
     val pinnedFavorites = mutableListOf<Triple<String, String, String>>()
     val pinnedRecents = mutableListOf<Triple<String, String, String>>()
     if (q.isEmpty()) {
-        for ((tier, comps) in data.tiers) for ((name, slug) in comps) {
-            if (slug in favorites) pinnedFavorites.add(Triple(name, tier, slug))
+        if (showFavorites) {
+            for ((tier, comps) in data.tiers) for ((name, slug) in comps) {
+                if (slug in favorites) pinnedFavorites.add(Triple(name, tier, slug))
+            }
         }
-        for (slug in recents) {
-            if (slug in favorites) continue
-            val nt = bySlug[slug] ?: continue
-            pinnedRecents.add(Triple(nt.first, nt.second, slug))
+        if (showRecents) {
+            for (slug in recents) {
+                // Skip slugs already pinned above; when the Favorites
+                // section is hidden, favorites can still show under Recent.
+                if (pinnedFavorites.any { it.third == slug }) continue
+                val nt = bySlug[slug] ?: continue
+                pinnedRecents.add(Triple(nt.first, nt.second, slug))
+            }
         }
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

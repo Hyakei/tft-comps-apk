@@ -272,7 +272,9 @@ internal fun OverlayContent(
                 recents = recents,
                 onToggleFavorite = { slug ->
                     favorites = Prefs.toggleFavorite(context, slug)
-                }
+                },
+                showFavorites = Prefs.showFavorites(context),
+                showRecents = Prefs.showRecents(context)
             )
             Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 8.dp)) {
                 // 38dp hit areas, 30dp visual circles aligned to
