@@ -124,7 +124,7 @@ fun MiniBar(
                         Icons.Filled.Star,
                         if (favorite) "Remove from favorites" else "Add to favorites",
                         Modifier.size(15.dp),
-                        tint = if (favorite) Gold
+                        tint = if (favorite) LocalAccentGold.current
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                     )
                 }

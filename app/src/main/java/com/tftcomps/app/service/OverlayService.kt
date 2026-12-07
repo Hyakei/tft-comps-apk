@@ -32,6 +32,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -767,7 +768,14 @@ class OverlayService : Service() {
         cv.setViewTreeViewModelStoreOwner(own)
         cv.setViewTreeSavedStateRegistryOwner(own)
         cv.setContent {
-            TftTheme(dynamic = Prefs.monet(this@OverlayService)) {
+            TftTheme(
+                dynamic = Prefs.monet(this@OverlayService),
+                dark = when (Prefs.themeMode(this@OverlayService)) {
+                    Prefs.THEME_LIGHT -> false
+                    Prefs.THEME_SYSTEM -> isSystemInDarkTheme()
+                    else -> true
+                }
+            ) {
                 val d = loadedData
                 val cur = current
                 if (d != null && cur != null) {
@@ -983,7 +991,14 @@ class OverlayService : Service() {
         cv.setViewTreeViewModelStoreOwner(own)
         cv.setViewTreeSavedStateRegistryOwner(own)
         cv.setContent {
-            TftTheme(dynamic = Prefs.monet(this@OverlayService)) {
+            TftTheme(
+                dynamic = Prefs.monet(this@OverlayService),
+                dark = when (Prefs.themeMode(this@OverlayService)) {
+                    Prefs.THEME_LIGHT -> false
+                    Prefs.THEME_SYSTEM -> isSystemInDarkTheme()
+                    else -> true
+                }
+            ) {
                 OverlayContent(
                     context = this@OverlayService,
                     curMode = curMode,

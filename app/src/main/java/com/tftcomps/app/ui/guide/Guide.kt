@@ -191,7 +191,7 @@ fun GuideScreen(
                 Icon(
                     Icons.Filled.Star,
                     contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
-                    tint = if (favorite) Gold
+                    tint = if (favorite) LocalAccentGold.current
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                     modifier = Modifier.size(22.dp)
                 )
@@ -206,7 +206,7 @@ fun GuideScreen(
         if (guide.teamcode != null) {
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Team Code", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AccentGold, modifier = Modifier.weight(1f))
+                Text("Team Code", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = LocalAccentGold.current, modifier = Modifier.weight(1f))
                 PillButton(onClick = { onCopy(guide.teamcode) }) {
                     Icon(AppIcons.Copy, null, Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))
@@ -450,7 +450,7 @@ private fun prettifyItemApi(api: String): String {
 @Composable
 internal fun SectionTitle(text: String) {
     Text(
-        text, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AccentGold,
+        text, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = LocalAccentGold.current,
         modifier = Modifier.padding(top = 18.dp, bottom = 8.dp)
     )
 }

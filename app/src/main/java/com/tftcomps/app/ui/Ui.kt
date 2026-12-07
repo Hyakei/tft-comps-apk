@@ -43,12 +43,16 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,29 +93,53 @@ private val StaticDark = darkColorScheme(
     outline = Color(0xFF3A3F47)
 )
 
+private val StaticLight = lightColorScheme(
+    primary = Color(0xFF8A6D1F),
+    primaryContainer = Color(0xFFF3E5B8),
+    onPrimaryContainer = Color(0xFF4A3900),
+    background = Color(0xFFF7F5EF),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFEAE4D6),
+    onBackground = Color(0xFF1C1A15),
+    onSurface = Color(0xFF1C1A15),
+    onSurfaceVariant = Color(0xFF6B6659),
+    outline = Color(0xFFC9C2B2)
+)
+
 @Composable
-fun TftTheme(dynamic: Boolean = true, content: @Composable () -> Unit) {
+fun TftTheme(dynamic: Boolean = true, dark: Boolean = true, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val scheme = if (dynamic && Build.VERSION.SDK_INT >= 31) {
-        dynamicDarkColorScheme(ctx)
-    } else {
+        if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+    } else if (dark) {
         StaticDark
+    } else {
+        StaticLight
     }
-    MaterialTheme(colorScheme = scheme) {
-        // A root Surface is what sets the content color (onBackground)
-        // for everything inside; without it, plain Text falls back to
-        // black, which made titles and comp names nearly invisible on
-        // the dark Monet background.
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-            content = content
-        )
+    // Gold accents readable on both schemes (the fixed #C8AA6E is too
+    // pale on a light background, so light mode uses a darker gold).
+    CompositionLocalProvider(
+        LocalAccentGold provides (if (dark) AccentGold else Color(0xFF8A6D1F))
+    ) {
+        MaterialTheme(colorScheme = scheme) {
+            // A root Surface is what sets the content color (onBackground)
+            // for everything inside; without it, plain Text falls back to
+            // black, which made titles and comp names nearly invisible on
+            // the dark Monet background.
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+                content = content
+            )
+        }
     }
 }
 
 val Gold = Color(0xFFFFD76A)
 val AccentGold = Color(0xFFC8AA6E)
+
+/** Dark-mode gold accent, or a darker gold in light mode. */
+val LocalAccentGold = staticCompositionLocalOf { AccentGold }
 
 // ---------- Hexagon shape (pointy-top, REGULAR hexagon: 1 : 1.155) ----------
 // Vertices reach the full 0% / 100% edges; callers must give the box a
@@ -182,7 +210,7 @@ fun AssetImage(path: String, modifier: Modifier = Modifier, contentScale: Conten
     if (b != null) {
         Image(b.asImageBitmap(), null, modifier, contentScale = contentScale)
     } else {
-        Box(modifier.background(Color(0xFF0D1017)))
+        Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant))
     }
 }
 
@@ -271,7 +299,7 @@ fun TraitChip(api: String, name: String, count: Int) {
         Spacer(Modifier.width(4.dp))
         Text(name, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(3.dp))
-        Text(count.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Gold)
+        Text(count.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = LocalAccentGold.current)
     }
 }
 
@@ -323,7 +351,7 @@ private fun PinnedHeader(title: String, count: Int, overlay: Boolean, favorite: 
         if (favorite) {
             Icon(
                 Icons.Filled.Star, null,
-                Modifier.size(if (overlay) 20.dp else 24.dp), tint = Gold
+                Modifier.size(if (overlay) 20.dp else 24.dp), tint = LocalAccentGold.current
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -653,7 +681,7 @@ private fun CompRow(
                         Icon(
                             Icons.Filled.Star,
                             contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
-                            tint = if (favorite) Gold
+                            tint = if (favorite) LocalAccentGold.current
                             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                             modifier = Modifier.size(18.dp)
                         )
@@ -760,7 +788,7 @@ private fun PlainRow(
             Icon(
                 Icons.Filled.Star,
                 contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
-                tint = if (favorite) Gold
+                tint = if (favorite) LocalAccentGold.current
                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                 modifier = Modifier.size(18.dp)
             )

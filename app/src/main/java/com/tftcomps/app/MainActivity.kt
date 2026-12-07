@@ -19,6 +19,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,7 +117,16 @@ class MainActivity : ComponentActivity() {
         CrashLog.install(this)
         setContent {
             var monetOn by remember { mutableStateOf(Prefs.monet(this@MainActivity)) }
-            TftTheme(dynamic = monetOn) {
+            var themeMode by remember { mutableStateOf(Prefs.themeMode(this@MainActivity)) }
+            val systemDark = isSystemInDarkTheme()
+            TftTheme(
+                dynamic = monetOn,
+                dark = when (themeMode) {
+                    Prefs.THEME_LIGHT -> false
+                    Prefs.THEME_SYSTEM -> systemDark
+                    else -> true
+                }
+            ) {
                 var data by remember { mutableStateOf<CompData?>(null) }
                 var stats by remember { mutableStateOf<StatsData?>(null) }
                 var query by remember { mutableStateOf("") }
@@ -359,6 +369,11 @@ class MainActivity : ComponentActivity() {
                             onShowRecentsChange = {
                                 showRecents = it
                                 Prefs.set(this@MainActivity, Prefs.SHOW_RECENTS, it)
+                            },
+                            themeMode = themeMode,
+                            onThemeModeChange = {
+                                themeMode = it
+                                Prefs.setThemeMode(this@MainActivity, it)
                             },
                             syncing = syncing,
                             syncStatus = syncStatus,

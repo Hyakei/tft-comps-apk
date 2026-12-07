@@ -1,6 +1,6 @@
 package com.tftcomps.app.data
 
-import com.tftcomps.app.ui.AccentGold
+import com.tftcomps.app.ui.LocalAccentGold
 import com.tftcomps.app.ui.AppIcons
 import com.tftcomps.app.util.CrashLog
 
@@ -133,12 +133,31 @@ object Prefs {
 
     /** Whether the pinned Recent section shows at the list top. */
     fun showRecents(ctx: Context) = get(ctx, SHOW_RECENTS, true)
+
+    const val THEME_MODE = "theme_mode"
+    const val THEME_DARK = "dark"
+    const val THEME_LIGHT = "light"
+    const val THEME_SYSTEM = "system"
+
+    /** App theme: "dark" (default), "light", or "system" (follow OS). */
+    fun themeMode(ctx: Context): String = try {
+        when (val v = sp(ctx).getString(THEME_MODE, THEME_DARK)) {
+            THEME_DARK, THEME_LIGHT, THEME_SYSTEM -> v
+            else -> THEME_DARK
+        }
+    } catch (e: ClassCastException) {
+        THEME_DARK
+    }
+
+    fun setThemeMode(ctx: Context, mode: String) {
+        sp(ctx).edit().putString(THEME_MODE, mode).apply()
+    }
 }
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Text(
-        title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AccentGold,
+        title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = LocalAccentGold.current,
         modifier = Modifier.padding(top = 22.dp, bottom = 8.dp, start = 4.dp)
     )
     Column(
@@ -302,6 +321,8 @@ fun SettingsScreen(
     onShowFavoritesChange: (Boolean) -> Unit = {},
     showRecents: Boolean = true,
     onShowRecentsChange: (Boolean) -> Unit = {},
+    themeMode: String = Prefs.THEME_DARK,
+    onThemeModeChange: (String) -> Unit = {},
     syncing: Boolean,
     syncStatus: String?,
     onSyncNow: () -> Unit,
@@ -436,6 +457,47 @@ fun SettingsScreen(
                 "Tighter row spacing in the comp list, stats tables, and floating panel",
                 compact
             ) { onCompactChange(it) }
+            CardDivider()
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Text(
+                    "App theme", fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    "Dark is the default. System follows your phone's dark mode setting.",
+                    fontSize = 12.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 10.dp)
+                ) {
+                    listOf(
+                        Prefs.THEME_DARK to "Dark",
+                        Prefs.THEME_LIGHT to "Light",
+                        Prefs.THEME_SYSTEM to "System"
+                    ).forEach { (mode, label) ->
+                        val selected = themeMode == mode
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .clickable { onThemeModeChange(mode) }
+                                .padding(horizontal = 16.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                label, fontSize = 13.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         SettingsCard("Favorites & Recent") {
