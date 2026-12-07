@@ -87,6 +87,10 @@ Pull requests and pushes to `main` are checked automatically
         └── util/                       # GitHubUpdater, CrashLog
 ```
 
+## Telegram Bot (GitHub Monitor)
+
+Folder [`telegram-bot/`](telegram-bot/) berisi notifikasi Telegram berbasis GitHub Actions yang memantau repo ini (commit, release, PR, issue, dan workflow yang gagal) — jalan otomatis dari GitHub tanpa server (workflow: `.github/workflows/telegram-notify.yml`). Lihat panduan lengkapnya di [`telegram-bot/README.md`](telegram-bot/README.md).
+
 ## Tech Stack
 
 - Native Android: **Kotlin + Jetpack Compose**, Material 3, no WebView

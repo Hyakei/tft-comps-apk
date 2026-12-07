@@ -1,0 +1,40 @@
+name: Telegram Notify
+
+# Notifikasi Telegram langsung dari GitHub Actions -- tanpa VPS/server.
+# Aktifkan dengan mengisi secrets repo (Settings -> Secrets and variables
+# -> Actions): TELEGRAM_BOT_TOKEN dan TELEGRAM_CHAT_ID.
+# Sebelum secrets diisi, workflow ini hanya mencetak peringatan dan lolos.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  pull_request:
+    types: [opened, reopened]
+  issues:
+    types: [opened]
+  workflow_run:
+    workflows: ["Build APK", "PR Checks", "Sync Data"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Kirim notifikasi Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 telegram-bot/gh_actions_notify.py
