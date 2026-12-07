@@ -260,17 +260,49 @@ fun HexUnit(
     }
 }
 
-/** Hex + item icons underneath + name, as used in board/early/flex lists. */
+/** Hex + round items along its bottom edge + name, as used in board/early/flex lists. */
 @Composable
 fun UnitTile(e: UnitEntry, size: Dp = 60.dp, showName: Boolean = true) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(size + 6.dp)) {
-        HexUnit(unitPath(e.icon), e.cost, size)
-        if (e.items.isNotEmpty()) {
-            Row(Modifier.offset(y = (-4).dp)) {
-                e.items.forEach { api ->
-                    AssetImage(itemPath(api), Modifier.size(17.dp).clip(RoundedCornerShape(4.dp)))
+        Box(Modifier.size(size, size * 1.155f)) {
+            HexUnit(unitPath(e.icon), e.cost, size)
+            if (e.items.isNotEmpty()) {
+                // Round items on the bottom perimeter (same design as the
+                // positioning board): 1 centered on the bottom vertex,
+                // 2 touching side by side under it, 3 along both lower
+                // edges. Border = unit cost color.
+                val iw = size * 0.36f
+                val sideY = iw * 0.5f - (size * 1.155f) * 0.12f
+                val placed = when (e.items.size) {
+                    1 -> listOf(Triple(e.items[0], 0.dp, iw * 0.5f))
+                    2 -> listOf(
+                        Triple(e.items[0], -(size * 0.17f), iw * 0.5f),
+                        Triple(e.items[1], size * 0.17f, iw * 0.5f)
+                    )
+                    else -> listOf(
+                        Triple(e.items[0], -(size * 0.33f), sideY),
+                        Triple(e.items[1], 0.dp, iw * 0.5f),
+                        Triple(e.items[2], size * 0.33f, sideY)
+                    )
+                }
+                placed.forEach { (api, xo, yo) ->
+                    Box(
+                        Modifier.align(Alignment.BottomCenter)
+                            .offset(x = xo, y = yo)
+                            .size(iw).clip(CircleShape)
+                            .background(ringColor(e.cost)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AssetImage(
+                            itemPath(api),
+                            Modifier.fillMaxSize(0.84f).clip(CircleShape)
+                        )
+                    }
                 }
             }
+        }
+        if (e.items.isNotEmpty()) {
+            Spacer(Modifier.height(size * 0.20f))
         } else {
             Spacer(Modifier.height(13.dp))
         }
@@ -755,20 +787,36 @@ private fun CompRow(
                         Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                             HexUnit(unitPath(e.icon), e.cost, 26.dp)
                             if (e.items.isNotEmpty()) {
-                                // The unit's items fan across the bottom of
-                                // its hex, like on the in-game board.
-                                Row(
-                                    Modifier.align(Alignment.BottomCenter).offset(y = 5.dp),
-                                    horizontalArrangement = Arrangement.spacedBy((-3).dp)
-                                ) {
-                                    e.items.forEach { item ->
+                                // Round items along the bottom perimeter of
+                                // the hex (same design as the positioning
+                                // board): 1 centered on the bottom vertex,
+                                // 2 touching under it, 3 along both lower
+                                // edges. Border = unit cost color.
+                                val iw = 26.dp * 0.36f
+                                val sideY = iw * 0.5f - (26.dp * 1.155f) * 0.12f
+                                val placed = when (e.items.size) {
+                                    1 -> listOf(Triple(e.items[0], 0.dp, iw * 0.5f))
+                                    2 -> listOf(
+                                        Triple(e.items[0], -(26.dp * 0.17f), iw * 0.5f),
+                                        Triple(e.items[1], 26.dp * 0.17f, iw * 0.5f)
+                                    )
+                                    else -> listOf(
+                                        Triple(e.items[0], -(26.dp * 0.33f), sideY),
+                                        Triple(e.items[1], 0.dp, iw * 0.5f),
+                                        Triple(e.items[2], 26.dp * 0.33f, sideY)
+                                    )
+                                }
+                                placed.forEach { (api, xo, yo) ->
+                                    Box(
+                                        Modifier.align(Alignment.BottomCenter)
+                                            .offset(x = xo, y = yo)
+                                            .size(iw).clip(CircleShape)
+                                            .background(ringColor(e.cost)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         AssetImage(
-                                            itemPath(item),
-                                            Modifier.size(11.dp).clip(RoundedCornerShape(3.dp))
-                                                .border(
-                                                    0.75.dp, Color(0xFF0B0C0E),
-                                                    RoundedCornerShape(3.dp)
-                                                )
+                                            itemPath(api),
+                                            Modifier.fillMaxSize(0.84f).clip(CircleShape)
                                         )
                                     }
                                 }
