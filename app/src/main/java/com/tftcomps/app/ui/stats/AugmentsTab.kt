@@ -278,21 +278,24 @@ fun AugmentSheet(selection: AugmentSelection, onClose: () -> Unit) {
                                 )
                             }
                         }
+                        if (info.stages.isNotEmpty()) {
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                Modifier.clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    "Stage ${info.stages.joinToString(", ")}",
+                                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
                 SheetCloseButton(onClose)
             }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "APPEARS AT STAGE", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                info.stages.joinToString(", ").ifEmpty { "—" },
-                fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 4.dp)
-            )
             Spacer(Modifier.height(14.dp))
             Text(
                 "DESCRIPTION", fontSize = 11.sp, fontWeight = FontWeight.Bold,
