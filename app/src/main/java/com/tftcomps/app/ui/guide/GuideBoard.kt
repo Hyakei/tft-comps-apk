@@ -152,7 +152,7 @@ internal fun PositioningBoard(guide: Guide, onUnit: (UnitEntry) -> Unit = {}) {
                                                 Modifier.align(Alignment.BottomCenter)
                                                     .offset(x = xo, y = yo)
                                                     .size(iw, ih).clip(RoundedHexShape)
-                                                    .background(Color(0xFF7E22CE)),
+                                                    .background(ringColor(cell.cost)),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 AssetImage(
