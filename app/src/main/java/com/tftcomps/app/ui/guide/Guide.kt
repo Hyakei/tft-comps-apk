@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,6 +60,8 @@ fun GuideScreen(
     name: String,
     tier: String,
     slug: String,
+    favorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     onOpenComp: (String, String, String) -> Unit,
     onCopy: (String) -> Unit,
     topBar: (@Composable () -> Unit)? = null,
@@ -180,6 +183,20 @@ fun GuideScreen(
                     }
                 }
             }
+            Box(
+                Modifier.size(38.dp).clip(CircleShape)
+                    .clickable { onToggleFavorite() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = if (favorite) "Remove from favorites" else "Add to favorites",
+                    tint = if (favorite) Gold
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
             val file = guide.thumb.removePrefix("units/")
             val carryCost = (guide.board + guide.pos.flatten()).firstOrNull { it?.icon == file }?.cost ?: 5
             HexUnit(guide.thumb, carryCost, 44.dp)

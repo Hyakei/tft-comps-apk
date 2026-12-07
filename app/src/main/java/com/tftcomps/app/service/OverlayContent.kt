@@ -230,6 +230,10 @@ internal fun OverlayContent(
         }
         curMode == "guide" && cur != null -> GuideScreen(
             d, cur.first, cur.second, cur.third,
+            favorite = cur.third in favorites,
+            onToggleFavorite = {
+                favorites = Prefs.toggleFavorite(context, cur.third)
+            },
             onOpenComp = { n, t, s ->
                 recents = Prefs.recordRecent(context, s)
                 onCurrentChange(Triple(n, t, s))

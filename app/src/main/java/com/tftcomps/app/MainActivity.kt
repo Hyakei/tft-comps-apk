@@ -317,6 +317,10 @@ class MainActivity : ComponentActivity() {
                         BackHandler { selected = null }
                         GuideScreen(
                             d, sel.first, sel.second, sel.third,
+                            favorite = sel.third in favorites,
+                            onToggleFavorite = {
+                                favorites = Prefs.toggleFavorite(this@MainActivity, sel.third)
+                            },
                             onOpenComp = { n, t, s ->
                                 recents = Prefs.recordRecent(this@MainActivity, s)
                                 selected = Triple(n, t, s)

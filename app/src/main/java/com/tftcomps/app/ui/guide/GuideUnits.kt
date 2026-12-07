@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,6 +76,8 @@ fun MiniBar(
     name: String,
     tier: String,
     slug: String,
+    favorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
     onExpand: () -> Unit,
     onCopy: (String) -> Unit,
     onList: () -> Unit,
@@ -116,6 +119,15 @@ fun MiniBar(
             // container, so they are measured first and can never
             // shrink or clip, whatever the comp name's length.
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                MiniButton(onClick = onToggleFavorite) {
+                    Icon(
+                        Icons.Filled.Star,
+                        if (favorite) "Remove from favorites" else "Add to favorites",
+                        Modifier.size(15.dp),
+                        tint = if (favorite) Gold
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    )
+                }
                 MiniButton(onClick = onExpand) {
                     Icon(AppIcons.Expand, "Expand guide", Modifier.size(15.dp))
                 }

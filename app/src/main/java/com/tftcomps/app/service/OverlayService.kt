@@ -153,6 +153,12 @@ class OverlayService : Service() {
     private var loadedData by mutableStateOf<CompData?>(null)
     private var loadedStats by mutableStateOf<StatsData?>(null)
 
+    // Favorites mirror for the MiniBar: its composition reads this
+    // snapshot state so toggling the star recomposes it in place.
+    // Refreshed from Prefs on every showMini(), so toggles made in the
+    // main app or the panel are picked up on the next MiniBar show.
+    private var favoritesState by mutableStateOf<Set<String>>(emptySet())
+
     // Mode-switch coordination (see applyMode): the window resize
     // and the Compose content flip must not land in different
     // frames. switchToken invalidates stale switch callbacks;
@@ -646,6 +652,7 @@ class OverlayService : Service() {
         }
         lastWindow = "mini"
         hidePanelWindow()
+        favoritesState = Prefs.favorites(this)
         if (miniRoot == null) {
             buildMini()
         }
@@ -766,6 +773,10 @@ class OverlayService : Service() {
                 if (d != null && cur != null) {
                     MiniBar(
                         d, cur.first, cur.second, cur.third,
+                        favorite = cur.third in favoritesState,
+                        onToggleFavorite = {
+                            favoritesState = Prefs.toggleFavorite(this@OverlayService, cur.third)
+                        },
                         onExpand = { expandGuide() },
                         onCopy = { copyFromOverlay(it) },
                         onList = { backToList() },
@@ -815,9 +826,9 @@ class OverlayService : Service() {
             return when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     // The whole badge + name region is the grip;
-                    // 176dp from the right edge stays clear of the
-                    // five action buttons (156dp + padding).
-                    dragCandidate = ev.x < width - dp(176) && ev.y < dp(52)
+                    // 208dp from the right edge stays clear of the
+                    // six action buttons (188dp + padding).
+                    dragCandidate = ev.x < width - dp(208) && ev.y < dp(52)
                     dragging = false
                     dragDownT = System.currentTimeMillis()
                     dragStartX = ev.rawX
