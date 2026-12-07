@@ -40,6 +40,16 @@ STAGE_ORDER = ['All', '2-1', '3-2', '4-2']
 RARITY_LABELS = {1: 'Silver', 2: 'Gold', 3: 'Prismatic'}
 API_RE = re.compile(r'^[A-Za-z0-9_+]+$')
 
+# Augments whose own icon file is missing from the CDN (404): use the
+# base variant's icon, which is what the family art is for. Verified
+# against PocketBase details (same name/description family).
+ICON_FALLBACKS = {
+    'DA_PandorasItemsIIMinus': 'DA_PandorasItemsII',
+    'DA_PandorasItemsIIPlusPlus': 'DA_PandorasItemsIIPlus',
+    'DA_Augment19_Manager_ManagementTrackPlus': 'DA_Augment19_Manager_ManagementTrack',
+    'DA_BigGrabBag': 'DA_ItemGrabBag',
+}
+
 
 def get(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -163,6 +173,14 @@ def main():
         try:
             fetch_icon(api, dest)
         except Exception as ex:
+            fb = ICON_FALLBACKS.get(api)
+            if fb:
+                try:
+                    fetch_icon(fb, dest)
+                    missing_icons.append((api, f'{ex} (fallback icon {fb})'))
+                    continue
+                except Exception:
+                    pass
             if dest.exists() and dest.stat().st_size > 0:
                 # Transient CDN/DNS failure: keep the icon from a previous
                 # sync instead of overwriting it with a placeholder.
