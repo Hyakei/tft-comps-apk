@@ -155,6 +155,11 @@ class State:
             self.chats.append(chat_id)
             self.save()
 
+    def unsubscribe(self, chat_id: int) -> None:
+        if chat_id in self.chats:
+            self.chats.remove(chat_id)
+            self.save()
+
     def save(self) -> None:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -334,6 +339,7 @@ HELP_TEXT = """🐙 <b>GitHub Monitor — bantuan</b>
 
 Perintah:
 • /start — mulai & berlangganan notifikasi
+• /stop — berhenti berlangganan notifikasi
 • /id — tampilkan chat ID kamu (untuk ALLOWED_CHAT_IDS)
 • /watch &lt;owner/repo&gt; — pantau repo baru (boleh beberapa, spasi/koma)
 • /unwatch &lt;owner/repo&gt; — berhenti memantau repo
@@ -360,7 +366,13 @@ class Monitor:
 
     # -- pengiriman -------------------------------------------------------- #
     def broadcast(self, text: str) -> None:
-        chats = sorted(set(self.state.chats) | self.cfg.allowed_chat_ids)
+        # Bila allowlist diset, hanya chat itulah penerima — subscriber
+        # lama yang tidak terdaftar otomatis berhenti menerima begitu
+        # pemilik mengunci bot (sebelumnya mereka tetap menerima).
+        if self.cfg.allowed_chat_ids:
+            chats = sorted(self.cfg.allowed_chat_ids)
+        else:
+            chats = sorted(set(self.state.chats))
         if not chats:
             log("⚠️  Belum ada chat subscriber (kirim /start ke bot dulu). "
                 "Pesan tidak terkirim:\n" + text[:300])
@@ -373,13 +385,22 @@ class Monitor:
 
     # -- pengambilan data repo --------------------------------------------- #
     def fetch_snapshot(self, repo: str) -> dict:
+        # None dari GitHub.get() berarti *gagal ambil* (404/rate-limit/
+        # jaringan), bukan "hasil kosong". Tandai failed supaya poll
+        # tidak menimpa seen-state dengan kosong lalu membanjiri
+        # notifikasi saat GitHub pulih.
+        commits = self.gh.get(f"/repos/{repo}/commits?per_page=5")
+        pulls = self.gh.get(f"/repos/{repo}/pulls?state=open&per_page=100")
+        issues = self.gh.get(f"/repos/{repo}/issues?state=open&per_page=100")
+        runs_resp = self.gh.get(f"/repos/{repo}/actions/runs?per_page=5")
         return {
-            "commits": self.gh.get(f"/repos/{repo}/commits?per_page=5") or [],
+            "commits": commits or [],
             "release": self.gh.get(f"/repos/{repo}/releases/latest"),
-            "pulls": self.gh.get(f"/repos/{repo}/pulls?state=open&per_page=100") or [],
-            "issues": self.gh.get(f"/repos/{repo}/issues?state=open&per_page=100") or [],
-            "runs": (self.gh.get(f"/repos/{repo}/actions/runs?per_page=5") or {})
-                    .get("workflow_runs", []),
+            "pulls": pulls or [],
+            "issues": issues or [],
+            "runs": (runs_resp or {}).get("workflow_runs", []),
+            "failed": (commits is None or pulls is None or issues is None
+                       or runs_resp is None),
         }
 
     @staticmethod
@@ -396,12 +417,21 @@ class Monitor:
 
     def seed_repo(self, repo: str) -> None:
         """Tandai kondisi terkini sebagai 'sudah dilihat' tanpa notifikasi."""
+        snap = self.fetch_snapshot(repo)
+        if snap.get("failed"):
+            log(f"⚠️  seed {repo} dilewati: pengambilan data gagal")
+            return
         with self.lock:
-            self.state.seen[repo] = self._seen_from(self.fetch_snapshot(repo))
+            self.state.seen[repo] = self._seen_from(snap)
             self.state.save()
 
     def poll_repo(self, repo: str) -> list[str]:
         snap = self.fetch_snapshot(repo)
+        if snap.get("failed"):
+            # Jangan sentuh seen-state: kosong karena error ≠ kosong
+            # karena memang tidak ada PR/issue/commit.
+            log(f"⚠️  poll {repo} dilewati: pengambilan data gagal")
+            return []
         with self.lock:
             seen = self.state.seen.get(repo)
             if not seen:  # pertama kali: catat dulu, jangan banjir notif
@@ -491,8 +521,8 @@ class Monitor:
         rel = snap["release"]
         lines.append(f"🚀 Release terakhir: "
                      f"<b>{E((rel or {}).get('tag_name') or '(belum ada)')}</b>")
-        prs = len(snap["pulls"])
-        issues = len([i for i in snap["issues"] if "pull_request" not in i])
+        prs = len(snap["pulls"] or [])
+        issues = len([i for i in (snap["issues"] or []) if "pull_request" not in i])
         lines.append(f"🔀 PR terbuka: {prs} · 🐛 Issue terbuka: {issues}")
         if snap["runs"]:
             r = snap["runs"][0]
@@ -522,6 +552,18 @@ class Monitor:
                          "<code>ALLOWED_CHAT_IDS</code>.")
             return
 
+        # Perintah admin tidak boleh terbuka untuk umum saat allowlist
+        # belum diset: /watch & /unwatch mengubah repo yang dipantau
+        # (dengan token GitHub pemilik), /check & /status membakar kuota.
+        if cmd in ("/watch", "/unwatch", "/check", "/status", "/latest") \
+                and not self.cfg.allowed_chat_ids:
+            self.tg.send(chat_id,
+                         "⛔ Perintah admin belum dibuka.\n"
+                         f"Ambil chat ID kamu via /id (kamu: <code>{chat_id}</code>), "
+                         "lalu pemilik mengisinya ke <code>ALLOWED_CHAT_IDS</code> "
+                         "di .env dan me-restart bot.")
+            return
+
         if cmd == "/start":
             self.state.subscribe(chat_id)
             repos = "\n".join(f"• {E(r)}" for r in self.state.repos) or "(belum ada)"
@@ -530,6 +572,10 @@ class Monitor:
                          "Kamu akan menerima notifikasi commit, release, PR, "
                          "issue, dan workflow yang gagal.\n\n"
                          f"📦 Repo dipantau:\n{repos}\n\n" + HELP_TEXT)
+        elif cmd == "/stop":
+            self.state.unsubscribe(chat_id)
+            self.tg.send(chat_id, "👋 Kamu berhenti berlangganan notifikasi. "
+                                   "Kirim /start kapan pun untuk berlangganan lagi.")
         elif cmd == "/help":
             self.tg.send(chat_id, HELP_TEXT)
         elif cmd == "/ping":
@@ -632,19 +678,35 @@ def make_webhook_handler(monitor: Monitor, secret: str):
                 else self._reply(404, "not found")
 
         def do_POST(self):
-            length = int(self.headers.get("Content-Length") or 0)
+            # Fail-closed: tanpa secret webhook tidak melayani apa pun.
+            if not secret:
+                self._reply(503, "webhook disabled: GITHUB_WEBHOOK_SECRET not set")
+                return
+            if self.path.split("?", 1)[0] != "/github":
+                self._reply(404, "not found")
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                self._reply(400, "bad content-length")
+                return
+            if length < 0 or length > 1_000_000:
+                self._reply(413, "payload too large")
+                return
             body = self.rfile.read(length) if length else b""
-            if secret:
-                sig = self.headers.get("X-Hub-Signature-256", "")
-                expected = "sha256=" + hmac.new(
-                    secret.encode(), body, hashlib.sha256).hexdigest()
-                if not hmac.compare_digest(sig, expected):
-                    self._reply(401, "bad signature")
-                    return
+            sig = self.headers.get("X-Hub-Signature-256", "")
+            expected = "sha256=" + hmac.new(
+                secret.encode(), body, hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(sig, expected):
+                self._reply(401, "bad signature")
+                return
             try:
                 payload = json.loads(body.decode("utf-8") or "{}")
             except json.JSONDecodeError:
                 self._reply(400, "invalid json")
+                return
+            if not isinstance(payload, dict):
+                self._reply(400, "invalid payload")
                 return
             event = self.headers.get("X-GitHub-Event", "")
             repo = (payload.get("repository") or {}).get("full_name", "-")
@@ -732,14 +794,18 @@ def main(argv: list[str] | None = None) -> int:
 
     stop = threading.Event()
     server = None
-    if cfg.webhook_port:
+    if cfg.webhook_port and not cfg.webhook_secret:
+        # Fail-closed: webhook tanpa secret bisa dipalsukan siapa pun.
+        log("❌ WEBHOOK_PORT diset tanpa GITHUB_WEBHOOK_SECRET — "
+            "webhook TIDAK dinyalakan. Isi secret-nya atau kosongkan WEBHOOK_PORT.")
+    elif cfg.webhook_port:
         server = ThreadingHTTPServer(
             ("0.0.0.0", cfg.webhook_port),
             make_webhook_handler(monitor, cfg.webhook_secret))
         threading.Thread(target=server.serve_forever, daemon=True,
                          name="webhook").start()
         log(f"🪝 Webhook GitHub di port {cfg.webhook_port} "
-            f"(POST /github, secret: {'ya' if cfg.webhook_secret else 'BELUM diset'})")
+            f"(POST /github, secret: ya)")
 
     threading.Thread(target=github_loop,
                      args=(monitor, cfg.poll_interval, stop),

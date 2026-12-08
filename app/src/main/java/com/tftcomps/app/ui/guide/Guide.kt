@@ -75,14 +75,18 @@ fun GuideScreen(
     onDock: (() -> Unit)? = null,
     onStop: (() -> Unit)? = null,
     /** Hoisted by the overlay so the scroll survives branch switches
-     *  and minimize/restore; the main app uses the default. */
-    scrollState: ScrollState = rememberScrollState()
+     *  and minimize/restore; the main app uses the default, keyed by
+     *  slug so switching comps (e.g. via Sub Comps) starts at the top
+     *  instead of inheriting the previous comp's scroll offset. */
+    scrollState: ScrollState = remember(slug) { ScrollState(0) }
 ) {
     val guide = data.guides[slug]
-    var drawerUnit by remember { mutableStateOf<UnitEntry?>(null) }
-    var itemSheet by remember { mutableStateOf<ItemStat?>(null) }
-    var augmentSel by remember { mutableStateOf<AugmentSelection?>(null) }
-    var itemNameNote by remember { mutableStateOf<String?>(null) }
+    // Sheet/note state is per-comp: reset when the slug changes so a
+    // sub-comp never inherits the parent comp's open drawer or note.
+    var drawerUnit by remember(slug) { mutableStateOf<UnitEntry?>(null) }
+    var itemSheet by remember(slug) { mutableStateOf<ItemStat?>(null) }
+    var augmentSel by remember(slug) { mutableStateOf<AugmentSelection?>(null) }
+    var itemNameNote by remember(slug) { mutableStateOf<String?>(null) }
     val openUnit: (UnitEntry) -> Unit = { u ->
         if (stats?.units?.containsKey(u.icon) == true) drawerUnit = u
     }

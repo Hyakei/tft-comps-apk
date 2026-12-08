@@ -20,6 +20,7 @@ import gh_actions_notify as gan
 
 class FakeGitHub:
     def __init__(self):
+        self.fail_markers = set()  # substring path -> get() returns None
         self.commits = [{
             "sha": "aaa111bbb222", "html_url": "https://github.com/o/r/commit/aaa111",
             "commit": {"message": "feat: satu\n\nisi",
@@ -46,6 +47,8 @@ class FakeGitHub:
                       "html_url": "https://github.com/o/r/actions/runs/10"}]
 
     def get(self, path):
+        if any(m in path for m in self.fail_markers):
+            return None
         if path.startswith("/repos/") and "/actions/runs" in path:
             return {"workflow_runs": copy.deepcopy(self.runs)}
         if path.endswith("/commits?per_page=5"):
@@ -126,10 +129,22 @@ class PollTest(unittest.TestCase):
         self.mon.poll_all()
         self.assertEqual(self.tg.sent, [])
 
+    def test_failed_fetch_preserves_seen_ids(self):
+        self.mon.poll_all()  # seed: pr_ids=[1], issue_ids=[2]
+        self.gh.fail_markers = {"/pulls", "/issues"}
+        self.mon.poll_all()
+        seen = self.state.seen["o/r"]
+        self.assertEqual(seen["pr_ids"], [1])
+        self.assertEqual(seen["issue_ids"], [2])
+        self.assertEqual(self.tg.sent, [])
+        self.gh.fail_markers = set()
+        self.mon.poll_all()  # pulih: tidak boleh banjir notifikasi ulang
+        self.assertEqual(self.tg.sent, [])
+
 
 class CommandTest(unittest.TestCase):
     def setUp(self):
-        self.mon, self.gh, self.tg, self.state = make_monitor()
+        self.mon, self.gh, self.tg, self.state = make_monitor(allowed={7, 42})
 
     def test_start_subscribes_and_lists_repos(self):
         self.mon.handle_message(42, "/start")
@@ -154,6 +169,26 @@ class CommandTest(unittest.TestCase):
         self.mon.handle_message(7, "/latest")
         self.assertIn("v1.0.0", self.tg.texts_for(7))
 
+    def test_admin_denied_without_allowlist(self):
+        mon, gh, tg, state = make_monitor()  # allowlist kosong
+        mon.handle_message(7, "/watch o/repo-baru")
+        self.assertIn("admin", tg.texts_for(7))
+        self.assertNotIn("o/repo-baru", state.repos)
+        mon.handle_message(7, "/unwatch o/r")
+        self.assertIn("o/r", state.repos)
+
+    def test_stop_unsubscribes(self):
+        self.mon.handle_message(42, "/start")
+        self.assertIn(42, self.state.chats)
+        self.mon.handle_message(42, "/stop")
+        self.assertNotIn(42, self.state.chats)
+
+    def test_broadcast_only_to_allowlist_when_set(self):
+        mon, gh, tg, state = make_monitor(allowed={99})
+        state.subscribe(42)  # subscriber lama sebelum allowlist dikunci
+        mon.broadcast("halo")
+        self.assertEqual([c for c, _ in tg.sent], [99])
+
     def test_unauthorized_chat_rejected_but_id_works(self):
         mon, gh, tg, _ = make_monitor(allowed={99})
         mon.handle_message(42, "/start")
@@ -176,11 +211,11 @@ class WebhookTest(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def _post(self, event, payload, secret="rahasia"):
+    def _post(self, event, payload, secret="rahasia", path="/github", port=None):
         body = json.dumps(payload).encode()
         sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
         req = urllib.request.Request(
-            f"http://127.0.0.1:{self.port}/github", data=body, method="POST",
+            f"http://127.0.0.1:{port or self.port}{path}", data=body, method="POST",
             headers={"Content-Type": "application/json",
                      "X-GitHub-Event": event, "X-Hub-Signature-256": sig})
         return urllib.request.urlopen(req, timeout=5)
@@ -198,6 +233,24 @@ class WebhookTest(unittest.TestCase):
             self._post("push", {}, secret="salah")
         self.assertEqual(ctx.exception.code, 401)
         self.assertEqual(self.tg.sent, [])
+
+    def test_wrong_path_rejected(self):
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._post("push", {}, path="/bukan-github")
+        self.assertEqual(ctx.exception.code, 404)
+
+    def test_no_secret_fails_closed(self):
+        server = ThreadingHTTPServer(
+            ("127.0.0.1", 0), bot.make_webhook_handler(self.mon, ""))
+        port = server.server_address[1]
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                self._post("ping", {}, secret="apa-pun", port=port)
+            self.assertEqual(ctx.exception.code, 503)
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 class GhActionsNotifyTest(unittest.TestCase):

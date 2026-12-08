@@ -60,7 +60,12 @@ internal fun PositioningBoard(guide: Guide, onUnit: (UnitEntry) -> Unit = {}) {
         Spacer(Modifier.weight(1f))
         Text("Show names", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
-        Switch(checked = namesOn, onCheckedChange = { namesOn = it })
+        Switch(checked = namesOn, onCheckedChange = {
+            namesOn = it
+            // Persist like the Settings toggle, so the choice survives
+            // leaving the guide instead of resetting to the default.
+            Prefs.set(ctx, Prefs.BOARD_NAMES, it)
+        })
         Spacer(Modifier.weight(1f))
     }
     // The board sits on its own near-black panel, like the site.

@@ -22,6 +22,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.MotionEvent
@@ -90,6 +91,37 @@ class OverlayService : Service() {
     private var appInForeground = false
 
     private lateinit var wm: WindowManager
+
+    // WindowManager calls never throw out of the service: the overlay
+    // permission can be revoked while the process lives (or between a
+    // sticky restart and its first show), and views can already be
+    // attached/detached when a second show/dock races. A failed call
+    // simply means "not shown this time" — the next show retries.
+    private fun safeAddView(view: View, params: WindowManager.LayoutParams?) {
+        if (params == null || !Settings.canDrawOverlays(this)) return
+        try {
+            wm.addView(view, params)
+        } catch (e: Exception) {
+            // Already attached or permission lost mid-call; ignore.
+        }
+    }
+
+    private fun safeRemoveView(view: View) {
+        try {
+            wm.removeView(view)
+        } catch (e: Exception) {
+            // Not attached (anymore); nothing to undo.
+        }
+    }
+
+    private fun safeUpdateViewLayout(view: View, params: WindowManager.LayoutParams?) {
+        if (params == null) return
+        try {
+            wm.updateViewLayout(view, params)
+        } catch (e: Exception) {
+            // View detached underneath us; next show re-attaches fresh.
+        }
+    }
     private var panel: LinearLayout? = null
     /** The view actually added to the WindowManager: a plain wrapper
      *  holding the panel. Compose resolves its window recomposer (and
@@ -211,7 +243,7 @@ class OverlayService : Service() {
             curMode = mode
             return
         }
-        wm.updateViewLayout(p, pp)
+        safeUpdateViewLayout(p, pp)
         if (!sizeChanged) {
             // Same footprint (e.g. list <-> guide): no resize to
             // wait for, flip in place.
@@ -339,7 +371,7 @@ class OverlayService : Service() {
                     pp.width = clampW(startW + (e.rawX - downX).roundToInt(), dm)
                     pp.height = clampH(startH + (e.rawY - downY).roundToInt(), dm)
                     if (panelShown) {
-                        wm.updateViewLayout(root, pp)
+                        safeUpdateViewLayout(root, pp)
                     }
                     moved = true
                     true
@@ -399,7 +431,7 @@ class OverlayService : Service() {
         cancelPendingSwitch()
         val t = tab
         if (t != null && tabAttached) {
-            wm.removeView(t)
+            safeRemoveView(t)
             tabAttached = false
             tab = null
         }
@@ -483,9 +515,9 @@ class OverlayService : Service() {
         tp.x = if (left) 0 else dm.widthPixels - tp.width
         tp.y = y.coerceIn(0, dm.heightPixels - tp.height)
         if (tabAttached) {
-            wm.updateViewLayout(t, tp)
+            safeUpdateViewLayout(t, tp)
         } else {
-            wm.addView(t, tp)
+            safeAddView(t, tp)
             tabAttached = true
         }
         getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
@@ -505,7 +537,7 @@ class OverlayService : Service() {
     private fun hideTab() {
         val t = tab
         if (t != null && tabAttached) {
-            wm.removeView(t)
+            safeRemoveView(t)
             tabAttached = false
         }
     }
@@ -538,7 +570,7 @@ class OverlayService : Service() {
                     tp.y = (startY + (e.rawY - downY).roundToInt())
                         .coerceIn(0, dm.heightPixels - tp.height)
                     if (tabAttached) {
-                        wm.updateViewLayout(t, tp)
+                        safeUpdateViewLayout(t, tp)
                     }
                     true
                 }
@@ -598,7 +630,7 @@ class OverlayService : Service() {
             val p = panelRoot ?: return
             // User-set panel opacity (Settings → Floating panel).
             p.alpha = Prefs.overlayOpacity(this)
-            wm.addView(p, panelParams)
+            safeAddView(p, panelParams)
             panelShown = true
         }
     }
@@ -618,7 +650,7 @@ class OverlayService : Service() {
         switchToken++
         cancelPendingSwitch()
         val p = panelRoot ?: return
-        wm.removeView(p)
+        safeRemoveView(p)
         panelShown = false
         composeView?.let { cv ->
             cv.disposeComposition()
@@ -632,7 +664,7 @@ class OverlayService : Service() {
     private fun hideMiniWindow() {
         if (!miniShown) return
         val r = miniRoot ?: return
-        wm.removeView(r)
+        safeRemoveView(r)
         miniShown = false
         miniComposeView?.let { cv ->
             cv.disposeComposition()
@@ -691,7 +723,7 @@ class OverlayService : Service() {
             val r = miniRoot ?: return
             // User-set panel opacity (Settings → Floating panel).
             r.alpha = Prefs.overlayOpacity(this)
-            wm.addView(r, mp)
+            safeAddView(r, mp)
             miniShown = true
         }
     }
@@ -876,7 +908,7 @@ class OverlayService : Service() {
                             mp.y = y
                             val root = miniRoot
                             if (miniShown && root != null) {
-                                wm.updateViewLayout(root, mp)
+                                safeUpdateViewLayout(root, mp)
                             }
                         }
                         return true
@@ -1172,7 +1204,7 @@ class OverlayService : Service() {
                     )
                     params.x = cx
                     params.y = cy
-                    wm.updateViewLayout(view, params)
+                    safeUpdateViewLayout(view, params)
                     true
                 }
                 MotionEvent.ACTION_UP -> {

@@ -479,11 +479,16 @@ class MainActivity : ComponentActivity() {
                             onClearCache = {
                                 scope.launch {
                                     withContext(Dispatchers.IO) {
+                                        // Through RemoteCache.clear so deletes
+                                        // serialize against in-flight refreshes.
                                         listOf(
-                                            "cache_data.json", "cache_data.etag",
-                                            "cache_stats.json", "cache_stats.etag",
-                                            "cache_augments.json", "cache_augments.etag"
-                                        ).forEach { java.io.File(filesDir, it).delete() }
+                                            "cache_data.json" to "cache_data.etag",
+                                            "cache_stats.json" to "cache_stats.etag",
+                                            "cache_augments.json" to "cache_augments.etag",
+                                            "cache_lbb.json" to "cache_lbb.etag"
+                                        ).forEach { (cache, etag) ->
+                                            RemoteCache.clear(this@MainActivity, cache, etag)
+                                        }
                                     }
                                     val bundled = withContext(Dispatchers.IO) {
                                         DataRepo.loadBundled(this@MainActivity)
