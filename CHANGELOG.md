@@ -1,5 +1,34 @@
 # TFT Comps — Changelog
 
+## v2.3 (2026-12-08)
+
+### Navigation — bottom bar
+- New bottom navigation bar: **Comps · Stats · Info** — thumb-reachable destinations with the active one highlighted
+
+### Info — reference tables (Little Buddy Bot)
+- **Odds** tab: shop odds by level with bag sizes, augment tier odds by combination, player damage by stage, and opening encounter odds (searchable)
+- **Trait Tables** tab: Prismatic Tour trait quests/effects, Collab orb odds by stage, 8-Bit high-score rewards, True Damage loot for all 12 Bling thresholds, Hyperpop hype milestones and reward pools, and Twisted Fate normal + special hands
+
+### Augments
+- New **Augments** tab in Stats: tier lists by rarity × stage with search and a detail sheet (stage chip + description), over 300 augments
+- Guides gained a **recommended augments** card per comp: a simple row of augment icons with type pills (Econ / Items / Combat / Hero / Emblem) underneath — tap any icon for its detail sheet
+
+### Guides & board
+- Stage tips are now a **Game Plan** carousel: one full-width swipeable card per stage (Stage 2 / 3 / 4 / Level 9 cap; the last pill reads “Lv9 cap” to match the others), title anchor fixed while flipping stages
+- Positioning board items are now **round icons along the bottom perimeter** of each hex (1 centered, 2 touching, 3 spread), ringed in the unit's cost color — the same style on guide tiles and list board rows
+- Unlock padlock badges on the positioning board are drawn on top of neighboring hexes, so they are never covered
+- Augments card background now matches the other guide cards
+
+### Lists, favorites & themes
+- **Favorites and Recents** pinned sections in the main list and the floating panel, with compact rows, a tier badge, and the tier sections always kept complete underneath
+- Star toggle everywhere — list rows, guide title, MiniBar — and Settings toggles for showing/hiding each pinned section
+- **Dark / Light / System** theme modes in Settings (Dark default, System follows the OS), with the gold accent and trait glyphs adapted for light mode
+- Clear-search button in the header search field
+
+### Data & maintenance
+- First-launch loading is now cache → bundled → refresh, with a retry state if nothing loads
+- Data validator extended with floors for augments and the Little Buddy Bot tables; CI bumps to current action versions
+
 ## v2.2 — TFT_TESTING_69 (2026-12-07)
 
 ### Install note
