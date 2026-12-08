@@ -300,6 +300,22 @@ object LbbRepo {
 
     private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
 
+    // In-memory copy so reopening the Info tab (or switching its
+    // sub-tabs) paints instantly instead of re-reading and re-parsing
+    // the payload from disk behind a spinner every time.
+    @Volatile
+    private var memory: LbbData? = null
+
+    /** Payload already loaded this process, if any (no disk I/O). */
+    fun peek(): LbbData? = memory
+
+    /** Drop the process-wide copy after the on-disk cache is cleared, so
+     *  the next visit reloads from the bundled asset instead of showing
+     *  the stale in-memory payload. */
+    fun clearMemory() {
+        memory = null
+    }
+
     /** Accept gate: the core odds tables must be present with their
      *  expected shape (newer sections may be empty on older payloads). */
     private fun usable(d: LbbData) =
@@ -307,10 +323,12 @@ object LbbRepo {
 
 
     /** Last successfully fetched server payload (see AugmentRepo). */
-    fun loadCached(ctx: Context): LbbData? = try {
+    fun loadCached(ctx: Context): LbbData? = memory ?: try {
         val f = cacheFile(ctx)
         if (!f.exists()) null
-        else parseLbb(f.readText()).takeIf { usable(it) && !RemoteCache.isStale(ctx, CACHE_FILE) }
+        else parseLbb(f.readText())
+            .takeIf { usable(it) && !RemoteCache.isStale(ctx, CACHE_FILE) }
+            ?.also { memory = it }
     } catch (e: Exception) {
         Log.w("TftData", "lbb load failed", e)
         null
@@ -319,7 +337,7 @@ object LbbRepo {
     /** Bundled asset — fallback for first install / offline (see AugmentRepo). */
     fun loadBundled(ctx: Context): LbbData? = try {
         val text = ctx.assets.open("lbb.json").bufferedReader().use { it.readText() }
-        parseLbb(text).takeIf { usable(it) }
+        parseLbb(text).takeIf { usable(it) }?.also { if (memory == null) memory = it }
     } catch (e: Exception) {
         Log.w("TftData", "lbb load failed", e)
         null
@@ -329,5 +347,7 @@ object LbbRepo {
     fun refresh(ctx: Context): RefreshResult<LbbData> =
         RemoteCache.refresh(ctx, LBB_URL, CACHE_FILE, ETAG_FILE, ::parseLbb) {
             !usable(it)
+        }.also { r ->
+            if (r is RefreshResult.Updated) memory = r.data
         }
 }

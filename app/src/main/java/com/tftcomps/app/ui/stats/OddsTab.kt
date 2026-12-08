@@ -50,7 +50,9 @@ import kotlinx.coroutines.withContext
 @Composable
 fun OddsTab(query: String) {
     val ctx = LocalContext.current
-    var data by remember { mutableStateOf<LbbData?>(null) }
+    // Seed from the process-wide copy so revisiting Info is instant;
+    // only the very first open (or a cold start) shows a spinner.
+    var data by remember { mutableStateOf(LbbRepo.peek()) }
 
     var loadFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()

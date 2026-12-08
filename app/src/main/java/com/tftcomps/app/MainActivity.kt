@@ -522,6 +522,10 @@ class MainActivity : ComponentActivity() {
                                         ).forEach { (cache, etag) ->
                                             RemoteCache.clear(this@MainActivity, cache, etag)
                                         }
+                                        // Drop the in-memory Info payload too;
+                                        // otherwise the Odds/Trait tabs keep
+                                        // showing what was just cleared.
+                                        LbbRepo.clearMemory()
                                     }
                                     val bundled = withContext(Dispatchers.IO) {
                                         DataRepo.loadBundled(this@MainActivity)
