@@ -454,25 +454,34 @@ class MainActivity : ComponentActivity() {
                                         AugmentRepo.refresh(this@MainActivity)
                                     }
                                     if (ra is RefreshResult.Updated) augmentData = ra.data
+                                    val rl = withContext(Dispatchers.IO) {
+                                        LbbRepo.refresh(this@MainActivity)
+                                    }
                                     val compLine = when (r) {
                                         is RefreshResult.Updated ->
                                             "Comp data updated — ${r.data.guides.size} guides · Patch ${r.data.patch}"
                                         RefreshResult.UpToDate -> "Comp data up to date"
-                                        RefreshResult.Failed -> "Comp data failed — check your connection"
+                                        RefreshResult.Failed -> "Comp data failed — keeping current data, will retry next sync"
                                     }
                                     val statsLine = when (rs) {
                                         is RefreshResult.Updated ->
                                             "Stats updated — ${rs.data.units.size} units · Patch ${rs.data.patch}"
                                         RefreshResult.UpToDate -> "Stats up to date"
-                                        RefreshResult.Failed -> "Stats failed — check your connection"
+                                        RefreshResult.Failed -> "Stats failed — keeping current data, will retry next sync"
                                     }
                                     val augLine = when (ra) {
                                         is RefreshResult.Updated ->
                                             "Augments updated — ${ra.data.augments.size} augments · Patch ${ra.data.patch}"
                                         RefreshResult.UpToDate -> "Augments up to date"
-                                        RefreshResult.Failed -> "Augments failed — check your connection"
+                                        RefreshResult.Failed -> "Augments failed — keeping current data, will retry next sync"
                                     }
-                                    syncStatus = "$compLine\n$statsLine\n$augLine"
+                                    val lbbLine = when (rl) {
+                                        is RefreshResult.Updated ->
+                                            "Info tables updated · Patch ${rl.data.patch}"
+                                        RefreshResult.UpToDate -> "Info tables up to date"
+                                        RefreshResult.Failed -> "Info tables failed — keeping current data, will retry next sync"
+                                    }
+                                    syncStatus = "$compLine\n$statsLine\n$augLine\n$lbbLine"
                                     syncing = false
                                 }
                             },
@@ -526,15 +535,20 @@ class MainActivity : ComponentActivity() {
                             onCheckUpdate = {
                                 scope.launch {
                                     checkingUpdate = true
-                                    val info = withContext(Dispatchers.IO) {
-                                        GitHubUpdater.check()
+                                    val status = withContext(Dispatchers.IO) {
+                                        GitHubUpdater.checkStatus()
                                     }
-                                    if (info != null) {
-                                        updateStatus = "Update ${info.version} available"
-                                        updateInfo = info
-                                    } else {
-                                        updateStatus =
-                                            "You're on the latest version (${BuildConfig.VERSION_NAME})"
+                                    when (status) {
+                                        is GitHubUpdater.CheckStatus.Found -> {
+                                            updateStatus = "Update ${status.info.version} available"
+                                            updateInfo = status.info
+                                        }
+                                        GitHubUpdater.CheckStatus.Latest ->
+                                            updateStatus =
+                                                "You're on the latest version (${BuildConfig.VERSION_NAME})"
+                                        is GitHubUpdater.CheckStatus.Failed ->
+                                            updateStatus =
+                                                "Couldn't check for updates (${status.reason}) — try again later"
                                     }
                                     checkingUpdate = false
                                 }

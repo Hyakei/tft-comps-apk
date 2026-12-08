@@ -1,6 +1,7 @@
 package com.tftcomps.app.data
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -80,26 +81,38 @@ object AugmentRepo {
 
     private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
 
+    /** Accept gate: tier lists present and every tierlisted augment
+     *  has a detail entry (a renamed key upstream must not zero the
+     *  lists while passing an augments-only check). */
+    private fun usable(d: AugmentTierData): Boolean {
+        if (d.augments.isEmpty() || d.lists.isEmpty()) return false
+        val listed = d.lists.flatMap { it.tiers.values.flatten() }
+        return listed.isNotEmpty() && listed.all { it in d.augments }
+    }
+
+
     /** Last successfully fetched server payload (see StatsRepo). */
     fun loadCached(ctx: Context): AugmentTierData? = try {
         val f = cacheFile(ctx)
         if (!f.exists()) null
-        else parseAugments(f.readText()).takeIf { it.augments.isNotEmpty() }
+        else parseAugments(f.readText()).takeIf { usable(it) && !RemoteCache.isStale(ctx, CACHE_FILE) }
     } catch (e: Exception) {
+        Log.w("TftData", "augments load failed", e)
         null
     }
 
     /** Bundled asset — fallback for first install / offline (see StatsRepo). */
     fun loadBundled(ctx: Context): AugmentTierData? = try {
         val text = ctx.assets.open("augments.json").bufferedReader().use { it.readText() }
-        parseAugments(text)
+        parseAugments(text).takeIf { usable(it) }
     } catch (e: Exception) {
+        Log.w("TftData", "augments load failed", e)
         null
     }
 
     /** Conditional refresh on Dispatchers.IO; Updated only on real change. */
     fun refresh(ctx: Context): RefreshResult<AugmentTierData> =
         RemoteCache.refresh(ctx, AUGMENTS_URL, CACHE_FILE, ETAG_FILE, ::parseAugments) {
-            it.augments.isEmpty()
+            !usable(it)
         }
 }

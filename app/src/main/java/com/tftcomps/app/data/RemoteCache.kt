@@ -1,6 +1,7 @@
 package com.tftcomps.app.data
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -33,6 +34,36 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal object RemoteCache {
 
+    private const val TAG = "TftData"
+    /** Cache entries older than this are revalidated with an
+     *  unconditional fetch instead of trusting the ETag blindly. */
+    private const val MAX_AGE_MS = 24L * 60 * 60 * 1000
+
+    private fun fetchedAtFile(ctx: Context, cacheName: String) =
+        File(ctx.filesDir, "$cacheName.fetchedat")
+
+    /** True when the cache is missing its freshness stamp, the stamp is
+     *  unreadable, or the cached payload is older than [MAX_AGE_MS]. */
+    fun isStale(ctx: Context, cacheName: String): Boolean {
+        val f = fetchedAtFile(ctx, cacheName)
+        if (!f.exists()) return true
+        val ts = try {
+            f.readText().trim().toLongOrNull()
+        } catch (e: Exception) {
+            null
+        } ?: return true
+        val age = System.currentTimeMillis() - ts
+        return age < 0 || age > MAX_AGE_MS
+    }
+
+    private fun touchFetchedAt(ctx: Context, cacheName: String) {
+        try {
+            fetchedAtFile(ctx, cacheName).writeText(System.currentTimeMillis().toString())
+        } catch (e: Exception) {
+            Log.w(TAG, "fetched-at stamp failed for $cacheName", e)
+        }
+    }
+
     private val locks = ConcurrentHashMap<String, Any>()
     private fun lockFor(cacheName: String): Any =
         locks.getOrPut(cacheName) { Any() }
@@ -54,6 +85,7 @@ internal object RemoteCache {
         synchronized(lockFor(cacheName)) {
             File(ctx.filesDir, cacheName).delete()
             File(ctx.filesDir, etagName).delete()
+            fetchedAtFile(ctx, cacheName).delete()
         }
     }
 
@@ -73,10 +105,17 @@ internal object RemoteCache {
     ): RefreshResult<T> {
         val cache = File(ctx.filesDir, cacheName)
         val etagFile = File(ctx.filesDir, etagName)
+        // A stale entry (older than MAX_AGE_MS, or unstamped from an
+        // older app version) is fetched unconditionally once, so an
+        // app update can never strand the UI on a pre-update cache.
+        val stale = isStale(ctx, cacheName)
         var attempt = 0
         while (true) {
             attempt++
-            when (val r = attemptOnce(url, cache, etagFile, parse, isEmpty, sendEtag = attempt == 1)) {
+            when (val r = attemptOnce(
+                url, cache, etagFile, parse, isEmpty,
+                sendEtag = attempt == 1 && !stale
+            )) {
                 is Attempt.Fresh -> {
                     val old = try {
                         if (cache.exists()) cache.readText() else null
@@ -88,16 +127,21 @@ internal object RemoteCache {
                         // the fresh ETag so revalidation stays anchored.
                         // (The cache file provably exists and matches.)
                         r.etag?.let { saveEtag(etagFile, it) }
+                        touchFetchedAt(ctx, cacheName)
                         return RefreshResult.UpToDate
                     }
                     val persisted = persistAtomically(cache, r.text)
                     if (persisted) {
                         r.etag?.let { saveEtag(etagFile, it) }
+                        touchFetchedAt(ctx, cacheName)
                     }
                     return RefreshResult.Updated(r.data)
                 }
                 Attempt.NotModified -> {
-                    if (cacheUsable(cache, parse, isEmpty)) return RefreshResult.UpToDate
+                    if (cacheUsable(cache, parse, isEmpty)) {
+                        touchFetchedAt(ctx, cacheName)
+                        return RefreshResult.UpToDate
+                    }
                     if (attempt >= 2) return RefreshResult.Failed
                     // Cache missing/corrupt despite the 304: loop once
                     // more without the conditional header.
@@ -140,14 +184,21 @@ internal object RemoteCache {
                     val d = try {
                         parse(text)
                     } catch (e: Exception) {
+                        Log.w(TAG, "parse failed for $url — payload rejected, keeping old cache", e)
                         return Attempt.Failed
                     }
-                    if (isEmpty(d)) Attempt.Failed
-                    else Attempt.Fresh(text, d, etag)
+                    if (isEmpty(d)) {
+                        Log.w(TAG, "empty payload from $url — rejected, keeping old cache")
+                        Attempt.Failed
+                    } else Attempt.Fresh(text, d, etag)
                 }
-                else -> Attempt.Failed
+                else -> {
+                    Log.w(TAG, "HTTP ${conn.responseCode} for $url")
+                    Attempt.Failed
+                }
             }
         } catch (e: Exception) {
+            Log.w(TAG, "fetch failed for $url", e)
             return Attempt.Failed
         } finally {
             conn?.disconnect()
@@ -180,6 +231,7 @@ internal object RemoteCache {
             }
             true
         } catch (e: Exception) {
+            Log.w(TAG, "cache persist failed for ${cache.name}", e)
             tmp.delete()
             false
         }

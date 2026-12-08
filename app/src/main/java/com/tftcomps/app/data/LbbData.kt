@@ -1,6 +1,7 @@
 package com.tftcomps.app.data
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -299,26 +300,34 @@ object LbbRepo {
 
     private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
 
+    /** Accept gate: the core odds tables must be present with their
+     *  expected shape (newer sections may be empty on older payloads). */
+    private fun usable(d: LbbData) =
+        d.shopLevels.size >= 8 && d.augmentOdds.size >= 12 && d.encounters.size >= 20
+
+
     /** Last successfully fetched server payload (see AugmentRepo). */
     fun loadCached(ctx: Context): LbbData? = try {
         val f = cacheFile(ctx)
         if (!f.exists()) null
-        else parseLbb(f.readText()).takeIf { it.shopLevels.isNotEmpty() }
+        else parseLbb(f.readText()).takeIf { usable(it) && !RemoteCache.isStale(ctx, CACHE_FILE) }
     } catch (e: Exception) {
+        Log.w("TftData", "lbb load failed", e)
         null
     }
 
     /** Bundled asset — fallback for first install / offline (see AugmentRepo). */
     fun loadBundled(ctx: Context): LbbData? = try {
         val text = ctx.assets.open("lbb.json").bufferedReader().use { it.readText() }
-        parseLbb(text)
+        parseLbb(text).takeIf { usable(it) }
     } catch (e: Exception) {
+        Log.w("TftData", "lbb load failed", e)
         null
     }
 
     /** Conditional refresh on Dispatchers.IO; Updated only on real change. */
     fun refresh(ctx: Context): RefreshResult<LbbData> =
         RemoteCache.refresh(ctx, LBB_URL, CACHE_FILE, ETAG_FILE, ::parseLbb) {
-            it.shopLevels.isEmpty()
+            !usable(it)
         }
 }

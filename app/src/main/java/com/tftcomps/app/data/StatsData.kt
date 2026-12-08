@@ -1,6 +1,7 @@
 package com.tftcomps.app.data
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import org.json.JSONObject
 
@@ -65,22 +66,25 @@ class StatsData(
     val items: List<ItemStat> = emptyList(), val traits: List<TraitStat> = emptyList()
 )
 
+// Lenient like parseCompData: malformed entries are skipped and
+// missing scalar fields default, so one bad row can never sink the
+// whole stats payload. Accept/reject lives in StatsRepo.usable().
 fun parseStats(text: String): StatsData {
     val root = JSONObject(text)
     val units = LinkedHashMap<String, UnitStats>()
-    val uj = root.getJSONObject("units")
+    val uj = root.optJSONObject("units") ?: JSONObject()
     for (icon in uj.keys()) {
-        val u = uj.getJSONObject(icon)
-        val sj = u.getJSONObject("stats")
+        val u = uj.optJSONObject(icon) ?: continue
+        val sj = u.optJSONObject("stats") ?: continue
         val pj = u.optJSONObject("perf")
         val traits = mutableListOf<UnitTrait>()
         val tj = u.optJSONArray("traits")
         if (tj != null) {
             for (i in 0 until tj.length()) {
-                val t = tj.getJSONObject(i)
+                val t = tj.optJSONObject(i) ?: continue
                 traits.add(UnitTrait(
-                    if (t.isNull("api")) null else t.getString("api"),
-                    t.getString("name")
+                    if (t.isNull("api")) null else t.optString("api"),
+                    t.optString("name")
                 ))
             }
         }
@@ -88,10 +92,12 @@ fun parseStats(text: String): StatsData {
         val ij = u.optJSONArray("items")
         if (ij != null) {
             for (i in 0 until ij.length()) {
-                val it = ij.getJSONObject(i)
+                val it = ij.optJSONObject(i) ?: continue
+                val api = it.optString("api")
+                if (api.isBlank()) continue
                 items.add(UnitItemStat(
-                    it.getString("api"), it.getString("name"), it.optString("bonus"),
-                    it.getDouble("avg"), it.getDouble("delta"), it.getDouble("play")
+                    api, it.optString("name"), it.optString("bonus"),
+                    it.optDouble("avg"), it.optDouble("delta"), it.optDouble("play")
                 ))
             }
         }
@@ -99,34 +105,39 @@ fun parseStats(text: String): StatsData {
         val bj = u.optJSONArray("builds")
         if (bj != null) {
             for (i in 0 until bj.length()) {
-                val b = bj.getJSONObject(i)
+                val b = bj.optJSONObject(i) ?: continue
                 val bItems = mutableListOf<String>()
-                val bi = b.getJSONArray("items")
-                for (j in 0 until bi.length()) bItems.add(bi.getString(j))
+                val bi = b.optJSONArray("items")
+                if (bi != null) {
+                    for (j in 0 until bi.length()) {
+                        val api = bi.optString(j)
+                        if (api.isNotBlank()) bItems.add(api)
+                    }
+                }
                 builds.add(UnitBuild(
-                    bItems, b.getString("tier"),
-                    b.getDouble("avg"), b.getDouble("delta"),
-                    b.getInt("games"), b.getDouble("freq")
+                    bItems, b.optString("tier"),
+                    b.optDouble("avg"), b.optDouble("delta"),
+                    b.optInt("games"), b.optDouble("freq")
                 ))
             }
         }
         units[icon] = UnitStats(
-            api = u.getString("api"),
-            name = u.getString("name"),
-            cost = u.getInt("cost"),
+            api = u.optString("api", icon),
+            name = u.optString("name"),
+            cost = u.optInt("cost"),
             traits = traits,
-            hp = sj.getInt("hp"),
-            ad = sj.getInt("ad"),
-            atkSpeed = sj.getDouble("as"),
+            hp = sj.optInt("hp"),
+            ad = sj.optInt("ad"),
+            atkSpeed = sj.optDouble("as"),
             armor = sj.optInt("ar"),
             mr = sj.optInt("mr"),
-            mana = if (sj.isNull("mana")) null else sj.getInt("mana"),
+            mana = if (sj.isNull("mana")) null else sj.optInt("mana"),
             manaStart = sj.optInt("manaStart"),
             range = sj.optInt("range", 1),
-            tier = if (u.isNull("tier")) null else u.getString("tier"),
+            tier = if (u.isNull("tier")) null else u.optString("tier"),
             perf = if (pj == null) null else UnitPerf(
-                pj.getDouble("avg"), pj.getDouble("top4"),
-                pj.getDouble("win"), pj.getDouble("pick"),
+                pj.optDouble("avg"), pj.optDouble("top4"),
+                pj.optDouble("win"), pj.optDouble("pick"),
                 pj.optInt("games")
             ),
             items = items,
@@ -137,29 +148,36 @@ fun parseStats(text: String): StatsData {
     val ij2 = root.optJSONArray("items")
     if (ij2 != null) {
         for (i in 0 until ij2.length()) {
-            val it = ij2.getJSONObject(i)
+            val it = ij2.optJSONObject(i) ?: continue
+            val api = it.optString("api")
+            if (api.isBlank()) continue
             val recipe = mutableListOf<String>()
             val rj = it.optJSONArray("recipe")
             if (rj != null) {
-                for (j in 0 until rj.length()) recipe.add(rj.getString(j))
+                for (j in 0 until rj.length()) {
+                    val r = rj.optString(j)
+                    if (r.isNotBlank()) recipe.add(r)
+                }
             }
             val holders = mutableListOf<ItemHolder>()
             val hj = it.optJSONArray("holders")
             if (hj != null) {
                 for (j in 0 until hj.length()) {
-                    val h = hj.getJSONObject(j)
+                    val h = hj.optJSONObject(j) ?: continue
+                    val unit = h.optString("unit")
+                    if (unit.isBlank()) continue
                     holders.add(ItemHolder(
-                        h.getString("unit"), h.getDouble("delta"),
-                        h.getDouble("play"), h.getDouble("avg")
+                        unit, h.optDouble("delta"),
+                        h.optDouble("play"), h.optDouble("avg")
                     ))
                 }
             }
             itemStats.add(ItemStat(
-                it.getString("api"), it.getString("name"), it.optString("bonus"),
-                it.getDouble("avg"), it.getDouble("top4"), it.getDouble("win"),
-                it.getInt("games"),
+                api, it.optString("name"), it.optString("bonus"),
+                it.optDouble("avg"), it.optDouble("top4"), it.optDouble("win"),
+                it.optInt("games"),
                 pick = it.optDouble("pick"),
-                delta = if (it.isNull("delta")) null else it.getDouble("delta"),
+                delta = if (it.isNull("delta")) null else it.optDouble("delta"),
                 type = it.optString("type", "regular"),
                 recipe = recipe,
                 desc = it.optString("desc"),
@@ -171,11 +189,13 @@ fun parseStats(text: String): StatsData {
     val tj2 = root.optJSONArray("traits")
     if (tj2 != null) {
         for (i in 0 until tj2.length()) {
-            val t = tj2.getJSONObject(i)
+            val t = tj2.optJSONObject(i) ?: continue
+            val api = t.optString("api")
+            if (api.isBlank()) continue
             traitStats.add(TraitStat(
-                t.getString("api"), t.getString("name"), t.getInt("level"),
-                t.getDouble("avg"), t.getDouble("top4"), t.getDouble("win"),
-                t.getDouble("pick"), t.getInt("games")
+                api, t.optString("name"), t.optInt("level"),
+                t.optDouble("avg"), t.optDouble("top4"), t.optDouble("win"),
+                t.optDouble("pick"), t.optInt("games")
             ))
         }
     }
@@ -190,20 +210,26 @@ object StatsRepo {
 
     private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
 
+    private fun usable(d: StatsData) =
+        d.units.isNotEmpty() && d.items.isNotEmpty() && d.traits.isNotEmpty()
+
+
     /** Last successfully fetched server payload, kept on disk (see DataRepo). */
     fun loadCached(ctx: Context): StatsData? = try {
         val f = cacheFile(ctx)
         if (!f.exists()) null
-        else parseStats(f.readText()).takeIf { it.units.isNotEmpty() }
+        else parseStats(f.readText()).takeIf { usable(it) && !RemoteCache.isStale(ctx, CACHE_FILE) }
     } catch (e: Exception) {
+        Log.w("TftData", "stats load failed", e)
         null
     }
 
     /** Bundled asset — last-resort fallback only (first install, offline, no cache). */
     fun loadBundled(ctx: Context): StatsData? = try {
         val text = ctx.assets.open("stats.json").bufferedReader().use { it.readText() }
-        parseStats(text)
+        parseStats(text).takeIf { usable(it) }
     } catch (e: Exception) {
+        Log.w("TftData", "stats load failed", e)
         null
     }
 
@@ -214,7 +240,7 @@ object StatsRepo {
      */
     fun refresh(ctx: Context): RefreshResult<StatsData> =
         RemoteCache.refresh(ctx, STATS_URL, CACHE_FILE, ETAG_FILE, ::parseStats) {
-            it.units.isEmpty()
+            !usable(it)
         }
 }
 
