@@ -151,8 +151,34 @@ val LocalIsDark = staticCompositionLocalOf { true }
 // Vertices reach the full 0% / 100% edges; callers must give the box a
 // height of width * 1.155f so all six sides come out equal.
 
+// createOutline runs every time the shape is drawn (background/border/
+// clip), and a spec has to walk the list item by item, so the same six
+// point Path used to be rebuilt for every visible hex on every frame.
+// The sizes repeat (46dp thumb, 26dp board, 20dp pinned, 60dp tile…), so
+// a tiny cache keyed by pixel size keeps the draw path allocation-free.
+private val hexOutlineCache = HashMap<Long, Outline>(8)
+private val roundedHexOutlineCache = HashMap<Long, Outline>(8)
+
+private fun cacheOutline(
+    cache: HashMap<Long, Outline>,
+    key: Long,
+    outline: Outline
+): Outline {
+    // A handful of sizes covers every hex on screen; if a caller ever
+    // churns through more, dropping the cache is cheaper than growing.
+    if (cache.size >= 8 && !cache.containsKey(key)) cache.clear()
+    cache[key] = outline
+    return outline
+}
+
+private fun sizeKey(size: Size): Long =
+    (size.width.toRawBits().toLong() shl 32) or
+        (size.height.toRawBits().toLong() and 0xffffffffL)
+
 object HexShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val key = sizeKey(size)
+        hexOutlineCache[key]?.let { return it }
         val w = size.width
         val h = size.height
         val p = Path().apply {
@@ -164,13 +190,15 @@ object HexShape : Shape {
             lineTo(0f, h * 0.25f)
             close()
         }
-        return Outline.Generic(p)
+        return cacheOutline(hexOutlineCache, key, Outline.Generic(p))
     }
 }
 
 /** Same hexagon with subtly rounded corners, like the site's SVG hexes. */
 object RoundedHexShape : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val key = sizeKey(size)
+        roundedHexOutlineCache[key]?.let { return it }
         val w = size.width
         val h = size.height
         val pts = listOf(
@@ -197,7 +225,7 @@ object RoundedHexShape : Shape {
             p.quadraticBezierTo(v.x, v.y, p2.x, p2.y)
         }
         p.close()
-        return Outline.Generic(p)
+        return cacheOutline(roundedHexOutlineCache, key, Outline.Generic(p))
     }
 }
 
@@ -213,9 +241,10 @@ fun AssetImage(path: String, modifier: Modifier = Modifier, contentScale: Conten
         }
     }
     val b = bmp
-    if (b != null) {
+    val imageBitmap = remember(b) { b?.asImageBitmap() }
+    if (imageBitmap != null) {
         Image(
-            b.asImageBitmap(), null, modifier, contentScale = contentScale,
+            imageBitmap, null, modifier, contentScale = contentScale,
             colorFilter = tint?.let { ColorFilter.tint(it) }
         )
     } else {
@@ -240,13 +269,14 @@ fun HexUnit(
     shape: Shape = HexShape,
     inner: Float = 0.86f
 ) {
-    Box(modifier.size(size, size * 1.155f), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.fillMaxSize().clip(shape).background(ringColor(cost)),
-            contentAlignment = Alignment.Center
-        ) {
-            AssetImage(iconPath, Modifier.fillMaxSize(inner).clip(shape))
-        }
+    Box(
+        modifier.size(size, size * 1.155f)
+            // Shaped background, not clip+background: avoids an extra
+            // offscreen graphics layer for every hex in the scrolling list.
+            .background(ringColor(cost), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        AssetImage(iconPath, Modifier.fillMaxSize(inner).clip(shape))
     }
 }
 
@@ -263,31 +293,33 @@ fun UnitTile(e: UnitEntry, size: Dp = 60.dp, showName: Boolean = true) {
                 // edges. Border = unit cost color.
                 val iw = size * 0.36f
                 val sideY = iw * 0.5f - (size * 1.155f) * 0.12f
-                val placed = when (e.items.size) {
-                    1 -> listOf(Triple(e.items[0], 0.dp, iw * 0.5f))
-                    2 -> listOf(
-                        Triple(e.items[0], -(size * 0.17f), iw * 0.5f),
-                        Triple(e.items[1], size * 0.17f, iw * 0.5f)
-                    )
-                    else -> listOf(
-                        Triple(e.items[0], -(size * 0.33f), sideY),
-                        Triple(e.items[1], 0.dp, iw * 0.5f),
-                        Triple(e.items[2], size * 0.33f, sideY)
-                    )
-                }
-                placed.forEach { (api, xo, yo) ->
-                    Box(
-                        Modifier.align(Alignment.BottomCenter)
-                            .offset(x = xo, y = yo)
-                            .size(iw).clip(CircleShape)
-                            .background(ringColor(e.cost)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AssetImage(
-                            itemPath(api),
-                            Modifier.fillMaxSize(0.84f).clip(CircleShape)
+                val placed = remember(e, size) {
+                    when (e.items.size) {
+                        1 -> listOf(Triple(e.items[0], 0.dp, iw * 0.5f))
+                        2 -> listOf(
+                            Triple(e.items[0], -(size * 0.17f), iw * 0.5f),
+                            Triple(e.items[1], size * 0.17f, iw * 0.5f)
+                        )
+                        else -> listOf(
+                            Triple(e.items[0], -(size * 0.33f), sideY),
+                            Triple(e.items[1], 0.dp, iw * 0.5f),
+                            Triple(e.items[2], size * 0.33f, sideY)
                         )
                     }
+                }
+                placed.forEach { (api, xo, yo) ->
+                    // Ring + portrait in one node: the cost-colored
+                    // background shows through the 8% padding, so no
+                    // wrapper Box is needed per item.
+                    AssetImage(
+                        itemPath(api),
+                        Modifier.align(Alignment.BottomCenter)
+                            .offset(x = xo, y = yo)
+                            .size(iw)
+                            .background(ringColor(e.cost), CircleShape)
+                            .padding(iw * 0.08f)
+                            .clip(CircleShape)
+                    )
                 }
             }
         }
@@ -310,8 +342,8 @@ fun UnitTile(e: UnitEntry, size: Dp = 60.dp, showName: Boolean = true) {
 @Composable
 fun TierBadge(tier: String, size: Dp = 30.dp) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(8.dp))
-            .background(TIER_COLORS[tier] ?: Color.Gray),
+        Modifier.size(size)
+            .background(TIER_COLORS[tier] ?: Color.Gray, RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center
     ) {
         Text(tier, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xFF111111))
@@ -321,8 +353,7 @@ fun TierBadge(tier: String, size: Dp = 30.dp) {
 @Composable
 fun TraitChip(api: String, name: String, count: Int) {
     Row(
-        Modifier.clip(RoundedCornerShape(8.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+        Modifier.border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
             .padding(start = 3.dp, end = 7.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -343,8 +374,8 @@ fun TraitChip(api: String, name: String, count: Int) {
 @Composable
 fun XBadge(letter: String) {
     Box(
-        Modifier.size(17.dp).clip(CircleShape)
-            .background(TIER_COLORS[letter] ?: Color.Gray)
+        Modifier.size(17.dp)
+            .background(TIER_COLORS[letter] ?: Color.Gray, CircleShape)
             // Cutout ring in the theme background so the badge blends
             // with whatever surface/Monet color sits behind the hex.
             .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape),
@@ -367,7 +398,7 @@ fun XBadge(letter: String) {
 @Composable
 fun UnlockBadge(count: Int) {
     Row(
-        Modifier.clip(CircleShape).background(Color(0xFF3A2C14))
+        Modifier.background(Color(0xFF3A2C14), CircleShape)
             .border(1.dp, Color(0xFF8A6D1F), CircleShape)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -544,7 +575,7 @@ fun CompList(
             contentPadding = PaddingValues(top = topContentPadding)
         ) {
             if (!anyShown) {
-                item(key = "empty") {
+                item(key = "empty", contentType = "empty") {
                     Box(
                         Modifier.fillMaxWidth().padding(32.dp),
                         contentAlignment = Alignment.Center
@@ -558,10 +589,14 @@ fun CompList(
                 }
             }
             if (pinnedFavorites.isNotEmpty()) {
-                item(key = "h-favorites") {
+                item(key = "h-favorites", contentType = "pinned-header") {
                     PinnedHeader("Favorites", pinnedFavorites.size, overlay, favorite = true)
                 }
-                itemsIndexed(pinnedFavorites, key = { _, it -> "f-${it.third}" }) { index, (name, tier, slug) ->
+                itemsIndexed(
+                    pinnedFavorites,
+                    key = { _, it -> "f-${it.third}" },
+                    contentType = { _, _ -> "pinned" }
+                ) { index, (name, tier, slug) ->
                     CompEntryRow(
                         data, name, tier, slug, overlay, compact,
                         favorite = true, onToggleFavorite = onToggleFavorite,
@@ -572,10 +607,14 @@ fun CompList(
                 }
             }
             if (pinnedRecents.isNotEmpty()) {
-                item(key = "h-recent") {
+                item(key = "h-recent", contentType = "pinned-header") {
                     PinnedHeader("Recent", pinnedRecents.size, overlay, favorite = false)
                 }
-                itemsIndexed(pinnedRecents, key = { _, it -> "r-${it.third}" }) { index, (name, tier, slug) ->
+                itemsIndexed(
+                    pinnedRecents,
+                    key = { _, it -> "r-${it.third}" },
+                    contentType = { _, _ -> "pinned" }
+                ) { index, (name, tier, slug) ->
                     CompEntryRow(
                         data, name, tier, slug, overlay, compact,
                         favorite = slug in favorites, onToggleFavorite = onToggleFavorite,
@@ -588,7 +627,7 @@ fun CompList(
             for ((tier, comps) in data.tiers) {
                 val shown = if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) }
                 if (shown.isEmpty()) continue
-                item(key = "h-$tier") {
+                item(key = "h-$tier", contentType = "tier-header") {
                     Row(
                         Modifier.fillMaxWidth().padding(top = if (overlay) 10.dp else 16.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -607,7 +646,11 @@ fun CompList(
                         )
                     }
                 }
-                itemsIndexed(shown, key = { _, it -> "c-${it.second}" }) { index, (name, slug) ->
+                itemsIndexed(
+                    shown,
+                    key = { _, it -> "c-${it.second}" },
+                    contentType = { _, _ -> "comp" }
+                ) { index, (name, slug) ->
                     CompEntryRow(
                         data, name, tier, slug, overlay, compact,
                         favorite = slug in favorites, onToggleFavorite = onToggleFavorite,
@@ -616,7 +659,7 @@ fun CompList(
                     )
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
+            item(key = "bottom", contentType = "spacer") { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
@@ -625,8 +668,9 @@ fun CompList(
 @Composable
 fun PlayChip(play: String) {
     Box(
-        Modifier.clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.primaryContainer)
+        Modifier.background(
+            MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50)
+        )
             .padding(horizontal = 7.dp, vertical = 2.dp)
     ) {
         Text(
@@ -750,7 +794,11 @@ private fun CompRow(
                     )
                 }
                 if (!overlay && !pinned) {
-                    val chips = guide.traits.filter { it.count >= 2 }.sortedByDescending { it.count }
+                    // Remembered: filtering/sorting allocates on every
+                    // recomposition otherwise (row reuse, theme changes…).
+                    val chips = remember(guide.traits) {
+                        guide.traits.filter { it.count >= 2 }.sortedByDescending { it.count }
+                    }
                     if (chips.isNotEmpty()) {
                         FlowRow(
                             Modifier.padding(top = 6.dp),
@@ -790,31 +838,33 @@ private fun CompRow(
                                 // edges. Border = unit cost color.
                                 val iw = 26.dp * 0.36f
                                 val sideY = iw * 0.5f - (26.dp * 1.155f) * 0.12f
-                                val placed = when (e.items.size) {
-                                    1 -> listOf(Triple(e.items[0], 0.dp, iw * 0.5f))
-                                    2 -> listOf(
-                                        Triple(e.items[0], -(26.dp * 0.17f), iw * 0.5f),
-                                        Triple(e.items[1], 26.dp * 0.17f, iw * 0.5f)
-                                    )
-                                    else -> listOf(
-                                        Triple(e.items[0], -(26.dp * 0.33f), sideY),
-                                        Triple(e.items[1], 0.dp, iw * 0.5f),
-                                        Triple(e.items[2], 26.dp * 0.33f, sideY)
-                                    )
-                                }
-                                placed.forEach { (api, xo, yo) ->
-                                    Box(
-                                        Modifier.align(Alignment.BottomCenter)
-                                            .offset(x = xo, y = yo)
-                                            .size(iw).clip(CircleShape)
-                                            .background(ringColor(e.cost)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        AssetImage(
-                                            itemPath(api),
-                                            Modifier.fillMaxSize(0.84f).clip(CircleShape)
+                                val placed = remember(e) {
+                                    when (e.items.size) {
+                                        1 -> listOf(Triple(e.items[0], 0.dp, iw * 0.5f))
+                                        2 -> listOf(
+                                            Triple(e.items[0], -(26.dp * 0.17f), iw * 0.5f),
+                                            Triple(e.items[1], 26.dp * 0.17f, iw * 0.5f)
+                                        )
+                                        else -> listOf(
+                                            Triple(e.items[0], -(26.dp * 0.33f), sideY),
+                                            Triple(e.items[1], 0.dp, iw * 0.5f),
+                                            Triple(e.items[2], 26.dp * 0.33f, sideY)
                                         )
                                     }
+                                }
+                                placed.forEach { (api, xo, yo) ->
+                                    // Ring + portrait in one node (see
+                                    // UnitTile): saves a Box per item in
+                                    // every row of the scrolling list.
+                                    AssetImage(
+                                        itemPath(api),
+                                        Modifier.align(Alignment.BottomCenter)
+                                            .offset(x = xo, y = yo)
+                                            .size(iw)
+                                            .background(ringColor(e.cost), CircleShape)
+                                            .padding(iw * 0.08f)
+                                            .clip(CircleShape)
+                                    )
                                 }
                             }
                         }
