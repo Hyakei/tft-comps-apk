@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
@@ -316,8 +317,39 @@ class MainActivity : ComponentActivity() {
 
                 val d = data
                 val sel = selected
-                Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) {
+                // Scaffold owns the bottom bar placement (a hand-rolled
+                // Column+weight wrapper measured wrong against the comp
+                // list's full-size LazyColumn, throwing the bar to the top).
+                Scaffold(
+                    bottomBar = {
+                        // Top-level destinations only: hidden while a guide
+                        // is open or Settings (gear-launched) is showing.
+                        if (d != null && sel == null && !showSettings) {
+                            NavigationBar {
+                                NavigationBarItem(
+                                    selected = dest == 0,
+                                    onClick = { dest = 0 },
+                                    icon = { Icon(Icons.Filled.Home, "Comps") },
+                                    label = { Text("Comps") }
+                                )
+                                NavigationBarItem(
+                                    selected = dest == 1,
+                                    onClick = { if (stats != null) dest = 1 },
+                                    enabled = stats != null,
+                                    icon = { Icon(AppIcons.BarChart, "Stats") },
+                                    label = { Text("Stats") }
+                                )
+                                NavigationBarItem(
+                                    selected = dest == 2,
+                                    onClick = { dest = 2 },
+                                    icon = { Icon(Icons.Filled.Info, "Info") },
+                                    label = { Text("Info") }
+                                )
+                            }
+                        }
+                    }
+                ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) {
                 when {
                     d == null -> Box(
                         Modifier.fillMaxSize()
@@ -594,32 +626,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
-                }
-                // Bottom destinations on top-level screens only: hidden
-                // while a guide is open or Settings (gear-launched,
-                // unchanged) is showing.
-                if (d != null && sel == null && !showSettings) {
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = dest == 0,
-                            onClick = { dest = 0 },
-                            icon = { Icon(Icons.Filled.Home, "Comps") },
-                            label = { Text("Comps") }
-                        )
-                        NavigationBarItem(
-                            selected = dest == 1,
-                            onClick = { if (stats != null) dest = 1 },
-                            enabled = stats != null,
-                            icon = { Icon(AppIcons.BarChart, "Stats") },
-                            label = { Text("Stats") }
-                        )
-                        NavigationBarItem(
-                            selected = dest == 2,
-                            onClick = { dest = 2 },
-                            icon = { Icon(Icons.Filled.Info, "Info") },
-                            label = { Text("Info") }
-                        )
-                    }
                 }
                 }
                 }

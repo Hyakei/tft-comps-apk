@@ -543,7 +543,11 @@ fun CompList(
         }
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize()
+            // weight, not fillMaxSize: inside this Column the list must
+            // take the space left below the header/search, otherwise it
+            // measures a full screen height and overflows the Column
+            // (which threw the bottom navigation bar to the top).
+            modifier = Modifier.weight(1f)
                 .padding(horizontal = if (overlay) 10.dp else 14.dp),
             contentPadding = PaddingValues(top = topContentPadding)
         ) {
