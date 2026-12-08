@@ -7,5 +7,4 @@
 <full-backup-content>
     <exclude domain="file" path="." />
     <exclude domain="external" path="." />
-    <exclude domain="cache" path="." />
 </full-backup-content>
