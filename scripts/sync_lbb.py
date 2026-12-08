@@ -48,9 +48,16 @@ PAGES = {
 }
 
 
+_FETCH_CACHE = {}
+
+
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    return urllib.request.urlopen(req, timeout=60).read().decode('utf-8', 'replace')
+    # Memoized per run: patch_of() and tables_of() ask for the same
+    # page, and fetching it twice risks reading two site versions.
+    if url not in _FETCH_CACHE:
+        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+        _FETCH_CACHE[url] = urllib.request.urlopen(req, timeout=60).read().decode('utf-8', 'replace')
+    return _FETCH_CACHE[url]
 
 
 class TableParser(HTMLParser):

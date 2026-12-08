@@ -5,34 +5,41 @@ on:
     - cron: '0 */6 * * *'
   workflow_dispatch:
 
+# Default least-privilege for the whole workflow; only the push job
+# below escalates to contents: write, and only for its own steps.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: sync-data
   cancel-in-progress: false
 
 jobs:
-  sync:
+  scrape:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
     steps:
+      # Read-only token and no persisted credentials: the scrapers run
+      # on untrusted upstream content, so this job must not be able to
+      # push anything even if a scraper is compromised.
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
+
+      - name: Install Pillow (augment icon resizing, hash-pinned)
+        run: pip install --require-hashes -r scripts/requirements-sync.txt
 
       - name: Sync comp data (TFT Academy)
         run: python3 scripts/sync_comps.py
 
       - name: Sync stats (MetaTFT)
         run: python3 scripts/sync_stats.py
-
-      - name: Install Pillow (augment icon resizing)
-        run: pip install pillow
 
       - name: Sync augment tier list + icons (TFT Academy)
         run: python3 scripts/sync_augments.py
@@ -43,6 +50,44 @@ jobs:
       - name: Validate data
         run: python3 scripts/validate_data.py
 
+      - name: Upload synced data
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: synced-data
+          path: |
+            data.json
+            stats.json
+            augments.json
+            lbb.json
+            app/src/main/assets
+          if-no-files-found: error
+
+  push:
+    needs: scrape
+    # Only main ever receives auto-commits (scheduled runs always do;
+    # manual dispatches on other branches stop after scraping).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # Fresh checkout at push time (not the scrape-time tree), so a
+      # human push landing during the scrape no longer loses the sync
+      # to a non-fast-forward rejection.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        # persist-credentials stays true here (and only here): the
+        # token is needed for the git push below.
+      - name: Download synced data
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: synced-data
+          path: synced
+      - name: Copy synced data into the fresh checkout
+        run: |
+          cp synced/data.json synced/stats.json synced/augments.json synced/lbb.json .
+          cp -r synced/app/src/main/assets/. app/src/main/assets/
       - name: Commit and push changes
         run: |
           if [ -n "$(git status --porcelain -- data.json stats.json augments.json lbb.json app/src/main/assets)" ]; then

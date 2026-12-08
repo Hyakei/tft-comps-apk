@@ -22,11 +22,19 @@ def get(url):
     return urllib.request.urlopen(req, timeout=120).read()
 
 def pb(coll, filter_expr=None, per_page=500):
-    url = f'https://api.tftacademy.com/api/collections/{coll}/records?perPage={per_page}'
-    if filter_expr:
-        from urllib.parse import quote
-        url += '&filter=' + quote(filter_expr)
-    return json.loads(get(url))['items']
+    # Loop all pages: a single perPage request would silently truncate
+    # the collection if it ever grew past the page size.
+    from urllib.parse import quote
+    items, page = [], 1
+    while True:
+        url = f'https://api.tftacademy.com/api/collections/{coll}/records?perPage={per_page}&page={page}'
+        if filter_expr:
+            url += '&filter=' + quote(filter_expr)
+        data = json.loads(get(url))
+        items.extend(data['items'])
+        if page >= data.get('totalPages', 1):
+            return items
+        page += 1
 
 # ---------- Academy static data ----------
 champs = pb('better_champions', '(set=19)', 200)

@@ -28,12 +28,12 @@ warnings = []
 # whatever the upstream APIs return; without floors, an empty-but-200
 # upstream response would silently poison data.json/stats.json and the
 # bundled assets. Adjust on a set rollover.
-MIN_GUIDES = 40
+MIN_GUIDES = 48
 MIN_TIER_ROWS = 30
-MIN_STATS_UNITS = 80
-MIN_STATS_ITEMS = 100
-MIN_STATS_TRAITS = 80
-MIN_AUGMENTS = 300
+MIN_STATS_UNITS = 85
+MIN_STATS_ITEMS = 132
+MIN_STATS_TRAITS = 102
+MIN_AUGMENTS = 330
 
 
 def err(msg):
@@ -45,8 +45,18 @@ def warn(msg):
 
 
 def need_file(rel, why):
-    if not (ASSETS / rel).is_file():
+    path = ASSETS / rel
+    if not path.is_file():
         err(f"missing asset {rel} ({why})")
+        return
+    if path.stat().st_size < 64:
+        err(f"asset {rel} ({why}) is suspiciously small ({path.stat().st_size} bytes) — truncated?")
+        return
+    if rel.endswith(".webp"):
+        with path.open("rb") as fh:
+            head = fh.read(12)
+        if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WEBP":
+            err(f"asset {rel} ({why}) is not a valid WebP file")
 
 
 def check_unit_entry(slug, section, e, items_idx):
@@ -243,7 +253,7 @@ def main():
         if len(encounters) < 20:
             err(f"lbb encounters has only {len(encounters)} entries (expected >= 20)")
         for e in encounters:
-            if not isinstance(e, dict) or not e.get("name") or not e.get("champion") or not e.get("pct"):
+            if not isinstance(e, dict) or not e.get("name") or not e.get("champion") or e.get("pct") is None:
                 err(f"lbb encounter malformed: {e!r}")
                 break
         prismatic = lbb.get("prismaticTraits") or []
@@ -263,9 +273,30 @@ def main():
         hyper = lbb.get("hyperpop") or {}
         if len(hyper.get("milestones") or []) < 15:
             err(f"lbb hyperpop milestones: {len(hyper.get('milestones') or [])}")
+        for pool in hyper.get("pools") or []:
+            if not pool.get("label"):
+                err(f"lbb hyperpop pool without label: {pool!r}")
+                break
         tf = lbb.get("twistedFate") or {}
         if len(tf.get("normal") or []) < 5 or len(tf.get("special") or []) < 5:
             err("lbb twistedFate incomplete: normal/special hands")
+        for hand in (tf.get("normal") or []):
+            loots = hand.get("loots") or []
+            if loots and all(not l.get("rewards") and not l.get("label") for l in loots):
+                err(f"lbb twistedFate hand {hand.get('hand')!r} has no loot content")
+                break
+
+    # Patch labels must agree across all four datasets; a scraper
+    # drifting to a new patch (or a stale hardcode) is an error, not
+    # a silently mixed-version bundle.
+    patch_values = {
+        name: obj.get("patch")
+        for name, obj in (("data.json", data), ("stats.json", stats),
+                          ("augments.json", augments_data), ("lbb.json", lbb))
+        if isinstance(obj, dict) and obj.get("patch")
+    }
+    if len(set(patch_values.values())) > 1:
+        err(f"patch mismatch across datasets: {patch_values}")
 
     if data is None or not data_keys_ok:
         return finish()
@@ -307,6 +338,14 @@ def main():
         for name, slug in comps:
             if slug not in guides and tier != "X":
                 warn(f"tier {tier} comp {name} ({slug}) has no in-app guide")
+    reachable = set(subs.keys())
+    for variants in subs.values():
+        reachable.update(v[2] for v in variants if len(v) > 2)
+    for _, comps in tiers:
+        reachable.update(slug for _, slug in comps)
+    for slug in guides:
+        if slug not in reachable:
+            warn(f"guide {slug} is not reachable from tiers/subs (kept, but unlisted)")
 
     # 5. Recommended augments per guide must resolve to a detail entry
     # and an icon (checked against augments.json from section 2c).
