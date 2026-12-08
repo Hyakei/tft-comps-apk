@@ -42,8 +42,7 @@ def build_message(event: str, payload: dict, run_url: str = "") -> str | None:
         lines = ["🧪 <b>Pesan tes dari GitHub Actions</b>",
                  f"📦 Repo: {repo_html}"]
         if run_url:
-            lines.append(f'🔗 <a href="{bot.E(run_url)}">'
-                         "Lihat run workflow ini di GitHub Actions</a>")
+            lines.append(f'🔗 {bot.gh_link(run_url, "Lihat run workflow ini di GitHub Actions")}')
         lines.append("Koneksi bot Telegram ↔ GitHub Actions berhasil. 🎉")
         return "\n".join(lines)
 
@@ -54,17 +53,19 @@ def build_message(event: str, payload: dict, run_url: str = "") -> str | None:
         branch = (payload.get("ref") or "").removeprefix("refs/heads/")
         lines = [f"📝 <b>Push baru ke</b> {repo_html} 🌿 {bot.E(branch)}\n"]
         for c in commits[:10]:
-            author = (c.get("author") or {}).get("name") or "-"
+            if not isinstance(c, dict):
+                continue
+            author_obj = c.get("author") or {}
+            author = author_obj.get("name") or "-" if isinstance(author_obj, dict) else "-"
+            sha = str(c.get("id") or "")[:7]
             lines.append(
-                f"• <a href=\"{bot.E(c.get('url', ''))}\">"
-                f"<code>{bot.E((c.get('id') or '')[:7])}</code></a> "
+                f"• {bot.gh_link(c.get('url', ''), f'<code>{bot.E(sha)}</code>')} "
                 f"{bot.E(bot.short(bot.first_line(c.get('message')), 140))}\n"
                 f"  👤 {bot.E(author)}")
         if len(commits) > 10:
             lines.append(f"…dan {len(commits) - 10} commit lain")
         if payload.get("compare"):
-            lines.append(f'🔗 <a href="{bot.E(payload["compare"])}">'
-                         "Lihat semua perubahan (compare)</a>")
+            lines.append(f'🔗 {bot.gh_link(payload["compare"], "Lihat semua perubahan (compare)")}')
         return "\n".join(lines)
 
     if event == "release" and payload.get("action") == "published":
@@ -99,8 +100,17 @@ def main(argv: list[str] | None = None) -> int:
 
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     raw_chats = os.getenv("TELEGRAM_CHAT_ID", "") or os.getenv("TELEGRAM_CHAT_IDS", "")
-    chat_ids = [int(x) for x in raw_chats.replace(" ", "").split(",")
-                if x.lstrip("-").isdigit()]
+    chat_ids, invalid_chats = [], []
+    for part in raw_chats.replace(" ", "").split(","):
+        if not part:
+            continue
+        if part.lstrip("-").isdigit():
+            chat_ids.append(int(part))
+        else:
+            invalid_chats.append(part)
+    if invalid_chats:
+        bot.log(f"⚠️  TELEGRAM_CHAT_ID berisi nilai tidak valid (diabaikan): "
+                f"{', '.join(invalid_chats)}")
     if not token or not chat_ids:
         bot.log("⚠️  TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID belum diset di "
                 "secrets repo -- notifikasi dilewati (bukan error).")
@@ -109,7 +119,16 @@ def main(argv: list[str] | None = None) -> int:
     if not args.event_file:
         print("❌ --event-file / $GITHUB_EVENT_PATH tidak ada", file=sys.stderr)
         return 2
-    payload = json.loads(Path(args.event_file).read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(Path(args.event_file).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        # Notifikasi itu kanal sampingan: payload event yang rusak
+        # tidak boleh memerahkan workflow yang sebenarnya berhasil.
+        bot.log(f"⚠️  payload event tidak terbaca ({exc}) — notifikasi dilewati.")
+        return 0
+    if not isinstance(payload, dict):
+        bot.log("⚠️  payload event bukan objek JSON — notifikasi dilewati.")
+        return 0
     server = os.getenv("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
     repo_env = os.getenv("GITHUB_REPOSITORY", "")
     run_id = os.getenv("GITHUB_RUN_ID", "")

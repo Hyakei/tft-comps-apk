@@ -32,6 +32,25 @@ jobs:
       - name: Validate comp + stats data
         run: python3 scripts/validate_data.py
 
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+
+      - name: Run telegram-bot tests
+        working-directory: telegram-bot
+        run: python3 -m unittest test_bot -v
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20

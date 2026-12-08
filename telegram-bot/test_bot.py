@@ -8,7 +8,9 @@ import hmac
 import json
 import tempfile
 import threading
+import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -211,13 +213,17 @@ class WebhookTest(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def _post(self, event, payload, secret="rahasia", path="/github", port=None):
+    def _post(self, event, payload, secret="rahasia", path="/github", port=None,
+              delivery=None):
         body = json.dumps(payload).encode()
         sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+        headers = {"Content-Type": "application/json",
+                   "X-GitHub-Event": event, "X-Hub-Signature-256": sig}
+        if delivery:
+            headers["X-GitHub-Delivery"] = delivery
         req = urllib.request.Request(
             f"http://127.0.0.1:{port or self.port}{path}", data=body, method="POST",
-            headers={"Content-Type": "application/json",
-                     "X-GitHub-Event": event, "X-Hub-Signature-256": sig})
+            headers=headers)
         return urllib.request.urlopen(req, timeout=5)
 
     def test_push_webhook_broadcasts(self):
@@ -226,6 +232,11 @@ class WebhookTest(unittest.TestCase):
                                 "url": "https://github.com/o/r/commit/abc1234"}]}
         with self._post("push", payload) as resp:
             self.assertEqual(resp.status, 200)
+        # Handler membalas sebelum broadcast: tunggu sesaat.
+        for _ in range(50):
+            if self.tg.sent:
+                break
+            time.sleep(0.05)
         self.assertIn("lewat webhook", self.tg.texts_for(42))
 
     def test_bad_signature_rejected(self):
@@ -233,6 +244,21 @@ class WebhookTest(unittest.TestCase):
             self._post("push", {}, secret="salah")
         self.assertEqual(ctx.exception.code, 401)
         self.assertEqual(self.tg.sent, [])
+
+    def test_duplicate_delivery_not_rebroadcast(self):
+        payload = {"repository": {"full_name": "o/r"}, "ref": "refs/heads/main",
+                   "commits": [{"id": "abc1234def", "message": "feat: sekali saja",
+                                "url": "https://github.com/o/r/commit/abc1234"}]}
+        with self._post("push", payload, delivery="d-1") as resp:
+            self.assertEqual(resp.status, 200)
+        with self._post("push", payload, delivery="d-1") as resp:
+            self.assertEqual(resp.status, 200)
+        for _ in range(50):
+            if self.tg.sent:
+                break
+            time.sleep(0.05)
+        time.sleep(0.2)  # beri kesempatan broadcast duplikat muncul (harusnya tidak)
+        self.assertEqual(len(self.tg.sent), 1)
 
     def test_wrong_path_rejected(self):
         with self.assertRaises(urllib.error.HTTPError) as ctx:
@@ -251,6 +277,38 @@ class WebhookTest(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class HardeningTest(unittest.TestCase):
+    def test_pr_number_and_url_injection_escaped(self):
+        msg = bot.fmt_pr({"number": "<b>pwn</b>", "title": "x",
+                          "user": {"login": "a"}, "created_at": None,
+                          "html_url": "javascript:alert(1)"})
+        self.assertIn("&lt;b&gt;pwn&lt;/b&gt;", msg)
+        self.assertNotIn("javascript:", msg)
+        self.assertNotIn('href="javascript:', msg)
+
+    def test_workflow_conclusion_escaped(self):
+        msg = bot.fmt_workflow_run({"name": "X", "status": "completed",
+                                     "conclusion": "<b>hi</b>", "head_branch": "main",
+                                     "created_at": None, "html_url": ""})
+        self.assertIn("&lt;b&gt;hi&lt;/b&gt;", msg)
+
+    def test_long_line_is_hard_wrapped(self):
+        chunks = bot.Telegram("x")._chunks("a" * 5000)
+        self.assertTrue(all(len(c) <= 3800 for c in chunks))
+        self.assertEqual("".join(chunks), "a" * 5000)
+
+    def test_admin_cooldown(self):
+        mon, gh, tg, _ = make_monitor(allowed={7})
+        mon.handle_message(7, "/status")
+        mon.handle_message(7, "/status")
+        self.assertIn("Tunggu sebentar", tg.texts_for(7))
+
+    def test_repo_traversal_rejected(self):
+        self.assertIsNone(bot.normalize_repo("../foo"))
+        self.assertIsNone(bot.normalize_repo("a/../b"))
+        self.assertIsNone(bot.normalize_repo("-a/b"))
 
 
 class GhActionsNotifyTest(unittest.TestCase):
@@ -297,6 +355,15 @@ class GhActionsNotifyTest(unittest.TestCase):
             for k, v in old.items():
                 if v is not None:
                     os.environ[k] = v
+
+    def test_corrupt_event_file_skips_successfully(self):
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "event.json"
+            bad.write_text("{bukan json", encoding="utf-8")
+            env = {"TELEGRAM_BOT_TOKEN": "x", "TELEGRAM_CHAT_ID": "42"}
+            with patch.dict(os.environ, env):
+                rc = gan.main(["--event", "push", "--event-file", str(bad)])
+            self.assertEqual(rc, 0)  # dilewati, workflow tidak merah
 
 
 class HelperTest(unittest.TestCase):

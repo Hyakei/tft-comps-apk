@@ -60,8 +60,8 @@ def load_dotenv(path: Path | None = None) -> None:
             return
 
 
-def fmt_time(iso: str | None) -> str:
-    if not iso:
+def fmt_time(iso) -> str:
+    if not isinstance(iso, str) or not iso:
         return "-"
     try:
         dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
@@ -71,13 +71,14 @@ def fmt_time(iso: str | None) -> str:
             f"{dt.hour:02d}:{dt.minute:02d} UTC")
 
 
-def short(text: str | None, limit: int = 200) -> str:
-    text = (text or "").strip()
+def short(text, limit: int = 200) -> str:
+    text = str(text or "").strip()
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def first_line(text: str | None) -> str:
-    return (text or "").strip().splitlines()[0] if (text or "").strip() else "-"
+def first_line(text) -> str:
+    t = str(text or "").strip()
+    return t.splitlines()[0] if t else "-"
 
 
 def normalize_repo(raw: str) -> str | None:
@@ -86,6 +87,10 @@ def normalize_repo(raw: str) -> str | None:
     s = re.sub(r"^https?://github\.com/", "", s)
     s = re.sub(r"\.git$", "", s)
     s = s.strip("/")
+    parts = s.split("/")
+    if len(parts) != 2 or any(not part or part in (".", "..") or part.startswith("-")
+                              for part in parts):
+        return None
     return s if REPO_RE.match(s) else None
 
 
@@ -114,6 +119,9 @@ class Config:
             self.webhook_port = int(os.getenv("WEBHOOK_PORT", "0") or 0)
         except ValueError:
             self.webhook_port = 0
+        if not 0 <= self.webhook_port <= 65535:
+            log(f"⚠️  WEBHOOK_PORT di luar rentang (0-65535): {self.webhook_port} — webhook dimatikan")
+            self.webhook_port = 0
         self.webhook_secret = os.getenv("GITHUB_WEBHOOK_SECRET", "").strip()
         self.notify_workflow_success = os.getenv(
             "NOTIFY_WORKFLOW_SUCCESS", "").strip() in ("1", "true", "yes")
@@ -123,6 +131,7 @@ class State:
     """State persisten JSON: repo terpantau, chat subscriber, penanda sudah dilihat."""
 
     def __init__(self, path: Path, default_repos: list[str]) -> None:
+        self._lock = threading.RLock()
         self.path = path
         self.data: dict = {
             "repos": list(default_repos),
@@ -151,24 +160,31 @@ class State:
         return self.data.setdefault("seen", {})
 
     def subscribe(self, chat_id: int) -> None:
-        if chat_id not in self.chats:
-            self.chats.append(chat_id)
-            self.save()
+        with self._lock:
+            if chat_id not in self.chats:
+                self.chats.append(chat_id)
+                self.save()
 
     def unsubscribe(self, chat_id: int) -> None:
-        if chat_id in self.chats:
-            self.chats.remove(chat_id)
-            self.save()
+        with self._lock:
+            if chat_id in self.chats:
+                self.chats.remove(chat_id)
+                self.save()
 
     def save(self) -> None:
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False),
-                           encoding="utf-8")
-            tmp.replace(self.path)
-        except OSError as exc:
-            log(f"⚠️  gagal menyimpan state: {exc}")
+        with self._lock:
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = self.path.with_name(self.path.name + f".tmp.{threading.get_ident()}")
+                tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False),
+                               encoding="utf-8")
+                tmp.replace(self.path)
+                try:
+                    os.chmod(self.path, 0o600)
+                except OSError:
+                    pass
+            except OSError as exc:
+                log(f"⚠️  gagal menyimpan state: {exc}")
 
 
 # --------------------------------------------------------------------------- #
@@ -179,27 +195,42 @@ class Telegram:
         self.token = token
 
     def api(self, method: str, payload: dict, timeout: int = 35) -> dict:
-        req = urllib.request.Request(
-            f"{TG_API}/bot{self.token}/{method}",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        data = json.dumps(payload).encode("utf-8")
+        for attempt in range(3):
+            req = urllib.request.Request(
+                f"{TG_API}/bot{self.token}/{method}",
+                data=data,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                if exc.code == 429 and attempt < 2:
+                    retry_after = 1
+                    try:
+                        retry_after = int(json.loads(exc.read().decode("utf-8"))
+                                          .get("parameters", {}).get("retry_after", 1))
+                    except Exception:
+                        pass
+                    time.sleep(min(max(retry_after, 0), 10))
+                    continue
+                raise
 
     def _chunks(self, text: str, limit: int = 3800) -> list[str]:
-        if len(text) <= limit:
-            return [text]
-        out, cur = [], ""
-        for line in text.splitlines(keepends=True):
-            if len(cur) + len(line) > limit and cur:
-                out.append(cur)
-                cur = line
-            else:
-                cur += line
-        if cur:
-            out.append(cur)
+        # Split at line/space boundaries when possible, but hard-wrap
+        # single lines longer than the limit too (Telegram rejects
+        # messages over 4096 chars — an unwrapped 5000-char line would
+        # always fail to send).
+        out, rest = [], text
+        while len(rest) > limit:
+            cut = max(rest.rfind("\n", 0, limit + 1), rest.rfind(" ", 0, limit + 1))
+            cut = cut + 1 if cut > 0 else limit
+            out.append(rest[:cut])
+            rest = rest[cut:]
+        if rest or not out:
+            out.append(rest)
         return out
 
     def send(self, chat_id: int, text: str) -> None:
@@ -239,8 +270,10 @@ class GitHub:
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 log(f"GitHub 404: {path}")
-            elif exc.code == 403:
-                log(f"⚠️  GitHub 403 (rate-limit?) cek GITHUB_TOKEN: {path}")
+            elif exc.code in (403, 429):
+                retry_after = exc.headers.get("Retry-After", "?")
+                log(f"⚠️  GitHub {exc.code} (rate-limit?) retry-after={retry_after}s "
+                    f"cek GITHUB_TOKEN: {path}")
             else:
                 log(f"GitHub HTTP {exc.code}: {path}")
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
@@ -251,14 +284,36 @@ class GitHub:
 # --------------------------------------------------------------------------- #
 # Format pesan (HTML Telegram, bahasa Indonesia)
 # --------------------------------------------------------------------------- #
-E = html.escape
+def E(v=None) -> str:
+    """Escape untuk HTML Telegram; paksa str agar angka/None aman."""
+    return html.escape("" if v is None else str(v))
+
+
+def safe_github_url(url) -> str:
+    """Hanya URL https://github.com/... yang boleh jadi href."""
+    u = str(url or "")
+    return u if u.startswith("https://github.com/") else ""
+
+
+def gh_link(url, inner_html: str) -> str:
+    """Anchor hanya untuk URL GitHub yang aman; selain itu teks polos.
+    inner_html harus sudah di-escape pemanggil."""
+    u = safe_github_url(url)
+    return f'<a href="{E(u)}">{inner_html}</a>' if u else inner_html
 
 
 def commit_author(c: dict) -> str:
+    if not isinstance(c, dict):
+        return "-"
     commit = c.get("commit") or {}
+    if not isinstance(commit, dict):
+        commit = {}
     author = commit.get("author") or {}
-    login = (c.get("author") or {}).get("login")
-    return author.get("name") or login or "-"
+    if not isinstance(author, dict):
+        author = {}
+    gh_author = c.get("author") or {}
+    login = gh_author.get("login") if isinstance(gh_author, dict) else None
+    return str(author.get("name") or login or "-")
 
 
 def repo_link(repo: str) -> str:
@@ -274,25 +329,28 @@ def fmt_new_commits(repo: str, commits: list[dict]) -> str:
         sha = (c.get("sha") or "")[:7]
         msg = E(short(first_line((c.get("commit") or {}).get("message")), 160))
         lines.append(
-            f"• <a href=\"{E(c.get('html_url',''))}\"><code>{E(sha)}</code></a> "
+            f"• {gh_link(c.get('html_url',''), f'<code>{E(sha)}</code>')} "
             f"{msg}\n  👤 {E(commit_author(c))} · "
-            f"{E(fmt_time((c.get('commit') or {}).get('author', {}).get('date')))}")
+            f"{E(fmt_time(((c.get('commit') or {}).get('author') or {}).get('date')))}")
     return "\n".join(lines)
 
 
 def fmt_release(repo: str, rel: dict) -> str:
+    if not isinstance(rel, dict):
+        rel = {}
     lines = [f"🚀 <b>Release baru di {repo_link(repo)}</b>",
              f"🏷️ <b>{E(rel.get('tag_name','-'))}</b> — "
              f"{E(short(rel.get('name') or '', 120) or '-')}",
              f"🕒 {E(fmt_time(rel.get('published_at')))}",
-             f"🔗 <a href=\"{E(rel.get('html_url',''))}\">Lihat release</a>"]
+             f"🔗 {gh_link(rel.get('html_url',''), 'Lihat release')}"]
     assets = rel.get("assets") or []
     if assets:
         lines.append("\n📦 <b>File:</b>")
         for a in assets[:8]:
+            if not isinstance(a, dict):
+                continue
             size_mb = (a.get("size") or 0) / 1_000_000
-            lines.append(f"• <a href=\"{E(a.get('browser_download_url',''))}\">"
-                         f"{E(a.get('name','-'))}</a> ({size_mb:.1f} MB)")
+            lines.append(f"• {gh_link(a.get('browser_download_url',''), E(a.get('name','-')))} ({size_mb:.1f} MB)")
     body = short(rel.get("body") or "", 400)
     if body:
         lines.append(f"\n{E(body)}")
@@ -300,25 +358,34 @@ def fmt_release(repo: str, rel: dict) -> str:
 
 
 def fmt_pr(pr: dict) -> str:
-    return (f"🔀 <b>PR baru #{pr.get('number')}</b> — {E(short(pr.get('title'), 140))}\n"
-            f"👤 {E((pr.get('user') or {}).get('login','-'))} · "
+    if not isinstance(pr, dict):
+        pr = {}
+    user = pr.get("user") or {}
+    return (f"🔀 <b>PR baru #{E(pr.get('number'))}</b> — {E(short(pr.get('title'), 140))}\n"
+            f"👤 {E(user.get('login', '-') if isinstance(user, dict) else '-')} · "
             f"{E(fmt_time(pr.get('created_at')))}\n"
-            f"🔗 <a href=\"{E(pr.get('html_url',''))}\">Buka pull request</a>")
+            f"🔗 {gh_link(pr.get('html_url', ''), 'Buka pull request')}")
 
 
 def fmt_issue(issue: dict) -> str:
-    labels = ", ".join(l.get("name", "") for l in issue.get("labels") or [])
+    if not isinstance(issue, dict):
+        issue = {}
+    labels = ", ".join(str(l.get("name", "")) for l in (issue.get("labels") or [])
+                       if isinstance(l, dict))
     extra = f"\n🏷️ {E(labels)}" if labels else ""
-    return (f"🐛 <b>Issue baru #{issue.get('number')}</b> — "
+    user = issue.get("user") or {}
+    return (f"🐛 <b>Issue baru #{E(issue.get('number'))}</b> — "
             f"{E(short(issue.get('title'), 140))}\n"
-            f"👤 {E((issue.get('user') or {}).get('login','-'))} · "
+            f"👤 {E(user.get('login', '-') if isinstance(user, dict) else '-')} · "
             f"{E(fmt_time(issue.get('created_at')))}{extra}\n"
-            f"🔗 <a href=\"{E(issue.get('html_url',''))}\">Buka issue</a>")
+            f"🔗 {gh_link(issue.get('html_url', ''), 'Buka issue')}")
 
 
 def fmt_workflow_run(run: dict) -> str:
-    conc = (run.get("conclusion") or "").lower()
-    status = run.get("status") or ""
+    if not isinstance(run, dict):
+        run = {}
+    conc = str(run.get("conclusion") or "").lower()
+    status = str(run.get("status") or "")
     if status != "completed":
         icon, label = "⏳", f"berjalan ({status})"
     elif conc == "success":
@@ -329,10 +396,10 @@ def fmt_workflow_run(run: dict) -> str:
         icon, label = "🚫", "dibatalkan"
     else:
         icon, label = "ℹ️", conc or "-"
-    return (f"{icon} <b>Workflow {label}: {E(run.get('name','-'))}</b>\n"
+    return (f"{icon} <b>Workflow {E(label)}: {E(run.get('name','-'))}</b>\n"
             f"🌿 {E(run.get('head_branch','-'))} · "
             f"{E(fmt_time(run.get('created_at')))}\n"
-            f"🔗 <a href=\"{E(run.get('html_url',''))}\">Lihat run</a>")
+            f"🔗 {gh_link(run.get('html_url', ''), 'Lihat run')}")
 
 
 HELP_TEXT = """🐙 <b>GitHub Monitor — bantuan</b>
@@ -363,6 +430,8 @@ class Monitor:
         self.gh = gh
         self.tg = tg
         self.lock = threading.RLock()
+        self._cmd_times: dict[tuple[int, str], float] = {}
+        self.seen_deliveries: set[str] = set()
 
     # -- pengiriman -------------------------------------------------------- #
     def broadcast(self, text: str) -> None:
@@ -492,7 +561,10 @@ class Monitor:
             old_ids = [i for i in (seen.get("workflow_run_ids") or [])
                        if i not in run_ids]
             seen["workflow_run_ids"] = (run_ids + old_ids)[:50]
-            self.state.save()
+            # State sengaja TIDAK disimpan di sini: poll_all menyimpan
+            # setelah broadcast, jadi crash di tengah pengiriman tidak
+            # menghilangkan notifikasi secara permanen (dikirim ulang
+            # pada poll berikutnya).
             return messages
 
     def poll_all(self) -> int:
@@ -505,6 +577,8 @@ class Monitor:
                 for msg in self.poll_repo(repo):
                     self.broadcast(msg)
                     count += 1
+                with self.lock:
+                    self.state.save()
             except Exception as exc:
                 log(f"⚠️  error saat memantau {repo}: {exc}")
         return count
@@ -514,10 +588,13 @@ class Monitor:
         lines = [f"📦 <b>{E(repo)}</b>"]
         if snap["commits"]:
             c = snap["commits"][0]
+            if not isinstance(c, dict):
+                c = {}
+            commit = c.get("commit") or {}
+            sha = str(c.get("sha") or "")[:7]
             lines.append(
-                f"📝 Commit: <a href=\"{E(c.get('html_url',''))}\">"
-                f"<code>{E((c.get('sha') or '')[:7])}</code></a> "
-                f"{E(short(first_line((c.get('commit') or {}).get('message')), 100))}")
+                f"📝 Commit: {gh_link(c.get('html_url', ''), f'<code>{E(sha)}</code>')} "
+                f"{E(short(first_line(commit.get('message')), 100))}")
         rel = snap["release"]
         lines.append(f"🚀 Release terakhir: "
                      f"<b>{E((rel or {}).get('tag_name') or '(belum ada)')}</b>")
@@ -563,6 +640,16 @@ class Monitor:
                          "lalu pemilik mengisinya ke <code>ALLOWED_CHAT_IDS</code> "
                          "di .env dan me-restart bot.")
             return
+
+        # Cooldown untuk perintah mahal (banyak panggilan API GitHub):
+        # satu chat tidak bisa membekukan loop bot dengan spam perintah.
+        if cmd in ("/watch", "/unwatch", "/check", "/status", "/latest"):
+            now = time.monotonic()
+            key = (chat_id, cmd)
+            if now - self._cmd_times.get(key, 0.0) < 10:
+                self.tg.send(chat_id, "⏳ Tunggu sebentar sebelum menjalankan perintah itu lagi.")
+                return
+            self._cmd_times[key] = now
 
         if cmd == "/start":
             self.state.subscribe(chat_id)
@@ -633,6 +720,9 @@ class Monitor:
                     self.summary(r) for r in list(self.state.repos)))
         elif cmd == "/latest":
             repo = normalize_repo(args.split()[0]) if args.strip() else None
+            if args.strip() and not repo:
+                self.tg.send(chat_id, "⚠️ Format repo tidak valid. Contoh: /latest owner/repo")
+                return
             repo = repo or (self.state.repos[0] if self.state.repos else None)
             if not repo:
                 self.tg.send(chat_id, "Belum ada repo. Contoh: /latest owner/repo")
@@ -708,8 +798,20 @@ def make_webhook_handler(monitor: Monitor, secret: str):
             if not isinstance(payload, dict):
                 self._reply(400, "invalid payload")
                 return
+            # Dedup pengiriman ulang GitHub (delivery yang sama dikirim
+            # ulang saat timeout): payload identik tidak disiarkan dua kali.
+            delivery = self.headers.get("X-GitHub-Delivery", "")
+            if delivery:
+                with monitor.lock:
+                    if delivery in monitor.seen_deliveries:
+                        self._reply(200, "duplicate")
+                        return
+                    if len(monitor.seen_deliveries) > 1000:
+                        monitor.seen_deliveries.clear()
+                    monitor.seen_deliveries.add(delivery)
             event = self.headers.get("X-GitHub-Event", "")
-            repo = (payload.get("repository") or {}).get("full_name", "-")
+            repo_obj = payload.get("repository")
+            repo = repo_obj.get("full_name", "-") if isinstance(repo_obj, dict) else "-"
             text = None
             if event == "ping":
                 self._reply(200, "pong")
@@ -720,32 +822,43 @@ def make_webhook_handler(monitor: Monitor, secret: str):
                     lines = [f"📝 <b>Push ke {E(repo)}</b> "
                              f"({E(payload.get('ref',''))})\n"]
                     for c in commits[:10]:
+                        if not isinstance(c, dict):
+                            continue
+                        sha = str(c.get("id") or "")[:7]
                         lines.append(
-                            f"• <a href=\"{E(c.get('url',''))}\">"
-                            f"<code>{E((c.get('id') or '')[:7])}</code></a> "
+                            f"• {gh_link(c.get('url', ''), f'<code>{E(sha)}</code>')} "
                             f"{E(short(first_line(c.get('message')), 140))}")
                     text = "\n".join(lines)
             elif event == "release" and payload.get("action") == "published":
                 text = fmt_release(repo, payload.get("release") or {})
             elif event == "pull_request":
                 pr = payload.get("pull_request") or {}
+                if not isinstance(pr, dict):
+                    pr = {}
                 if payload.get("action") == "opened":
                     text = f"📦 Repo: <b>{E(repo)}</b>\n" + fmt_pr(pr)
                 elif payload.get("action") == "closed" and pr.get("merged_at"):
-                    text = (f"🎉 <b>PR tergabung #{pr.get('number')} di {E(repo)}</b>\n"
+                    text = (f"🎉 <b>PR tergabung #{E(pr.get('number'))} di {E(repo)}</b>\n"
                             f"{E(short(pr.get('title'), 140))}\n"
-                            f"🔗 <a href=\"{E(pr.get('html_url',''))}\">Lihat PR</a>")
+                            f"🔗 {gh_link(pr.get('html_url', ''), 'Lihat PR')}")
             elif event == "issues" and payload.get("action") == "opened":
                 text = (f"📦 Repo: <b>{E(repo)}</b>\n"
                         + fmt_issue(payload.get("issue") or {}))
             elif event == "workflow_run" and payload.get("action") == "completed":
                 run = payload.get("workflow_run") or {}
-                if (run.get("conclusion") or "").lower() in (
+                if not isinstance(run, dict):
+                    run = {}
+                if str(run.get("conclusion") or "").lower() in (
                         "failure", "cancelled", "timed_out") or monitor.cfg.notify_workflow_success:
                     text = (f"📦 Repo: <b>{E(repo)}</b>\n" + fmt_workflow_run(run))
-            if text:
-                monitor.broadcast(text)
+            # Balas dulu, baru siaran: pengiriman Telegram yang lambat
+            # tidak membuat GitHub mengulang delivery (yang kini di-dedup).
             self._reply(200, "ok")
+            if text:
+                try:
+                    monitor.broadcast(text)
+                except Exception as exc:
+                    log(f"⚠️  broadcast webhook gagal: {exc}")
 
     return Handler
 
@@ -811,7 +924,10 @@ def main(argv: list[str] | None = None) -> int:
                      args=(monitor, cfg.poll_interval, stop),
                      daemon=True, name="github-poller").start()
 
-    offset = 0
+    try:
+        offset = int(state.data.get("tg_offset", 0) or 0)
+    except (TypeError, ValueError):
+        offset = 0
     try:
         while True:
             try:
@@ -835,6 +951,11 @@ def main(argv: list[str] | None = None) -> int:
                                             "⚠️ Maaf, terjadi kesalahan internal.")
                         except Exception:
                             pass
+            if updates:
+                # Persist offset so a restart does not re-execute
+                # already-handled commands Telegram redelivers.
+                state.data["tg_offset"] = offset
+                state.save()
     except KeyboardInterrupt:
         log("\n👋 Bot berhenti.")
     finally:
