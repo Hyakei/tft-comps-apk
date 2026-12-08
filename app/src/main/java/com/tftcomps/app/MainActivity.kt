@@ -49,6 +49,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,13 +138,16 @@ class MainActivity : ComponentActivity() {
                 var data by remember { mutableStateOf<CompData?>(null) }
                 var stats by remember { mutableStateOf<StatsData?>(null) }
                 var augmentData by remember { mutableStateOf<AugmentTierData?>(null) }
-                var query by remember { mutableStateOf("") }
-                var selected by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+                var query by rememberSaveable { mutableStateOf("") }
+                // Only the slug is saved across process death; the
+                // (name, tier, slug) triple is re-derived from the
+                // loaded tier list below.
+                var selectedSlug by rememberSaveable { mutableStateOf<String?>(null) }
                 var crashText by remember { mutableStateOf<String?>(null) }
-                var showSettings by remember { mutableStateOf(false) }
+                var showSettings by rememberSaveable { mutableStateOf(false) }
                 // Bottom-navigation destination: 0 Comps, 1 Stats, 2 Info.
                 // Settings stays header-launched, unchanged.
-                var dest by remember { mutableStateOf(0) }
+                var dest by rememberSaveable { mutableStateOf(0) }
                 var syncing by remember { mutableStateOf(false) }
                 var syncStatus by remember { mutableStateOf<String?>(null) }
                 var compactOn by remember { mutableStateOf(Prefs.compactMode(this@MainActivity)) }
@@ -171,50 +175,28 @@ class MainActivity : ComponentActivity() {
                 // the UI can offer a retry instead of spinning forever.
                 val reloadData: suspend () -> Unit = {
                     loadFailed = false
-                    val cached = withContext(Dispatchers.IO) {
-                        DataRepo.loadCached(this@MainActivity)
-                    }
-                    if (data == null) data = cached
-                    val cachedStats = withContext(Dispatchers.IO) {
-                        StatsRepo.loadCached(this@MainActivity)
-                    }
-                    if (stats == null) stats = cachedStats
-                    val cachedAug = withContext(Dispatchers.IO) {
-                        AugmentRepo.loadCached(this@MainActivity)
-                    }
-                    if (augmentData == null) augmentData = cachedAug
-                    if (data == null) {
-                        val bundled = withContext(Dispatchers.IO) {
-                            DataRepo.loadBundled(this@MainActivity)
-                        }
-                        if (data == null) data = bundled
-                    }
-                    if (stats == null) {
-                        val bundledStats = withContext(Dispatchers.IO) {
-                            StatsRepo.loadBundled(this@MainActivity)
-                        }
-                        if (stats == null) stats = bundledStats
-                    }
-                    if (augmentData == null) {
-                        val bundledAug = withContext(Dispatchers.IO) {
-                            AugmentRepo.loadBundled(this@MainActivity)
-                        }
-                        if (augmentData == null) augmentData = bundledAug
-                    }
-                    if (Prefs.autoSync(this@MainActivity)) {
-                        val r = withContext(Dispatchers.IO) {
-                            DataRepo.refresh(this@MainActivity)
-                        }
-                        if (r is RefreshResult.Updated) data = r.data
-                        val rs = withContext(Dispatchers.IO) {
-                            StatsRepo.refresh(this@MainActivity)
-                        }
-                        if (rs is RefreshResult.Updated) stats = rs.data
-                        val ra = withContext(Dispatchers.IO) {
-                            AugmentRepo.refresh(this@MainActivity)
-                        }
-                        if (ra is RefreshResult.Updated) augmentData = ra.data
-                    }
+                    val autoSync = Prefs.autoSync(this@MainActivity)
+                    loadChain(
+                        current = { data }, setValue = { data = it },
+                        loadCached = { DataRepo.loadCached(this@MainActivity) },
+                        loadBundled = { DataRepo.loadBundled(this@MainActivity) },
+                        refresh = { DataRepo.refresh(this@MainActivity) },
+                        autoSync = autoSync
+                    )
+                    loadChain(
+                        current = { stats }, setValue = { stats = it },
+                        loadCached = { StatsRepo.loadCached(this@MainActivity) },
+                        loadBundled = { StatsRepo.loadBundled(this@MainActivity) },
+                        refresh = { StatsRepo.refresh(this@MainActivity) },
+                        autoSync = autoSync
+                    )
+                    loadChain(
+                        current = { augmentData }, setValue = { augmentData = it },
+                        loadCached = { AugmentRepo.loadCached(this@MainActivity) },
+                        loadBundled = { AugmentRepo.loadBundled(this@MainActivity) },
+                        refresh = { AugmentRepo.refresh(this@MainActivity) },
+                        autoSync = autoSync
+                    )
                     loadFailed = data == null
                 }
 
@@ -316,7 +298,12 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val d = data
-                val sel = selected
+                val sel = selectedSlug?.let { slug ->
+                    d?.tiers?.firstNotNullOfOrNull { (tier, comps) ->
+                        comps.firstOrNull { it.second == slug }
+                            ?.let { Triple(it.first, tier, it.second) }
+                    }
+                }
                 // Scaffold owns the bottom bar placement (a hand-rolled
                 // Column+weight wrapper measured wrong against the comp
                 // list's full-size LazyColumn, throwing the bar to the top).
@@ -383,7 +370,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     sel != null -> {
-                        BackHandler { selected = null }
+                        BackHandler { selectedSlug = null }
                         GuideScreen(
                             d, sel.first, sel.second, sel.third,
                             favorite = sel.third in favorites,
@@ -392,7 +379,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenComp = { n, t, s ->
                                 recents = Prefs.recordRecent(this@MainActivity, s)
-                                selected = Triple(n, t, s)
+                                selectedSlug = s
                             },
                             onCopy = { copyCode(it) },
                             stats = stats,
@@ -570,7 +557,7 @@ class MainActivity : ComponentActivity() {
                         listState = mainListState,
                         onOpen = { n, t, s ->
                             recents = Prefs.recordRecent(this@MainActivity, s)
-                            selected = Triple(n, t, s)
+                            selectedSlug = s
                         },
                         favorites = favorites,
                         recents = recents,

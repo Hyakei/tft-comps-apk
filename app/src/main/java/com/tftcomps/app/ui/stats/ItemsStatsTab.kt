@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +52,7 @@ internal fun ItemsTab(
     stats: StatsData, q: String, compact: Boolean = false,
     onOpen: (ItemStat) -> Unit
 ) {
-    var typeFilter by remember { mutableStateOf("all") }
+    var typeFilter by rememberSaveable { mutableStateOf("all") }
     val rows = remember(stats, q, typeFilter) {
         stats.items
             .filter { q.isEmpty() || it.name.lowercase().contains(q) }

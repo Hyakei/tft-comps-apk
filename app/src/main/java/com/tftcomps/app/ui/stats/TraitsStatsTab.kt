@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,7 +45,7 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 internal fun TraitsTab(stats: StatsData, q: String, compact: Boolean = false) {
-    var byLevel by remember { mutableStateOf(true) }
+    var byLevel by rememberSaveable { mutableStateOf(true) }
     val rows = remember(stats, q, byLevel) {
         val filtered = stats.traits.filter {
             q.isEmpty() || it.name.lowercase().contains(q)

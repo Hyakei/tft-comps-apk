@@ -108,7 +108,10 @@ internal fun BodySections(body: String) {
         )
         fun pxToDp(px: Int) = (px.toFloat() / density.density).roundToInt().dp
         // Uniform card height: tallest stage's measured content wins.
-        val cardHeight = stages.maxOf { (title, paras) ->
+        // Remembered — measuring every paragraph on each recomposition
+        // (scroll frames included) was wasted work.
+        val cardHeight = remember(stages, textWidthPx) {
+            stages.maxOf { (title, paras) ->
             val titleH = pxToDp(
                 textMeasurer.measure(title, titleStyle, constraints = Constraints(maxWidth = textWidthPx)).size.height
             )
@@ -120,6 +123,7 @@ internal fun BodySections(body: String) {
                 )
             }
             24.dp + titleH + 8.dp + parasH + 4.dp
+            }
         }.coerceAtLeast(132.dp)
         Column {
             // Reset the pager to Stage 2 when a different guide opens.

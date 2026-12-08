@@ -56,16 +56,13 @@ fun OddsTab(query: String) {
     val scope = rememberCoroutineScope()
     val reload: suspend () -> Unit = {
         loadFailed = false
-        val cached = withContext(Dispatchers.IO) { LbbRepo.loadCached(ctx) }
-        if (data == null) data = cached
-        if (data == null) {
-            val bundled = withContext(Dispatchers.IO) { LbbRepo.loadBundled(ctx) }
-            if (data == null) data = bundled
-        }
-        if (Prefs.autoSync(ctx)) {
-            val r = withContext(Dispatchers.IO) { LbbRepo.refresh(ctx) }
-            if (r is RefreshResult.Updated) data = r.data
-        }
+        loadChain(
+            current = { data }, setValue = { data = it },
+            loadCached = { LbbRepo.loadCached(ctx) },
+            loadBundled = { LbbRepo.loadBundled(ctx) },
+            refresh = { LbbRepo.refresh(ctx) },
+            autoSync = Prefs.autoSync(ctx)
+        )
         if (data == null) loadFailed = true
     }
     LaunchedEffect(Unit) { reload() }

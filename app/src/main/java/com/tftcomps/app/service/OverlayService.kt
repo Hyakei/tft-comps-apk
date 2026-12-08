@@ -316,16 +316,33 @@ class OverlayService : Service() {
     private fun clampH(h: Int, dm: DisplayMetrics): Int =
         h.coerceIn(dp(180), max(dp(180), dm.heightPixels - dp(24)))
 
+    /** Orientation suffix for saved sizes: a portrait grip-size must
+     *  not be reapplied (clamped) as the landscape size and vice versa. */
+    private fun orientSuffix(): String {
+        val dm: DisplayMetrics = resources.displayMetrics
+        return if (dm.widthPixels > dm.heightPixels) "_land" else "_port"
+    }
+
     private fun savedSize(mode: String): Pair<Int, Int>? {
         val sp = getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
-        val w = sp.getInt("w_$mode", 0)
-        val h = sp.getInt("h_$mode", 0)
+        val suffix = orientSuffix()
+        var w = sp.getInt("w_${mode}$suffix", 0)
+        var h = sp.getInt("h_${mode}$suffix", 0)
+        if (w <= 0 || h <= 0) {
+            // Legacy unsuffixed keys (pre-orientation sizes): read once,
+            // they get superseded by the suffixed key on next resize.
+            w = sp.getInt("w_$mode", 0)
+            h = sp.getInt("h_$mode", 0)
+        }
         return if (w > 0 && h > 0) Pair(w, h) else null
     }
 
     private fun saveSize(mode: String, w: Int, h: Int) {
         getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
-            .edit().putInt("w_$mode", w).putInt("h_$mode", h).apply()
+            .edit()
+            .putInt("w_$mode${orientSuffix()}", w)
+            .putInt("h_$mode${orientSuffix()}", h)
+            .apply()
     }
 
     /** The bottom-right resize grip: three diagonal lines in the corner. */
@@ -388,6 +405,32 @@ class OverlayService : Service() {
                 }
                 else -> false
             }
+        }
+    }
+
+    /** Rotation while a window is attached: clamp every attached
+     *  window back inside the new display bounds instead of leaving
+     *  stale-orientation sizes/positions until the next show. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val dm: DisplayMetrics = resources.displayMetrics
+        panelParams?.let { pp ->
+            pp.width = clampW(pp.width, dm)
+            pp.height = clampH(pp.height, dm)
+            val (x, y) = clampedPanelPos(pp, pp.x, pp.y)
+            pp.x = x; pp.y = y
+            if (panelShown) panelRoot?.let { safeUpdateViewLayout(it, pp) }
+        }
+        miniParams?.let { mp ->
+            mp.width = clampW(mp.width, dm)
+            val (x, y) = clampedMiniPos(mp.x, mp.y)
+            mp.x = x; mp.y = y
+            if (miniShown) miniRoot?.let { safeUpdateViewLayout(it, mp) }
+        }
+        tabParams?.let { tp ->
+            tp.x = tp.x.coerceIn(0, max(0, dm.widthPixels - tp.width))
+            tp.y = tp.y.coerceIn(0, max(0, dm.heightPixels - tp.height))
+            if (tabAttached) tab?.let { safeUpdateViewLayout(it, tp) }
         }
     }
 

@@ -478,26 +478,28 @@ fun CompList(
     // sections when not searching. They are shortcuts only: the same
     // comps still appear in their tier sections below, so the tier
     // list itself always stays complete.
-    val bySlug = mutableMapOf<String, Pair<String, String>>()
-    for ((tier, comps) in data.tiers) for ((name, slug) in comps) {
-        bySlug[slug] = name to tier
-    }
-    val pinnedFavorites = mutableListOf<Triple<String, String, String>>()
-    val pinnedRecents = mutableListOf<Triple<String, String, String>>()
-    if (q.isEmpty()) {
-        if (showFavorites) {
+    // Remembered: these scans over every tier ran on each recomposition
+    // (every keystroke/scroll frame) before.
+    val bySlug = remember(data) {
+        mutableMapOf<String, Pair<String, String>>().also { m ->
             for ((tier, comps) in data.tiers) for ((name, slug) in comps) {
-                if (slug in favorites) pinnedFavorites.add(Triple(name, tier, slug))
+                m[slug] = name to tier
             }
         }
-        if (showRecents) {
-            for (slug in recents) {
-                // Skip slugs already pinned above; when the Favorites
-                // section is hidden, favorites can still show under Recent.
-                if (pinnedFavorites.any { it.third == slug }) continue
-                val nt = bySlug[slug] ?: continue
-                pinnedRecents.add(Triple(nt.first, nt.second, slug))
-            }
+    }
+    val pinnedFavorites = remember(data, favorites, showFavorites, q) {
+        if (q.isNotEmpty() || !showFavorites) emptyList()
+        else data.tiers.flatMap { (tier, comps) ->
+            comps.filter { it.second in favorites }.map { Triple(it.first, tier, it.second) }
+        }
+    }
+    val pinnedRecents = remember(data, recents, pinnedFavorites, showRecents, q) {
+        if (q.isNotEmpty() || !showRecents) emptyList()
+        else recents.mapNotNull { slug ->
+            // Skip slugs already pinned above; when the Favorites
+            // section is hidden, favorites can still show under Recent.
+            if (pinnedFavorites.any { it.third == slug }) null
+            else bySlug[slug]?.let { Triple(it.first, it.second, slug) }
         }
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

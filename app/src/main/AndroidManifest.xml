@@ -14,9 +14,14 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.TftComps">
+        <!-- configChanges: rotation/theme/font-scale changes must not recreate
+             the activity (that would reset navigation, search, sheets, and
+             re-run every data load). Compose re-reads the new configuration
+             itself; rememberSaveable covers process death. -->
         <activity
             android:name=".MainActivity"
             android:theme="@style/Theme.TftComps.Splash"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|fontScale"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

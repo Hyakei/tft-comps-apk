@@ -9,6 +9,8 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Shared conditional-fetch engine behind every repo's refresh. The last
@@ -244,5 +246,33 @@ internal object RemoteCache {
             // ETag persistence is best-effort: without it the next
             // refresh simply fetches unconditionally.
         }
+    }
+}
+
+/**
+ * The one cache → bundled → refresh loading chain shared by every
+ * screen (main list, overlay, stats tabs). Values already on screen
+ * are never overwritten by an older source: cache only fills an empty
+ * slot, bundled only if cache missed, and refresh swaps in only on a
+ * real payload change. All repo calls are blocking, so each runs on
+ * Dispatchers.IO here.
+ */
+internal suspend fun <T> loadChain(
+    current: () -> T?,
+    setValue: (T) -> Unit,
+    loadCached: () -> T?,
+    loadBundled: () -> T?,
+    refresh: () -> RefreshResult<T>,
+    autoSync: Boolean
+) {
+    if (current() == null) {
+        withContext(Dispatchers.IO) { loadCached() }?.let(setValue)
+    }
+    if (current() == null) {
+        withContext(Dispatchers.IO) { loadBundled() }?.let(setValue)
+    }
+    if (autoSync) {
+        val r = withContext(Dispatchers.IO) { refresh() }
+        if (r is RefreshResult.Updated) setValue(r.data)
     }
 }

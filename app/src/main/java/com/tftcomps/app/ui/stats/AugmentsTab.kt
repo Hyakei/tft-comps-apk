@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,23 +74,20 @@ private fun rarityColor(rarity: Int): Color = when (rarity) {
 fun AugmentsTab(query: String, compact: Boolean, onSelect: (AugmentSelection) -> Unit) {
     val ctx = LocalContext.current
     var data by remember { mutableStateOf<AugmentTierData?>(null) }
-    var rarity by remember { mutableStateOf(1) }
-    var stage by remember { mutableStateOf("All") }
+    var rarity by rememberSaveable { mutableStateOf(1) }
+    var stage by rememberSaveable { mutableStateOf("All") }
 
     var loadFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val reload: suspend () -> Unit = {
         loadFailed = false
-        val cached = withContext(Dispatchers.IO) { AugmentRepo.loadCached(ctx) }
-        if (data == null) data = cached
-        if (data == null) {
-            val bundled = withContext(Dispatchers.IO) { AugmentRepo.loadBundled(ctx) }
-            if (data == null) data = bundled
-        }
-        if (Prefs.autoSync(ctx)) {
-            val r = withContext(Dispatchers.IO) { AugmentRepo.refresh(ctx) }
-            if (r is RefreshResult.Updated) data = r.data
-        }
+        loadChain(
+            current = { data }, setValue = { data = it },
+            loadCached = { AugmentRepo.loadCached(ctx) },
+            loadBundled = { AugmentRepo.loadBundled(ctx) },
+            refresh = { AugmentRepo.refresh(ctx) },
+            autoSync = Prefs.autoSync(ctx)
+        )
         if (data == null) loadFailed = true
     }
     LaunchedEffect(Unit) { reload() }

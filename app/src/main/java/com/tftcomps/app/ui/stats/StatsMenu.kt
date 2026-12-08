@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,9 +45,9 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun StatsScreen(stats: StatsData) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var tab by remember { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(0) }
     val compact = remember { Prefs.compactMode(ctx) }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var drawer by remember { mutableStateOf<Pair<UnitEntry, UnitStats>?>(null) }
     var itemSheet by remember { mutableStateOf<ItemStat?>(null) }
     var augmentSel by remember { mutableStateOf<AugmentSelection?>(null) }

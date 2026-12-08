@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,7 @@ internal fun ChampionsTab(
     stats: StatsData, q: String, compact: Boolean = false,
     onOpen: (UnitEntry, UnitStats) -> Unit
 ) {
-    var costFilter by remember { mutableStateOf<Int?>(null) }
+    var costFilter by rememberSaveable { mutableStateOf<Int?>(null) }
     val costs = remember(stats) {
         stats.units.values.map { it.cost }.distinct().sorted()
     }

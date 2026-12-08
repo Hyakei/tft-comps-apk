@@ -88,32 +88,28 @@ internal fun OverlayContent(
     // spinning forever.
     val reloadData: suspend () -> Unit = {
         loadFailed = false
-        val cached = withContext(Dispatchers.IO) { DataRepo.loadCached(context) }
-        if (data == null) data = cached
-        val cachedStats = withContext(Dispatchers.IO) { StatsRepo.loadCached(context) }
-        if (stats == null) stats = cachedStats
-        val cachedAug = withContext(Dispatchers.IO) { AugmentRepo.loadCached(context) }
-        if (augmentData == null) augmentData = cachedAug
-        if (data == null) {
-            val bundled = withContext(Dispatchers.IO) { DataRepo.loadBundled(context) }
-            if (data == null) data = bundled
-        }
-        if (stats == null) {
-            val bundledStats = withContext(Dispatchers.IO) { StatsRepo.loadBundled(context) }
-            if (stats == null) stats = bundledStats
-        }
-        if (augmentData == null) {
-            val bundledAug = withContext(Dispatchers.IO) { AugmentRepo.loadBundled(context) }
-            if (augmentData == null) augmentData = bundledAug
-        }
-        if (Prefs.autoSync(context)) {
-            val r = withContext(Dispatchers.IO) { DataRepo.refresh(context) }
-            if (r is RefreshResult.Updated) data = r.data
-            val rs = withContext(Dispatchers.IO) { StatsRepo.refresh(context) }
-            if (rs is RefreshResult.Updated) stats = rs.data
-            val ra = withContext(Dispatchers.IO) { AugmentRepo.refresh(context) }
-            if (ra is RefreshResult.Updated) augmentData = ra.data
-        }
+        val autoSync = Prefs.autoSync(context)
+        loadChain(
+            current = { data }, setValue = { data = it },
+            loadCached = { DataRepo.loadCached(context) },
+            loadBundled = { DataRepo.loadBundled(context) },
+            refresh = { DataRepo.refresh(context) },
+            autoSync = autoSync
+        )
+        loadChain(
+            current = { stats }, setValue = { stats = it },
+            loadCached = { StatsRepo.loadCached(context) },
+            loadBundled = { StatsRepo.loadBundled(context) },
+            refresh = { StatsRepo.refresh(context) },
+            autoSync = autoSync
+        )
+        loadChain(
+            current = { augmentData }, setValue = { augmentData = it },
+            loadCached = { AugmentRepo.loadCached(context) },
+            loadBundled = { AugmentRepo.loadBundled(context) },
+            refresh = { AugmentRepo.refresh(context) },
+            autoSync = autoSync
+        )
         loadFailed = data == null
     }
     // Keep the service's copies current, so the next fresh
