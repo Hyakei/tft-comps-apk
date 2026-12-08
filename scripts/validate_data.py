@@ -215,7 +215,9 @@ def main():
     if lbb is not None and bundled_lbb is not None and bundled_lbb != lbb:
         err("assets/lbb.json != lbb.json (bundled fallback drifted)")
     if lbb is not None:
-        for key in ("patch", "shopOdds", "augmentOdds", "playerDamage", "encounters"):
+        for key in ("patch", "shopOdds", "augmentOdds", "playerDamage", "encounters",
+                    "prismaticTraits", "collabOrbs", "eightBit", "trueDamage",
+                    "hyperpop", "twistedFate"):
             if key not in lbb:
                 err(f"lbb.json missing top-level key {key!r}")
         shop = lbb.get("shopOdds") if isinstance(lbb.get("shopOdds"), dict) else {}
@@ -244,6 +246,26 @@ def main():
             if not isinstance(e, dict) or not e.get("name") or not e.get("champion") or not e.get("pct"):
                 err(f"lbb encounter malformed: {e!r}")
                 break
+        prismatic = lbb.get("prismaticTraits") or []
+        if len(prismatic) < 5:
+            err(f"lbb prismaticTraits has only {len(prismatic)} rows (expected >= 5)")
+        for e in prismatic:
+            if isinstance(e, dict) and e.get("icon"):
+                need_file(f"augments/{e['icon']}", f"prismatic trait {e.get('trait')}")
+        collab = lbb.get("collabOrbs") or []
+        if len(collab) != 4 or any(len(s.get("entries") or []) < 3 for s in collab if isinstance(s, dict)):
+            err(f"lbb collabOrbs incomplete: {len(collab)} stages")
+        if len(lbb.get("eightBit") or []) != 8:
+            err(f"lbb eightBit: expected 8 thresholds, got {len(lbb.get('eightBit') or [])}")
+        td = lbb.get("trueDamage") or []
+        if len(td) < 12 or any(not t.get("entries") for t in td if isinstance(t, dict)):
+            err(f"lbb trueDamage incomplete: {len(td)} thresholds")
+        hyper = lbb.get("hyperpop") or {}
+        if len(hyper.get("milestones") or []) < 15:
+            err(f"lbb hyperpop milestones: {len(hyper.get('milestones') or [])}")
+        tf = lbb.get("twistedFate") or {}
+        if len(tf.get("normal") or []) < 5 or len(tf.get("special") or []) < 5:
+            err("lbb twistedFate incomplete: normal/special hands")
 
     if data is None or not data_keys_ok:
         return finish()

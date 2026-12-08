@@ -263,14 +263,14 @@ fun OddsTab(query: String) {
     }
 }
 
-private fun augmentTierColor(tier: String): Color = when (tier) {
+internal fun augmentTierColor(tier: String): Color = when (tier) {
     "Gold" -> Color(0xFFE3B341)
     "Prismatic" -> Color(0xFFB388FF)
     else -> Color(0xFFB9C4CE)
 }
 
 @Composable
-private fun OddsSectionTitle(text: String) {
+internal fun OddsSectionTitle(text: String) {
     Text(
         text, fontSize = 15.sp, fontWeight = FontWeight.Bold,
         color = LocalAccentGold.current,
@@ -279,7 +279,7 @@ private fun OddsSectionTitle(text: String) {
 }
 
 @Composable
-private fun OddsCard(content: @Composable () -> Unit) {
+internal fun OddsCard(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -288,7 +288,7 @@ private fun OddsCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun OddsHeaderCell(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Center) {
+internal fun OddsHeaderCell(text: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Center) {
     Text(
         text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -297,7 +297,7 @@ private fun OddsHeaderCell(text: String, modifier: Modifier = Modifier, align: T
 }
 
 @Composable
-private fun OddsDivider() {
+internal fun OddsDivider() {
     Box(
         Modifier.fillMaxWidth().height(1.dp)
             .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f))

@@ -38,6 +38,43 @@ data class EncounterOdds(
     val champion: String
 )
 
+/** One Prismatic Tour trait row: quest + effect, with the tour
+ *  augment's bundled icon file name ("" when unknown). */
+data class PrismaticTrait(
+    val trait: String,
+    val quest: String,
+    val effect: String,
+    val icon: String
+)
+
+/** Collab orb odds for one stage: entries are (percent, orb gold value)
+ *  pairs plus the stage's average orb value. */
+data class CollabOrbEntry(val pct: Int, val value: Int?)
+data class CollabOrbStage(
+    val stage: String,
+    val avg: Double,
+    val entries: List<CollabOrbEntry>
+)
+
+/** An 8-Bit high-score threshold and its rewards (text labels). */
+data class ScoredReward(val score: Int, val rewards: List<String>)
+
+/** Percent-rolled rewards, used by the True Damage bling tables. */
+data class PctRewards(val pct: Int, val rewards: List<String>)
+data class BlingTable(val bling: Int, val entries: List<PctRewards>)
+
+/** One Hyperpop hype milestone and its rewards. */
+data class HypeMilestone(val hype: Int, val rewards: List<String>)
+
+/** A Hyperpop reward pool: a label (e.g. "5-cost", "Emblem") and its
+ *  members; label-only pools (artifact/radiant notes) have none. */
+data class RewardPool(val label: String, val members: List<String>)
+
+/** One loot outcome of a Twisted Fate hand: a percent roll, or a
+ *  star-level label for the 1/2-of-a-Kind rows (pct null). */
+data class HandLoot(val pct: Int?, val label: String?, val rewards: List<String>)
+data class TfHand(val hand: String, val loots: List<HandLoot>)
+
 /** Little Buddy Bot reference tables (lbb.json): shop/augment odds,
  *  player damage and opening encounter odds for the current set. */
 class LbbData(
@@ -47,7 +84,15 @@ class LbbData(
     val shopLevels: List<ShopLevelOdds>,
     val augmentOdds: List<AugmentOddsRow>,
     val damageBase: List<DamageByStage>,
-    val encounters: List<EncounterOdds>
+    val encounters: List<EncounterOdds>,
+    val prismaticTraits: List<PrismaticTrait> = emptyList(),
+    val collabOrbs: List<CollabOrbStage> = emptyList(),
+    val eightBit: List<ScoredReward> = emptyList(),
+    val trueDamage: List<BlingTable> = emptyList(),
+    val hyperpopMilestones: List<HypeMilestone> = emptyList(),
+    val hyperpopPools: List<RewardPool> = emptyList(),
+    val tfNormal: List<TfHand> = emptyList(),
+    val tfSpecial: List<TfHand> = emptyList()
 )
 
 private fun JSONArray?.intListOrNulls(): List<Int?> =
@@ -56,6 +101,26 @@ private fun JSONArray?.intListOrNulls(): List<Int?> =
 
 private fun JSONArray?.strList(): List<String> =
     if (this == null) emptyList() else (0 until length()).map { optString(it) }
+
+private fun JSONArray?.pctRewardsList(): List<PctRewards> {
+    if (this == null) return emptyList()
+    return (0 until length()).map { i ->
+        val e = getJSONObject(i)
+        PctRewards(e.optInt("pct"), e.optJSONArray("rewards").strList())
+    }
+}
+
+private fun JSONArray?.handLoots(): List<HandLoot> {
+    if (this == null) return emptyList()
+    return (0 until length()).map { i ->
+        val e = getJSONObject(i)
+        HandLoot(
+            pct = if (e.isNull("pct")) null else e.optInt("pct"),
+            label = e.optString("label").ifEmpty { null },
+            rewards = e.optJSONArray("rewards").strList()
+        )
+    }
+}
 
 fun parseLbb(text: String): LbbData {
     val root = JSONObject(text)
@@ -116,6 +181,97 @@ fun parseLbb(text: String): LbbData {
             )
         }
     }
+    val prismatic = mutableListOf<PrismaticTrait>()
+    val pj = root.optJSONArray("prismaticTraits")
+    if (pj != null) {
+        for (i in 0 until pj.length()) {
+            val e = pj.getJSONObject(i)
+            prismatic.add(
+                PrismaticTrait(
+                    trait = e.optString("trait"),
+                    quest = e.optString("quest"),
+                    effect = e.optString("effect"),
+                    icon = e.optString("icon")
+                )
+            )
+        }
+    }
+    val collab = mutableListOf<CollabOrbStage>()
+    val co = root.optJSONArray("collabOrbs")
+    if (co != null) {
+        for (i in 0 until co.length()) {
+            val e = co.getJSONObject(i)
+            val entries = mutableListOf<CollabOrbEntry>()
+            val en = e.optJSONArray("entries")
+            if (en != null) {
+                for (j in 0 until en.length()) {
+                    val ee = en.getJSONObject(j)
+                    entries.add(
+                        CollabOrbEntry(
+                            pct = ee.optInt("pct"),
+                            value = if (ee.isNull("value")) null else ee.optInt("value")
+                        )
+                    )
+                }
+            }
+            collab.add(CollabOrbStage(e.optString("stage"), e.optDouble("avg"), entries))
+        }
+    }
+    val eightBit = mutableListOf<ScoredReward>()
+    val eb = root.optJSONArray("eightBit")
+    if (eb != null) {
+        for (i in 0 until eb.length()) {
+            val e = eb.getJSONObject(i)
+            eightBit.add(ScoredReward(e.optInt("score"), e.optJSONArray("rewards").strList()))
+        }
+    }
+    val trueDamage = mutableListOf<BlingTable>()
+    val td = root.optJSONArray("trueDamage")
+    if (td != null) {
+        for (i in 0 until td.length()) {
+            val e = td.getJSONObject(i)
+            trueDamage.add(BlingTable(e.optInt("bling"), e.optJSONArray("entries").pctRewardsList()))
+        }
+    }
+    val milestones = mutableListOf<HypeMilestone>()
+    val pools = mutableListOf<RewardPool>()
+    val hyper = root.optJSONObject("hyperpop")
+    val hj = hyper?.optJSONArray("milestones")
+    if (hj != null) {
+        for (i in 0 until hj.length()) {
+            val e = hj.getJSONObject(i)
+            milestones.add(HypeMilestone(e.optInt("hype"), e.optJSONArray("rewards").strList()))
+        }
+    }
+    val hp = hyper?.optJSONArray("pools")
+    if (hp != null) {
+        for (i in 0 until hp.length()) {
+            val e = hp.getJSONObject(i)
+            pools.add(RewardPool(e.optString("label"), e.optJSONArray("members").strList()))
+        }
+    }
+    fun parseHands(arr: JSONArray?): List<TfHand> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).map { i ->
+            val e = arr.getJSONObject(i)
+            TfHand(e.optString("hand"), e.optJSONArray("loots").handLoots())
+        }
+    }
+    val tfRoot = root.optJSONObject("twistedFate")
+    // Special hands store rewards directly instead of loots.
+    val tfSpecial = mutableListOf<TfHand>()
+    val sp = tfRoot?.optJSONArray("special")
+    if (sp != null) {
+        for (i in 0 until sp.length()) {
+            val e = sp.getJSONObject(i)
+            tfSpecial.add(
+                TfHand(
+                    e.optString("hand"),
+                    listOf(HandLoot(null, null, e.optJSONArray("rewards").strList()))
+                )
+            )
+        }
+    }
     return LbbData(
         patch = root.optString("patch", ""),
         source = root.optString("source", "Little Buddy Bot"),
@@ -123,7 +279,15 @@ fun parseLbb(text: String): LbbData {
         shopLevels = levels,
         augmentOdds = combos,
         damageBase = damage,
-        encounters = encounters
+        encounters = encounters,
+        prismaticTraits = prismatic,
+        collabOrbs = collab,
+        eightBit = eightBit,
+        trueDamage = trueDamage,
+        hyperpopMilestones = milestones,
+        hyperpopPools = pools,
+        tfNormal = parseHands(tfRoot?.optJSONArray("normal")),
+        tfSpecial = tfSpecial
     )
 }
 

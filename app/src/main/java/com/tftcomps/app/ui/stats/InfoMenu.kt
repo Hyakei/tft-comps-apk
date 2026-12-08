@@ -3,6 +3,7 @@ package com.tftcomps.app.ui.stats
 import com.tftcomps.app.ui.*
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun InfoScreen() {
     var query by remember { mutableStateOf("") }
+    // Sub-tab: 0 = system odds tables, 1 = trait tables.
+    var tab by remember { mutableStateOf(0) }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -58,7 +61,33 @@ fun InfoScreen() {
                     )
                 }
             }
-            Row(
+            // Sub-tabs: system odds vs trait/unit tables (mirrors the
+            // source site's own grouping). Encounter search only applies
+            // to the Odds tab.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                listOf("Odds", "Trait Tables").forEachIndexed { i, label ->
+                    val on = tab == i
+                    Box(
+                        Modifier.weight(1f)
+                            .padding(end = if (i == 0) 6.dp else 0.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (on) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            )
+                            .clickable { tab = i }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (on) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            if (tab == 0) Row(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -84,7 +113,7 @@ fun InfoScreen() {
                 )
             }
             Box(Modifier.weight(1f)) {
-                OddsTab(query.trim().lowercase())
+                if (tab == 0) OddsTab(query.trim().lowercase()) else TraitTablesTab()
             }
         }
     }
