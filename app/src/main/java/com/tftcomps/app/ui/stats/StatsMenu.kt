@@ -92,11 +92,12 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
             }
             // Tabs
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                listOf("Champions", "Items", "Traits", "Augments").forEachIndexed { i, label ->
+                val tabs = listOf("Champions", "Items", "Traits", "Augments", "Odds")
+                tabs.forEachIndexed { i, label ->
                     val on = tab == i
                     Box(
                         Modifier.weight(1f)
-                            .padding(end = if (i < 3) 6.dp else 0.dp)
+                            .padding(end = if (i < tabs.lastIndex) 6.dp else 0.dp)
                             .clip(CircleShape)
                             .background(
                                 if (on) MaterialTheme.colorScheme.primaryContainer
@@ -135,7 +136,8 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                                 0 -> "Search a champion…"
                                 1 -> "Search an item…"
                                 2 -> "Search a trait…"
-                                else -> "Search an augment…"
+                                3 -> "Search an augment…"
+                                else -> "Search an encounter…"
                             },
                             fontSize = 14.sp
                         )
@@ -154,7 +156,8 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                 0 -> ChampionsTab(stats, q, compact) { entry, unit -> drawer = entry to unit }
                 1 -> ItemsTab(stats, q, compact) { itemSheet = it }
                 2 -> TraitsTab(stats, q, compact)
-                else -> AugmentsTab(q, compact) { augmentSel = it }
+                3 -> AugmentsTab(q, compact) { augmentSel = it }
+                else -> OddsTab(q)
             }
         }
         val dr = drawer

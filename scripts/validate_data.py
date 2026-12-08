@@ -200,6 +200,51 @@ def main():
                                 f"tier {tier}: {api} has no detail entry")
                         need_file(f"augments/{api}.webp", f"augment {api}")
 
+    # 2d. lbb.json (Little Buddy Bot reference tables): parses, bundled
+    #     copy matches, and the four tables have their full shape.
+    try:
+        lbb = json.loads((ROOT / "lbb.json").read_text())
+    except Exception as ex:
+        err(f"lbb.json does not parse: {ex}")
+        lbb = None
+    try:
+        bundled_lbb = json.loads((ASSETS / "lbb.json").read_text())
+    except Exception as ex:
+        err(f"assets/lbb.json does not parse: {ex}")
+        bundled_lbb = None
+    if lbb is not None and bundled_lbb is not None and bundled_lbb != lbb:
+        err("assets/lbb.json != lbb.json (bundled fallback drifted)")
+    if lbb is not None:
+        for key in ("patch", "shopOdds", "augmentOdds", "playerDamage", "encounters"):
+            if key not in lbb:
+                err(f"lbb.json missing top-level key {key!r}")
+        shop = lbb.get("shopOdds") if isinstance(lbb.get("shopOdds"), dict) else {}
+        levels = shop.get("levels") or []
+        if [e.get("level") for e in levels if isinstance(e, dict)] != list(range(3, 11)):
+            err(f"lbb shopOdds levels incomplete: {[e.get('level') for e in levels if isinstance(e, dict)]}")
+        for e in levels:
+            if isinstance(e, dict) and len(e.get("odds") or []) != 5:
+                err(f"lbb shop level {e.get('level')}: odds must have 5 entries")
+        if len(shop.get("bags") or []) != 5:
+            err(f"lbb shopOdds bags: expected 5, got {len(shop.get('bags') or [])}")
+        combos = lbb.get("augmentOdds") or []
+        if len(combos) < 12:
+            err(f"lbb augmentOdds has only {len(combos)} combos (expected >= 12)")
+        for e in combos:
+            if not isinstance(e, dict) or len(e.get("tiers") or []) != 3 or len(e.get("slotOdds") or []) != 3:
+                err(f"lbb augmentOdds row malformed: {e!r}")
+                break
+        base = (lbb.get("playerDamage") or {}).get("base") or []
+        if len(base) != 8:
+            err(f"lbb playerDamage base: expected 8 stages, got {len(base)}")
+        encounters = lbb.get("encounters") or []
+        if len(encounters) < 20:
+            err(f"lbb encounters has only {len(encounters)} entries (expected >= 20)")
+        for e in encounters:
+            if not isinstance(e, dict) or not e.get("name") or not e.get("champion") or not e.get("pct"):
+                err(f"lbb encounter malformed: {e!r}")
+                break
+
     if data is None or not data_keys_ok:
         return finish()
     tiers, guides, subs = data["tiers"], data["guides"], data["subs"]
