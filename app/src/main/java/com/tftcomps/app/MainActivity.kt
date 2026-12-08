@@ -35,12 +35,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
@@ -136,7 +140,9 @@ class MainActivity : ComponentActivity() {
                 var selected by remember { mutableStateOf<Triple<String, String, String>?>(null) }
                 var crashText by remember { mutableStateOf<String?>(null) }
                 var showSettings by remember { mutableStateOf(false) }
-                var showStats by remember { mutableStateOf(false) }
+                // Bottom-navigation destination: 0 Comps, 1 Stats, 2 Info.
+                // Settings stays header-launched, unchanged.
+                var dest by remember { mutableStateOf(0) }
                 var syncing by remember { mutableStateOf(false) }
                 var syncStatus by remember { mutableStateOf<String?>(null) }
                 var compactOn by remember { mutableStateOf(Prefs.compactMode(this@MainActivity)) }
@@ -310,6 +316,8 @@ class MainActivity : ComponentActivity() {
 
                 val d = data
                 val sel = selected
+                Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
                 when {
                     d == null -> Box(
                         Modifier.fillMaxSize()
@@ -359,9 +367,13 @@ class MainActivity : ComponentActivity() {
                             augmentData = augmentData
                         )
                     }
-                    showStats && stats != null -> {
-                        BackHandler { showStats = false }
-                        StatsScreen(stats!!) { showStats = false }
+                    dest == 1 && stats != null -> {
+                        BackHandler { dest = 0 }
+                        StatsScreen(stats!!)
+                    }
+                    dest == 2 -> {
+                        BackHandler { dest = 0 }
+                        InfoScreen()
                     }
                     showSettings -> {
                         BackHandler { showSettings = false }
@@ -545,28 +557,9 @@ class MainActivity : ComponentActivity() {
                                         maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                // Labeled action pills: Stats is secondary,
-                                // Float (the signature feature) is primary.
-                                Box(
-                                    Modifier.clip(RoundedCornerShape(50.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .clickable { if (stats != null) showStats = true }
-                                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            AppIcons.BarChart, "Stats",
-                                            Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            "Stats", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.size(8.dp))
+                                // Float (the signature feature) stays a header
+                                // action pill; Stats/Info moved to the bottom bar,
+                                // Settings stays on the gear below, unchanged.
                                 Box(
                                     Modifier.clip(RoundedCornerShape(50.dp))
                                         .background(MaterialTheme.colorScheme.primaryContainer)
@@ -601,6 +594,34 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
+                }
+                // Bottom destinations on top-level screens only: hidden
+                // while a guide is open or Settings (gear-launched,
+                // unchanged) is showing.
+                if (d != null && sel == null && !showSettings) {
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = dest == 0,
+                            onClick = { dest = 0 },
+                            icon = { Icon(Icons.Filled.Home, "Comps") },
+                            label = { Text("Comps") }
+                        )
+                        NavigationBarItem(
+                            selected = dest == 1,
+                            onClick = { if (stats != null) dest = 1 },
+                            enabled = stats != null,
+                            icon = { Icon(AppIcons.BarChart, "Stats") },
+                            label = { Text("Stats") }
+                        )
+                        NavigationBarItem(
+                            selected = dest == 2,
+                            onClick = { dest = 2 },
+                            icon = { Icon(Icons.Filled.Info, "Info") },
+                            label = { Text("Info") }
+                        )
+                    }
+                }
+                }
                 }
             }
         }

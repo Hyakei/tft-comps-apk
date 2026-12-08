@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.sp
  */
 
 @Composable
-fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
+fun StatsScreen(stats: StatsData) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var tab by remember { mutableStateOf(0) }
     val compact = remember { Prefs.compactMode(ctx) }
@@ -66,18 +66,6 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { onBack() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        AppIcons.Back, "Back", Modifier.size(19.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
                 Column {
                     Text(
                         "Stats", fontSize = 19.sp, fontWeight = FontWeight.Medium,
@@ -92,7 +80,7 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
             }
             // Tabs
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                val tabs = listOf("Champions", "Items", "Traits", "Augments", "Odds")
+                val tabs = listOf("Champions", "Items", "Traits", "Augments")
                 tabs.forEachIndexed { i, label ->
                     val on = tab == i
                     Box(
@@ -136,8 +124,7 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                                 0 -> "Search a champion…"
                                 1 -> "Search an item…"
                                 2 -> "Search a trait…"
-                                3 -> "Search an augment…"
-                                else -> "Search an encounter…"
+                                else -> "Search an augment…"
                             },
                             fontSize = 14.sp
                         )
@@ -156,8 +143,7 @@ fun StatsScreen(stats: StatsData, onBack: () -> Unit) {
                 0 -> ChampionsTab(stats, q, compact) { entry, unit -> drawer = entry to unit }
                 1 -> ItemsTab(stats, q, compact) { itemSheet = it }
                 2 -> TraitsTab(stats, q, compact)
-                3 -> AugmentsTab(q, compact) { augmentSel = it }
-                else -> OddsTab(q)
+                else -> AugmentsTab(q, compact) { augmentSel = it }
             }
         }
         val dr = drawer
