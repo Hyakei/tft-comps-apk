@@ -185,6 +185,10 @@ class OverlayService : Service() {
     // because the MiniBar window's composition reads them too.
     private var loadedData by mutableStateOf<CompData?>(null)
     private var loadedStats by mutableStateOf<StatsData?>(null)
+    // Augment payloads ride along with comp/stats: without this the
+    // seeded-reopen path skipped their load and the guide's Augments
+    // section vanished after every dock/reopen.
+    private var loadedAugments by mutableStateOf<AugmentTierData?>(null)
 
     // Favorites mirror for the MiniBar: its composition reads this
     // snapshot state so toggling the star recomposes it in place.
@@ -1054,7 +1058,10 @@ class OverlayService : Service() {
                     },
                     initialData = loadedData,
                     initialStats = loadedStats,
-                    onDataLoaded = { d, s -> loadedData = d; loadedStats = s },
+                    initialAugments = loadedAugments,
+                    onDataLoaded = { d, s, a ->
+                        loadedData = d; loadedStats = s; loadedAugments = a
+                    },
                     onOpenExternal = { slug ->
                         val i = Intent(
                             Intent.ACTION_VIEW,
@@ -1158,9 +1165,13 @@ class OverlayService : Service() {
         // FLAG_NOT_TOUCH_MODAL is essential: without it the overlay is
         // touch-modal and swallows every touch outside its bounds, so
         // the game underneath can't be played while the float is open.
+        // FLAG_NOT_FOCUSABLE (like the tab/MiniBar already set) keeps
+        // the panel from ever stealing window focus from the game;
+        // touches on the panel itself still work.
         val pp = WindowManager.LayoutParams(
             w, hh, overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         )
         panelParams = pp

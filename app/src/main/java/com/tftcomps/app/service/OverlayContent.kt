@@ -69,11 +69,12 @@ internal fun OverlayContent(
     // flash on reopen), and every load/refresh is reported back.
     initialData: CompData? = null,
     initialStats: StatsData? = null,
-    onDataLoaded: (CompData?, StatsData?) -> Unit = { _, _ -> }
+    initialAugments: AugmentTierData? = null,
+    onDataLoaded: (CompData?, StatsData?, AugmentTierData?) -> Unit = { _, _, _ -> }
 ) {
     var data by remember { mutableStateOf(initialData) }
     var stats by remember { mutableStateOf(initialStats) }
-    var augmentData by remember { mutableStateOf<AugmentTierData?>(null) }
+    var augmentData by remember { mutableStateOf(initialAugments) }
     var loadFailed by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(Prefs.favorites(context)) }
     var recents by remember { mutableStateOf(Prefs.recents(context)) }
@@ -118,13 +119,14 @@ internal fun OverlayContent(
     // Keep the service's copies current, so the next fresh
     // composition (the next reopen from the edge tab) starts with
     // this data already in hand and never flashes the loading state.
-    LaunchedEffect(data, stats) { onDataLoaded(data, stats) }
+    LaunchedEffect(data, stats, augmentData) { onDataLoaded(data, stats, augmentData) }
     // Hoisted above the mode branches: selecting a comp unmounts the
     // list (mini bar / guide branch), which used to reset its scroll
     // to the top when coming back to the full tier list.
     // Sanitize the restored scroll position against the data the
-    // list will first render. The item layout mirrors CompList: one
-    // header item per non-empty tier, then its comp items, then a
+    // list will first render. The item layout mirrors CompList:
+    // pinned Favorites/Recent header+rows first (when shown), then
+    // one header item per non-empty tier with its comp items, then a
     // trailing spacer item. Two failure modes otherwise: an index
     // past the end of a since-shrunk list, and — the visible one —
     // an offset saved against a tall comp card landing on a ~42dp
@@ -135,9 +137,23 @@ internal fun OverlayContent(
     val safeListOffset: Int
     val seedData = initialData
     if (seedData != null) {
-        var idx = 0
+        // Mirror CompList's pinned sections: favorites (when shown)
+        // then recents (minus favorited slugs) occupy header+row items
+        // before the tier sections, shifting every saved index.
+        val favSlugs = Prefs.favorites(context)
+        val pinnedFavSlugs = if (Prefs.showFavorites(context)) {
+            seedData.tiers.flatMap { (_, comps) -> comps.map { it.second } }
+                .filter { it in favSlugs }.toSet()
+        } else emptySet()
+        val tierSlugs = seedData.tiers.flatMap { (_, comps) -> comps.map { it.second } }.toSet()
+        val pinnedRecentCount = if (Prefs.showRecents(context)) {
+            Prefs.recents(context).count { it in tierSlugs && it !in pinnedFavSlugs }
+        } else 0
+        var idx = (if (pinnedFavSlugs.isNotEmpty()) 1 + pinnedFavSlugs.size else 0) +
+            (if (pinnedRecentCount > 0) 1 + pinnedRecentCount else 0)
         var lastIndex = 0
-        var indexIsHeader = false
+        var indexIsHeader = pinnedFavSlugs.isNotEmpty() && initialListIndex == 0 ||
+            pinnedRecentCount > 0 && initialListIndex == idx - pinnedRecentCount - 1
         for ((_, comps) in seedData.tiers) {
             if (comps.isEmpty()) continue
             if (initialListIndex == idx) indexIsHeader = true

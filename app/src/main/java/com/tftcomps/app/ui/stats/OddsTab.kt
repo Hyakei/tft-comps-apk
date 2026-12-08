@@ -17,6 +17,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +52,10 @@ fun OddsTab(query: String) {
     val ctx = LocalContext.current
     var data by remember { mutableStateOf<LbbData?>(null) }
 
-    LaunchedEffect(Unit) {
+    var loadFailed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val reload: suspend () -> Unit = {
+        loadFailed = false
         val cached = withContext(Dispatchers.IO) { LbbRepo.loadCached(ctx) }
         if (data == null) data = cached
         if (data == null) {
@@ -59,12 +66,34 @@ fun OddsTab(query: String) {
             val r = withContext(Dispatchers.IO) { LbbRepo.refresh(ctx) }
             if (r is RefreshResult.Updated) data = r.data
         }
+        if (data == null) loadFailed = true
     }
+    LaunchedEffect(Unit) { reload() }
 
     val d = data
     if (d == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        if (loadFailed) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "Couldn't load reference data", fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Check your connection, then try again.", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = { scope.launch { reload() } }) {
+                        Text("Try again", fontSize = 12.sp)
+                    }
+                }
+            }
+        } else {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
         }
         return
     }
