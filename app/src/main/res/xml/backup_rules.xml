@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 and below: keep settings/favorites (shared prefs) but never
+  back up the re-fetchable JSON caches, the downloaded update APK, or the
+  crash log. Those are either large, stale, or device-specific.
+-->
+<full-backup-content>
+    <exclude domain="file" path="." />
+    <exclude domain="external" path="." />
+    <exclude domain="cache" path="." />
+</full-backup-content>

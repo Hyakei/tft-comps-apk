@@ -301,7 +301,22 @@ object IconCache {
         cache.get(path)?.let { return it }
         if (missing.contains(path)) return null
         val bmp = try {
-            ctx.assets.open(path).use { BitmapFactory.decodeStream(it) }
+            // Downsample oversized sources to at most ~512px: icons are
+            // displayed at <=60dp, full-size decodes just burn the LRU.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
+            val opts = BitmapFactory.Options().apply {
+                var sample = 1
+                var w = bounds.outWidth
+                var h = bounds.outHeight
+                while (w > 512 || h > 512) {
+                    sample *= 2
+                    w /= 2
+                    h /= 2
+                }
+                inSampleSize = sample
+            }
+            ctx.assets.open(path).use { BitmapFactory.decodeStream(it, null, opts) }
         } catch (e: Exception) {
             null
         }

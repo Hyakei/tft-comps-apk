@@ -9,6 +9,7 @@ import com.tftcomps.app.util.*
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -72,11 +73,35 @@ class MainActivity : ComponentActivity() {
     /** Update waiting on the user granting "install unknown apps". */
     private var pendingUpdate: UpdateInfo? = null
 
+    private fun persistPendingUpdate(info: UpdateInfo) {
+        Prefs.setString(this, Prefs.PENDING_UPDATE_VERSION, info.version)
+        Prefs.setString(this, Prefs.PENDING_UPDATE_URL, info.apkUrl)
+        Prefs.setString(this, Prefs.PENDING_UPDATE_DIGEST, info.digest ?: "")
+    }
+
+    private fun clearPendingUpdate() {
+        Prefs.setString(this, Prefs.PENDING_UPDATE_VERSION, "")
+        Prefs.setString(this, Prefs.PENDING_UPDATE_URL, "")
+        Prefs.setString(this, Prefs.PENDING_UPDATE_DIGEST, "")
+    }
+
+    private fun restorePendingUpdate(): UpdateInfo? {
+        val version = Prefs.getString(this, Prefs.PENDING_UPDATE_VERSION)
+        val url = Prefs.getString(this, Prefs.PENDING_UPDATE_URL)
+        if (version.isBlank() || url.isBlank()) return null
+        val digest = Prefs.getString(this, Prefs.PENDING_UPDATE_DIGEST).ifBlank { null }
+        return UpdateInfo(version, "", url, digest)
+    }
+
     override fun onResume() {
         super.onResume()
+        // Survive process death on the "install unknown apps" screen:
+        // the pending update was persisted when the user accepted it.
+        if (pendingUpdate == null) pendingUpdate = restorePendingUpdate()
         val pending = pendingUpdate
         if (pending != null && GitHubUpdater.canInstall(this)) {
             pendingUpdate = null
+            clearPendingUpdate()
             downloadAndInstall(pending)
         }
         // "Hide overlay while app is open": tuck the floating tab away
@@ -101,7 +126,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Opens a URL in whatever app can handle it, ignoring the case
+     *  where the device has no browser installed. */
+    private fun openExternal(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            // No activity to handle it; nothing sensible to show.
+        }
+    }
+
     private fun downloadAndInstall(info: UpdateInfo) {
+        clearPendingUpdate()
         Toast.makeText(this, "Downloading update…", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             val file = withContext(Dispatchers.IO) {
@@ -278,6 +314,7 @@ class MainActivity : ComponentActivity() {
                                     downloadAndInstall(upd)
                                 } else {
                                     pendingUpdate = upd
+                                    persistPendingUpdate(upd)
                                     Toast.makeText(
                                         this@MainActivity,
                                         "Allow 'Install unknown apps' for TFT Comps, then come back",
@@ -567,11 +604,8 @@ class MainActivity : ComponentActivity() {
                         showFavorites = showFavorites,
                         showRecents = showRecents,
                         onOpenExternal = { slug ->
-                            startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://tftacademy.com/tierlist/comps/$slug")
-                                )
+                            openExternal(
+                                "https://tftacademy.com/tierlist/comps/" + Uri.encode(slug)
                             )
                         },
                         overlay = false,

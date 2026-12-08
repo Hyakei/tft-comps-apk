@@ -5,6 +5,7 @@ import com.tftcomps.app.ui.AppIcons
 import com.tftcomps.app.util.CrashLog
 
 import android.content.Context
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -75,6 +76,17 @@ object Prefs {
         sp(ctx).edit().putBoolean(key, value).apply()
     }
 
+    fun setString(ctx: Context, key: String, value: String) {
+        sp(ctx).edit().putString(key, value).apply()
+    }
+
+    fun getString(ctx: Context, key: String, def: String = ""): String =
+        try {
+            sp(ctx).getString(key, def) ?: def
+        } catch (e: ClassCastException) {
+            def
+        }
+
     fun autoFloat(ctx: Context) = get(ctx, AUTO_FLOAT, false)
     fun monet(ctx: Context) = get(ctx, MONET, true)
     fun boardNames(ctx: Context) = get(ctx, BOARD_NAMES, false)
@@ -94,18 +106,25 @@ object Prefs {
         sp(ctx).edit().putFloat(OVERLAY_OPACITY, value.coerceIn(0.7f, 1.0f)).apply()
     }
 
+    const val PENDING_UPDATE_VERSION = "pending_update_version"
+    const val PENDING_UPDATE_URL = "pending_update_url"
+    const val PENDING_UPDATE_DIGEST = "pending_update_digest"
+
     const val FAVORITES = "favorites"
     const val RECENT_COMPS = "recent_comps"
 
     /** Favorite comp slugs (unordered; display order follows the tier list). */
+    private val SLUG_RE = Regex("[A-Za-z0-9_-]+")
+
     fun favorites(ctx: Context): Set<String> = try {
         sp(ctx).getString(FAVORITES, null)
-            ?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+            ?.split(',')?.filter { SLUG_RE.matches(it) }?.toSet() ?: emptySet()
     } catch (e: ClassCastException) {
         emptySet()
     }
 
     fun toggleFavorite(ctx: Context, slug: String): Set<String> {
+        if (!SLUG_RE.matches(slug)) return favorites(ctx)
         val cur = favorites(ctx).toMutableSet()
         if (!cur.add(slug)) cur.remove(slug)
         sp(ctx).edit().putString(FAVORITES, cur.joinToString(",")).apply()
@@ -115,12 +134,13 @@ object Prefs {
     /** Recently opened comp slugs, most recent first, capped at 3. */
     fun recents(ctx: Context): List<String> = try {
         sp(ctx).getString(RECENT_COMPS, null)
-            ?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
+            ?.split(',')?.filter { SLUG_RE.matches(it) } ?: emptyList()
     } catch (e: ClassCastException) {
         emptyList()
     }
 
     fun recordRecent(ctx: Context, slug: String): List<String> {
+        if (!SLUG_RE.matches(slug)) return recents(ctx)
         val next = (listOf(slug) + recents(ctx).filter { it != slug }).take(3)
         sp(ctx).edit().putString(RECENT_COMPS, next.joinToString(",")).apply()
         return next
@@ -285,7 +305,11 @@ private fun AboutLink(icon: ImageVector, label: String, note: String?, url: Stri
     val ctx = LocalContext.current
     Row(
         Modifier.fillMaxWidth().clickable {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            try {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (e: ActivityNotFoundException) {
+                // No app can handle this link; ignore.
+            }
         }.padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

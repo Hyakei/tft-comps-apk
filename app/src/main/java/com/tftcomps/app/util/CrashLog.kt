@@ -21,17 +21,21 @@ object CrashLog {
     private var installed = false
 
     fun install(ctx: Context) {
-        if (installed) return
-        installed = true
-        val appCtx = ctx.applicationContext
-        val prev = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            try {
-                write(appCtx, thread, error)
-            } catch (e: Exception) {
-                // Never let reporting crash the crash path.
+        // Synchronized: MainActivity and OverlayService both install
+        // on cold start; a race would chain our own handler as prev.
+        synchronized(this) {
+            if (installed) return
+            installed = true
+            val appCtx = ctx.applicationContext
+            val prev = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                try {
+                    write(appCtx, thread, error)
+                } catch (e: Exception) {
+                    // Never let reporting crash the crash path.
+                }
+                prev?.uncaughtException(thread, error)
             }
-            prev?.uncaughtException(thread, error)
         }
     }
 
@@ -81,7 +85,13 @@ object CrashLog {
             append("Thread: ${thread.name}\n\n")
             append(sw.toString())
         }
-        file(ctx).writeText(text)
+        val dest = file(ctx)
+        val tmp = File(dest.parentFile, dest.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(dest)) {
+            dest.writeText(text)
+            tmp.delete()
+        }
     }
 
     /** The saved crash report, if the app crashed on a previous run. */

@@ -14,6 +14,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Outline
@@ -1106,12 +1107,18 @@ class OverlayService : Service() {
                         loadedData = d; loadedStats = s; loadedAugments = a
                     },
                     onOpenExternal = { slug ->
-                        val i = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://tftacademy.com/tierlist/comps/$slug")
-                        )
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        startActivity(i)
+                        try {
+                            val i = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse(
+                                    "https://tftacademy.com/tierlist/comps/" + Uri.encode(slug)
+                                )
+                            )
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(i)
+                        } catch (e: ActivityNotFoundException) {
+                            // No browser installed: nothing sensible to show.
+                        }
                     }
                 )
             }

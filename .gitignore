@@ -10,3 +10,6 @@ captures/
 .cxx/
 *.p12
 *.jks
+*.keystore
+*.pkcs12
+key.properties

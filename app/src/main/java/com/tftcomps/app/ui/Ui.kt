@@ -236,7 +236,6 @@ fun HexUnit(
     iconPath: String,
     cost: Int,
     size: Dp,
-    unlockBadge: Boolean = false,
     modifier: Modifier = Modifier,
     shape: Shape = HexShape,
     inner: Float = 0.86f
@@ -247,15 +246,6 @@ fun HexUnit(
             contentAlignment = Alignment.Center
         ) {
             AssetImage(iconPath, Modifier.fillMaxSize(inner).clip(shape))
-        }
-        if (unlockBadge) {
-            Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp)
-                    .size(17.dp).clip(CircleShape).background(Gold),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.Lock, null, Modifier.size(10.dp), tint = Color(0xFF0D0F16))
-            }
         }
     }
 }
@@ -527,7 +517,7 @@ fun CompList(
                 )
                 if (query.isNotEmpty()) {
                     Box(
-                        Modifier.size(32.dp).clip(CircleShape)
+                        Modifier.size(48.dp).clip(CircleShape)
                             .clickable { onQuery("") },
                         contentAlignment = Alignment.Center
                     ) {
@@ -739,7 +729,7 @@ private fun CompRow(
                     }
                     Spacer(Modifier.width(2.dp))
                     Box(
-                        Modifier.size(32.dp).clip(CircleShape)
+                        Modifier.size(48.dp).clip(CircleShape)
                             .clickable { onToggleFavorite() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -862,7 +852,7 @@ private fun PlainRow(
     ) {
         Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Box(
-            Modifier.size(32.dp).clip(CircleShape)
+            Modifier.size(48.dp).clip(CircleShape)
                 .clickable { onToggleFavorite() },
             contentAlignment = Alignment.Center
         ) {

@@ -60,8 +60,8 @@ internal fun TraitsTab(stats: StatsData, q: String, compact: Boolean = false) {
                 TraitRow(
                     api = levels.first().api,
                     label = levels.first().name,
-                    avg = levels.sumOf { it.avg * it.games } / games,
-                    win = levels.sumOf { it.win * it.games } / games,
+                    avg = levels.sumOf { it.avg * it.games } / games.coerceAtLeast(1),
+                    win = levels.sumOf { it.win * it.games } / games.coerceAtLeast(1),
                     pick = levels.sumOf { it.pick },
                     games = games
                 )

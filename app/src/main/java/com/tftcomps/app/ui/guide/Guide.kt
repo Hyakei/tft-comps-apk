@@ -68,7 +68,6 @@ fun GuideScreen(
     onToggleFavorite: () -> Unit = {},
     onOpenComp: (String, String, String) -> Unit,
     onCopy: (String) -> Unit,
-    topBar: (@Composable () -> Unit)? = null,
     stats: StatsData? = null,
     augmentData: AugmentTierData? = null,
     onBack: (() -> Unit)? = null,
@@ -111,14 +110,14 @@ fun GuideScreen(
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         if (overlayControls) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onBack != null) {
-                    // 38dp hit area, 32dp visual circle aligned to
-                    // the start edge so it sits flush, not inset.
+                    // 48dp hit area (minimum touch target), 32dp visual
+                    // circle aligned to the start edge so it sits flush.
                     Box(
-                        Modifier.size(38.dp).clickable { onBack() },
+                        Modifier.size(48.dp).clickable { onBack() },
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Box(
@@ -133,7 +132,7 @@ fun GuideScreen(
                 Spacer(Modifier.weight(1f))
                 if (onDock != null) {
                     Box(
-                        Modifier.size(38.dp).clickable { onDock() },
+                        Modifier.size(48.dp).clickable { onDock() },
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Box(
@@ -150,7 +149,7 @@ fun GuideScreen(
                 }
                 if (onStop != null) {
                     Box(
-                        Modifier.size(38.dp).clickable { onStop() },
+                        Modifier.size(48.dp).clickable { onStop() },
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Box(
@@ -167,7 +166,6 @@ fun GuideScreen(
         Column(
             Modifier.weight(1f).verticalScroll(scrollState).padding(18.dp)
         ) {
-        if (topBar != null) topBar()
         if (guide == null) {
             Text("Guide not available offline.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
@@ -198,7 +196,7 @@ fun GuideScreen(
                 }
             }
             Box(
-                Modifier.size(38.dp).clip(CircleShape)
+                Modifier.size(48.dp).clip(CircleShape)
                     .clickable { onToggleFavorite() },
                 contentAlignment = Alignment.Center
             ) {
@@ -329,14 +327,20 @@ fun GuideScreen(
                     guide.augs.forEach { api ->
                         val info = augData.augments[api]
                         if (info != null) {
-                            AssetImage(
-                                augmentPath(api),
-                                Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                            Box(
+                                Modifier.size(48.dp)
+                                    .semantics { contentDescription = info.name }
                                     .clickable {
                                         val tier = augmentTierOf(augData, api, info.rarity)
                                         augmentSel = AugmentSelection(info, tier ?: "?", info.rarity)
-                                    }
-                            )
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AssetImage(
+                                    augmentPath(api),
+                                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                                )
+                            }
                         }
                     }
                 }

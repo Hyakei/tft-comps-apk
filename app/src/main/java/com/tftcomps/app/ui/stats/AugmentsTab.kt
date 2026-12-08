@@ -252,8 +252,6 @@ internal fun augmentTierOf(data: AugmentTierData, api: String, rarity: Int): Str
 fun AugmentTile(
     info: AugmentInfo,
     modifier: Modifier = Modifier,
-    tier: String? = null,
-    rarity: Int? = null,
     onClick: () -> Unit
 ) {
     Column(
@@ -272,20 +270,6 @@ fun AugmentTile(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.height(28.dp)
         )
-        if (tier != null && rarity != null) {
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TierBadge(tier, 20.dp)
-                Spacer(Modifier.width(5.dp))
-                // Rarity is conveyed by the dot (and the icon art's own
-                // color); the word itself is redundant — and on narrow
-                // guide tiles it wrapped mid-word ("Prism/atic").
-                Box(
-                    Modifier.size(7.dp).clip(CircleShape)
-                        .background(rarityColor(rarity))
-                )
-            }
-        }
     }
 }
 
