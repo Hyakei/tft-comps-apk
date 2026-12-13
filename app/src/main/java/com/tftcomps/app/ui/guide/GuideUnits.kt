@@ -18,12 +18,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -78,7 +82,9 @@ fun MiniBar(
     slug: String,
     favorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
-    onExpand: () -> Unit,
+    expanded: Boolean = false,
+    onToggleExpand: () -> Unit = {},
+    onOpenComp: (Triple<String, String, String>) -> Unit = {},
     onCopy: (String) -> Unit,
     onList: () -> Unit,
     onDock: () -> Unit,
@@ -109,7 +115,7 @@ fun MiniBar(
                     name, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     softWrap = false,
-                    modifier = Modifier.weight(1f).clickable { onExpand() }
+                    modifier = Modifier.weight(1f).clickable { onToggleExpand() }
                 )
             }
             // Breathing room so an ellipsized name never touches
@@ -128,8 +134,12 @@ fun MiniBar(
                         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                     )
                 }
-                MiniButton(onClick = onExpand) {
-                    Icon(AppIcons.Expand, "Expand guide", Modifier.size(15.dp))
+                MiniButton(onClick = onToggleExpand) {
+                    Icon(
+                        if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown,
+                        if (expanded) "Collapse panel" else "Expand panel",
+                        Modifier.size(17.dp)
+                    )
                 }
                 val tc = guide?.teamcode
                 if (tc != null) {
@@ -174,6 +184,95 @@ fun MiniBar(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+        if (expanded && guide != null) {
+            // Compact guide panel, merged into the MiniBar window
+            // (user decision 2026-12-13): Team Code, Needs unlock
+            // and Sub Comps only — the full guide stays in the app.
+            // The window height is fixed when expanded; this column
+            // scrolls inside it.
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+            )
+            Column(
+                Modifier.fillMaxWidth().weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 8.dp)
+            ) {
+                if (guide.teamcode != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Team Code", fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalAccentGold.current,
+                            modifier = Modifier.weight(1f)
+                        )
+                        PillButton(onClick = { onCopy(guide.teamcode) }) {
+                            Icon(AppIcons.Copy, null, Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (guide.unlock.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(11.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Lock, null, Modifier.size(13.dp), tint = Gold)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Needs unlock", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                        guide.unlock.forEach { u ->
+                            Row(
+                                Modifier.padding(top = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                HexUnit(unitPath(u.icon), u.cost, 22.dp)
+                                Spacer(Modifier.width(9.dp))
+                                Column {
+                                    Text(u.name, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        u.cond, fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        lineHeight = 14.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                val fam = data.familyOf(name, tier, slug)
+                if (fam != null && fam.size > 1) {
+                    SectionTitle("Sub Comps")
+                    fam.filter { it.third != slug }.forEach { (n, t, s2) ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { onOpenComp(Triple(n, t, s2)) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TierBadge(t, 22.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                n, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                "›", fontSize = 17.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
