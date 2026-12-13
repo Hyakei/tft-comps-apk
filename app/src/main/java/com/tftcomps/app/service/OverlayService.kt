@@ -53,6 +53,7 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -151,6 +152,13 @@ class OverlayService : Service() {
     private var miniParams: WindowManager.LayoutParams? = null
     private var miniComposeView: ComposeView? = null
     private var miniShown = false
+
+    /** MiniBar expand state: the compact guide panel merged into
+     *  the bar (user decision 2026-12-13). Remembered across dock /
+     *  reopen and service restarts via the "overlay" prefs
+     *  (mini_expanded); the expanded window height is FIXED and
+     *  the panel scrolls inside it. */
+    private var miniExpanded by mutableStateOf(false)
 
     /** Which window the edge tab reopens: the one that was up when
      *  the float was docked. */
@@ -721,6 +729,49 @@ class OverlayService : Service() {
         miniComposeView = null
     }
 
+    /** MiniBar window height for the current expand state. The
+     *  expanded height is fixed at 420dp (capped at 85% of the
+     *  screen so landscape never swallows the game); the guide
+     *  panel scrolls inside it. */
+    private fun miniHeight(): Int {
+        if (!miniExpanded) return dp(100)
+        val dm: DisplayMetrics = resources.displayMetrics
+        return min(dp(420), (dm.heightPixels * 0.85f).toInt())
+    }
+
+    /** Flips the MiniBar expand state, persists it, and resizes
+     *  the window. The resize uses the same alpha-deferral as
+     *  applyMode: content hidden while the window changes size,
+     *  shown again once laid out at the new bounds (100ms
+     *  fallback), so the stale surface never ghosts. */
+    private fun toggleMiniExpanded() {
+        miniExpanded = !miniExpanded
+        getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("mini_expanded", miniExpanded).apply()
+        val mp = miniParams ?: return
+        val root = miniRoot ?: return
+        mp.height = miniHeight()
+        val (x, y) = clampedMiniPos(mp.x, mp.y)
+        mp.x = x
+        mp.y = y
+        if (!miniShown) return
+        miniComposeView?.alpha = 0f
+        safeUpdateViewLayout(root, mp)
+        val show = Runnable { miniComposeView?.alpha = 1f }
+        root.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                v: View, l: Int, t: Int, r: Int, b: Int,
+                ol: Int, ot: Int, orr: Int, ob: Int
+            ) {
+                if (b - t == mp.height) {
+                    v.removeOnLayoutChangeListener(this)
+                    show.run()
+                }
+            }
+        })
+        root.postDelayed(show, 100)
+    }
+
     /** Shows the MiniBar in its own window, hiding the panel.
      *  The bar renders from the service's loaded data and selected
      *  comp; without them there is nothing to show (unreachable in
@@ -734,6 +785,10 @@ class OverlayService : Service() {
         lastWindow = "mini"
         hidePanelWindow()
         favoritesState = Prefs.favorites(this)
+        // Remember the last expand state (user decision 2026-12-13).
+        miniExpanded = getSharedPreferences(
+            "overlay", android.content.Context.MODE_PRIVATE
+        ).getBoolean("mini_expanded", false)
         if (miniRoot == null) {
             buildMini()
         }
@@ -758,6 +813,7 @@ class OverlayService : Service() {
         val dm: DisplayMetrics = resources.displayMetrics
         val land = dm.widthPixels > dm.heightPixels
         mp.width = (dm.widthPixels * (if (land) 0.52 else 0.88)).toInt()
+        mp.height = miniHeight()
         val sp = getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
         val (x, y) = clampedMiniPos(
             sp.getInt("mini_x", dp(10)),
@@ -827,7 +883,7 @@ class OverlayService : Service() {
         // must never steal window focus from the game underneath.
         // NOT_TOUCH_MODAL keeps touches outside the bar playable.
         val mp = WindowManager.LayoutParams(
-            w, dp(100), overlayType(),
+            w, miniHeight(), overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
@@ -865,7 +921,14 @@ class OverlayService : Service() {
                         onToggleFavorite = {
                             favoritesState = Prefs.toggleFavorite(this@OverlayService, cur.third)
                         },
-                        onExpand = { expandGuide() },
+                        expanded = miniExpanded,
+                        augmentData = loadedAugments,
+                        stats = loadedStats,
+                        onToggleExpand = { toggleMiniExpanded() },
+                        onOpenComp = { sel ->
+                            current = sel
+                            favoritesState = Prefs.favorites(this@OverlayService)
+                        },
                         onCopy = { copyFromOverlay(it) },
                         onList = { backToList() },
                         onDock = { dock() },
@@ -1032,11 +1095,6 @@ class OverlayService : Service() {
     private fun selectComp(sel: Triple<String, String, String>) {
         current = sel
         showMini()
-    }
-
-    private fun expandGuide() {
-        applyMode("guide")
-        showPanel()
     }
 
     private fun closeGuide() {

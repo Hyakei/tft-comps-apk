@@ -549,7 +549,7 @@ internal fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun PillButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun PillButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Row(
         Modifier.clip(CircleShape)
             .background(MaterialTheme.colorScheme.primaryContainer)
