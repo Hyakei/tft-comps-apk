@@ -327,7 +327,7 @@ object LbbRepo {
         val f = cacheFile(ctx)
         if (!f.exists()) null
         else parseLbb(f.readText())
-            .takeIf { usable(it) && !RemoteCache.isStale(ctx, CACHE_FILE) }
+            .takeIf { usable(it) }
             ?.also { memory = it }
     } catch (e: Exception) {
         Log.w("TftData", "lbb load failed", e)

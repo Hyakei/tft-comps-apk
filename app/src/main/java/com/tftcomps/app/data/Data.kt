@@ -271,7 +271,12 @@ object DataRepo {
     fun loadCached(ctx: Context): CompData? = try {
         val f = cacheFile(ctx)
         if (!f.exists()) null
-        else parseCompData(f.readText()).takeIf { usable(it) && !RemoteCache.isStale(ctx, CACHE_FILE) }
+        // No staleness gate here: a >24h cache is still newer
+        // than the bundled asset it would fall back to, so
+        // rejecting it offline showed older data than the
+        // phone already had. Staleness only forces an
+        // unconditional refresh (RemoteCache), not display.
+        else parseCompData(f.readText()).takeIf { usable(it) }
     } catch (e: Exception) {
         Log.w("TftData", "data load failed", e)
         null
