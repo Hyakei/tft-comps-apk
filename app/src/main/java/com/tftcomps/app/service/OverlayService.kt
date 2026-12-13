@@ -133,7 +133,6 @@ class OverlayService : Service() {
     private var composeView: ComposeView? = null
     private var panelParams: WindowManager.LayoutParams? = null
     private var panelShown = false
-    private var handle: LinearLayout? = null
     private var grip: View? = null
     // The float's resting state is a slim tab on the screen edge:
     // tap it to open the panel, swipe the panel up to dock back.
@@ -1054,6 +1053,90 @@ class OverlayService : Service() {
         }
     }
 
+    /** The panel window's root: drags starting in the top 52dp
+     *  zone move the panel, replacing the old visible 26dp drag
+     *  strip so the content reaches the panel's top edge. Like
+     *  MiniRootLayout, the drag is intercepted only once it
+     *  passes a small slop, so taps on the — / ✕ buttons (list)
+     *  and the back / — / ✕ bar (guide) still work; a scroll
+     *  that starts in the top zone becomes a panel drag
+     *  instead. A quick upward fling docks, as the strip did. */
+    private inner class PanelRootLayout :
+        android.widget.FrameLayout(this@OverlayService) {
+        private var dragStartX = 0f
+        private var dragStartY = 0f
+        private var dragWinX = 0
+        private var dragWinY = 0
+        private var dragCandidate = false
+        private var dragging = false
+        private var dragDownT = 0L
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            return when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragCandidate = ev.y < dp(52)
+                    dragging = false
+                    dragDownT = System.currentTimeMillis()
+                    dragStartX = ev.rawX
+                    dragStartY = ev.rawY
+                    val pp = panelParams
+                    if (pp != null) {
+                        dragWinX = pp.x
+                        dragWinY = pp.y
+                    }
+                    false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (dragCandidate && !dragging &&
+                        (abs(ev.rawX - dragStartX) > dp(6) || abs(ev.rawY - dragStartY) > dp(6))
+                    ) {
+                        dragging = true
+                        true
+                    } else {
+                        false
+                    }
+                }
+                else -> false
+            }
+        }
+
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            if (dragging) {
+                val pp = panelParams
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> {
+                        if (pp != null) {
+                            val (x, y) = clampedPanelPos(
+                                pp,
+                                dragWinX + (ev.rawX - dragStartX).roundToInt(),
+                                dragWinY + (ev.rawY - dragStartY).roundToInt()
+                            )
+                            pp.x = x
+                            pp.y = y
+                            safeUpdateViewLayout(this, pp)
+                        }
+                        return true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val dy = ev.rawY - dragStartY
+                        val dx = ev.rawX - dragStartX
+                        dragging = false
+                        dragCandidate = false
+                        if (ev.actionMasked == MotionEvent.ACTION_UP &&
+                            dy < -dp(50) && abs(dy) > abs(dx) * 1.2f &&
+                            System.currentTimeMillis() - dragDownT < 500
+                        ) {
+                            dock()
+                        }
+                        return true
+                    }
+                    else -> return true
+                }
+            }
+            return super.onTouchEvent(ev)
+        }
+    }
+
     // ----- Edge dock: swipe up tucks the float into a slim edge tab -----
 
     private fun tabBackground(left: Boolean): GradientDrawable {
@@ -1201,7 +1284,7 @@ class OverlayService : Service() {
         // recomposer resolves the view-tree owners from the root view
         // of the window, so the owners live on this wrapper (and, for
         // good measure, on the panel and the ComposeView too).
-        val root = android.widget.FrameLayout(this)
+        val root = PanelRootLayout()
         panelRoot = root
         val p = LinearLayout(this)
         panel = p
@@ -1217,19 +1300,10 @@ class OverlayService : Service() {
             }
         }
 
-        val h = LinearLayout(this)
-        handle = h
-        h.orientation = LinearLayout.HORIZONTAL
-        h.setBackgroundColor(0xEB262B33.toInt())
-        h.gravity = Gravity.CENTER_VERTICAL
-
-        // Drag-only strip: the list and guide views carry their own
-        // — / ✕ buttons now, so the handle strip has none.
-        val title = TextView(this)
-        title.layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f)
-
-        h.addView(title)
-        p.addView(h)
+        // No visible drag strip: the content fills the panel to
+        // the top edge and PanelRootLayout turns drags starting
+        // in the top zone into panel moves (taps still reach the
+        // — / ✕ and back buttons underneath).
 
         val own = ensureOwners()
         // Register the owners on every level of the window hierarchy:
@@ -1288,7 +1362,6 @@ class OverlayService : Service() {
         // Landscape (in-game): sit near the top so the panel clears
         // the game's own HUD; portrait keeps the lower default.
         pp.y = if (land0) dp(16) else dp(90)
-        h.setOnTouchListener(DragTouch(pp, root, null, Runnable { dock() }))
     }
 
     /** Drags a window by its LayoutParams; a small quick touch counts
