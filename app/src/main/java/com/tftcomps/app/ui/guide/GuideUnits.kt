@@ -3,6 +3,11 @@ package com.tftcomps.app.ui.guide
 
 import com.tftcomps.app.data.*
 import com.tftcomps.app.ui.*
+import com.tftcomps.app.ui.stats.AugmentSelection
+import com.tftcomps.app.ui.stats.AugmentSheet
+import com.tftcomps.app.ui.stats.ItemStatsSheet
+import com.tftcomps.app.ui.stats.UnitStatsSheet
+import com.tftcomps.app.ui.stats.augmentTierOf
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +41,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +97,7 @@ fun MiniBar(
     expanded: Boolean = false,
     onToggleExpand: () -> Unit = {},
     augmentData: AugmentTierData? = null,
+    stats: StatsData? = null,
     onOpenComp: (Triple<String, String, String>) -> Unit = {},
     onCopy: (String) -> Unit,
     onList: () -> Unit,
@@ -95,6 +105,20 @@ fun MiniBar(
     onStop: () -> Unit
 ) {
     val guide = data.guides[slug]
+    // Stats sheets, same as the guide: unit / item / augment taps
+    // open them inside this window (in-hierarchy scaffold, overlay
+    // mode). Per-comp state, reset on slug change.
+    var drawerUnit by remember(slug) { mutableStateOf<UnitEntry?>(null) }
+    var itemSheet by remember(slug) { mutableStateOf<ItemStat?>(null) }
+    var augmentSel by remember(slug) { mutableStateOf<AugmentSelection?>(null) }
+    var itemNameNote by remember(slug) { mutableStateOf<String?>(null) }
+    val openUnit: (UnitEntry) -> Unit = { u ->
+        if (stats?.units?.containsKey(u.icon) == true) {
+            if (!expanded) onToggleExpand()
+            drawerUnit = u
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 10.dp, vertical = 7.dp)
@@ -165,7 +189,10 @@ fun MiniBar(
         if (guide != null && guide.board.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 5.dp)) {
                 guide.board.forEach { e ->
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                    Box(
+                        Modifier.weight(1f).clickable { openUnit(e) },
+                        contentAlignment = Alignment.TopCenter
+                    ) {
                         HexUnit(unitPath(e.icon), e.cost, 24.dp)
                         if (e.items.isNotEmpty()) {
                             // Item build: the unit's items fanned across
@@ -248,7 +275,9 @@ fun MiniBar(
                         }
                         guide.unlock.forEach { u ->
                             Row(
-                                Modifier.padding(top = 7.dp),
+                                Modifier.padding(top = 7.dp).clickable {
+                                    openUnit(UnitEntry(u.name, u.icon, emptyList(), u.cost))
+                                },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 HexUnit(unitPath(u.icon), u.cost, 22.dp)
@@ -291,12 +320,11 @@ fun MiniBar(
                     }
                 }
                 // Full guide sections (user decision 2026-12-13:
-                // "masukan semua") in the guide's own order. Tiles
-                // are not tappable here — no stats sheets in the
-                // MiniBar window; the app guide keeps those.
+                // "masukan semua") in the guide's own order, with
+                // the guide's tappable stats sheets.
                 if (guide.board.isNotEmpty()) {
                     SectionTitle("Final Board")
-                    FlowTiles(guide.board, 52.dp)
+                    FlowTiles(guide.board, 52.dp, onUnit = openUnit)
                 }
                 val augData = augmentData
                 if (augData != null && guide.augs.isNotEmpty()) {
@@ -314,10 +342,20 @@ fun MiniBar(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             guide.augs.forEach { api ->
-                                if (augData.augments[api] != null) {
+                                val info = augData.augments[api]
+                                if (info != null) {
                                     AssetImage(
                                         augmentPath(api),
-                                        Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                                        Modifier.size(36.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .clickable {
+                                                val tier = augmentTierOf(
+                                                    augData, api, info.rarity
+                                                )
+                                                augmentSel = AugmentSelection(
+                                                    info, tier ?: "?", info.rarity
+                                                )
+                                            }
                                     )
                                 }
                             }
@@ -376,7 +414,7 @@ fun MiniBar(
                                     Text("+", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
-                            Box {
+                            Box(Modifier.clickable { openUnit(e) }) {
                                 UnitTile(e, 48.dp)
                                 Box(
                                     Modifier.align(Alignment.TopEnd)
@@ -400,7 +438,7 @@ fun MiniBar(
                 }
                 if (guide.early.isNotEmpty()) {
                     SectionTitle("Early Units")
-                    FlowTiles(guide.early, 52.dp)
+                    FlowTiles(guide.early, 52.dp, onUnit = openUnit)
                 }
                 if (guide.iprio.isNotEmpty()) {
                     SectionTitle("Item Priority")
@@ -419,29 +457,68 @@ fun MiniBar(
                                     modifier = Modifier.padding(top = 9.dp)
                                 )
                             }
+                            val found = stats?.items?.firstOrNull { it.api == api }
                             AssetImage(
                                 itemPath(api),
                                 Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        if (found != null) {
+                                            itemSheet = found
+                                            itemNameNote = null
+                                        } else {
+                                            itemNameNote = api
+                                                .removePrefix("DA_")
+                                                .replace(Regex("\\d+$"), "")
+                                        }
+                                    }
                             )
                         }
+                    }
+                    val note = itemNameNote
+                    if (note != null) {
+                        Text(
+                            note, fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
                     }
                 }
                 if (guide.pos.isNotEmpty()) {
                     SectionTitle("Positioning")
-                    PositioningBoard(guide)
+                    PositioningBoard(guide, onUnit = openUnit)
                 }
                 if (guide.flex.isNotEmpty()) {
                     SectionTitle("Flex Units")
-                    FlowTiles(guide.flex, 52.dp)
+                    FlowTiles(guide.flex, 52.dp, onUnit = openUnit)
                 }
                 if (guide.alt.isNotEmpty()) {
                     SectionTitle("Alt Builds")
-                    FlowTiles(guide.alt, 52.dp)
+                    FlowTiles(guide.alt, 52.dp, onUnit = openUnit)
                 }
                 BodySections(guide.body)
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+    val du = drawerUnit
+    val duStats = if (du != null) stats?.units?.get(du.icon) else null
+    if (du != null && duStats != null && stats != null) {
+        UnitStatsSheet(du, duStats, stats.patch, overlay = true) { drawerUnit = null }
+    }
+    val ish = itemSheet
+    if (ish != null && stats != null) {
+        ItemStatsSheet(
+            ish, stats, overlay = true, onClose = { itemSheet = null }
+        ) { entry, _ ->
+            itemSheet = null
+            drawerUnit = entry
+        }
+    }
+    val augSel = augmentSel
+    if (augSel != null) {
+        AugmentSheet(augSel, overlay = true) { augmentSel = null }
+    }
     }
 }
 

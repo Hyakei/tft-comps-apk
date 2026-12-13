@@ -923,6 +923,7 @@ class OverlayService : Service() {
                         },
                         expanded = miniExpanded,
                         augmentData = loadedAugments,
+                        stats = loadedStats,
                         onToggleExpand = { toggleMiniExpanded() },
                         onOpenComp = { sel ->
                             current = sel
