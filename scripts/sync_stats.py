@@ -7,6 +7,8 @@ Sources:
 - MetaTFT stat-api units_distribution (Platinum+, patch=current): performance
 - MetaTFT comps-api unit_items (raw pairs): per-unit best items (site formula)
 - MetaTFT comps-api comp_builds: per-unit 3-item builds (aggregated)
+- Little Buddy Bot set page: base stats fallback for fields Academy
+  omits (unlock/special units have no hp there)
 
 Output: stats.json at repo root + app/src/main/assets/stats.json (identical).
 Units are keyed by the app's local unit icon filename so the app can look a
@@ -218,6 +220,35 @@ def ensure_item_icon(api):
     except Exception:
         return False
 
+# ---------- Little Buddy Bot base-stats fallback ----------
+# Academy's better_champions omits hp (and sometimes more) for
+# unlock/special units (Shyvana, Locke, Sona, Tibbers). LBB's set
+# page publishes full base stats for every champion in data-v
+# attributes keyed by lowercase apiName, and its numbers agree with
+# Academy's where both exist, so fill ONLY the fields Academy lacks.
+# Fail-soft: if LBB is unreachable or its markup changes, units keep
+# zero defaults instead of failing the whole sync.
+lbb_stats = {}
+try:
+    lbb_html = get('https://www.littlebuddybot.com/en/set/').decode('utf-8', 'replace')
+    for row in re.finditer(r'<tr[^>]*data-k="ch-([^"]+)"[^>]*>(.*?)</tr>', lbb_html, re.S):
+        cells = dict(re.findall(r'<td class="s ([a-z]+)" data-v="([^"]*)"', row.group(2)))
+        if 'hp' not in cells:
+            continue
+        mana_v = int(cells.get('mana') or 0)
+        def_v = int(cells.get('def') or 0)
+        lbb_stats[row.group(1)] = {
+            'hp': int(cells['hp']),
+            'ad': int(cells.get('ad') or 0),
+            'as': float(cells.get('as') or 0),
+            'ar': def_v // 1000, 'mr': def_v % 1000,
+            'mana': mana_v // 1000 or None, 'manaStart': mana_v % 1000,
+            'range': int(cells.get('rng') or 1),
+        }
+    print(f'lbb base stats: {len(lbb_stats)} champions', file=sys.stderr)
+except Exception as e:
+    print(f'lbb base stats unavailable ({e}); continuing without', file=sys.stderr)
+
 # ---------- map champions to the app's icon files ----------
 data = json.load(open(f'{ROOT}/data.json'))
 guide_units = {}  # (name, cost) -> set of icons ; icon -> (name, cost)
@@ -260,20 +291,27 @@ for icon, (name, cost) in sorted(icon_owner.items()):
         # minimal entry so the app's unit-detail sheet opens instead
         # of the tile being dead (lookup is by icon filename).
         unmatched.append(icon + ' (fallback entry)')
+        fb = lbb_stats.get(icon.replace('.webp', '').lower()) or {}
         units_out[icon] = {
             'api': icon.replace('.webp', ''), 'name': name, 'cost': cost,
             'traits': [],
-            'stats': {'hp': 0, 'ad': 0, 'as': 0, 'ar': 0, 'mr': 0,
-                      'mana': None, 'manaStart': 0, 'range': 1},
+            'stats': {'hp': fb.get('hp', 0), 'ad': fb.get('ad', 0),
+                      'as': fb.get('as', 0), 'ar': fb.get('ar', 0),
+                      'mr': fb.get('mr', 0), 'mana': fb.get('mana'),
+                      'manaStart': fb.get('manaStart', 0),
+                      'range': fb.get('range', 1)},
             'tier': None, 'perf': None, 'items': [], 'builds': [],
         }
         continue
     api = champ['apiName']
-    st = champ.get('stats') or {}
+    st = dict(champ.get('stats') or {})
     # Unlock/special units (Shyvana, Locke, Sona, Tibbers, instruments)
-    # have partial or empty Academy stats (e.g. no hp). Emit them with
-    # zero defaults rather than dropping the entry: a missing entry
-    # makes the unit tile untappable in the app.
+    # have partial or empty Academy stats (e.g. no hp). Fill the gaps
+    # from Little Buddy Bot; emit zero defaults for anything neither
+    # source has rather than dropping the entry: a missing entry makes
+    # the unit tile untappable in the app.
+    for k, v in (lbb_stats.get(api.lower()) or {}).items():
+        st.setdefault(k, v)
     traits = []
     if champ.get('role'):
         traits.append({'api': None, 'name': champ['role']})
