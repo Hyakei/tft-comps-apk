@@ -564,6 +564,15 @@ class OverlayService : Service() {
         )
         tabParams = tp
         tp.gravity = Gravity.TOP or Gravity.START
+        // Flush against the physical edge even on the cutout side:
+        // without this, the system insets the window away from the
+        // punch-hole edge in landscape, so a left-docked tab floated
+        // ~a cutout-width in from the edge while the right side sat
+        // flush. x=0 alone doesn't override the cutout inset.
+        if (Build.VERSION.SDK_INT >= 28) {
+            tp.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         return t
     }
 
