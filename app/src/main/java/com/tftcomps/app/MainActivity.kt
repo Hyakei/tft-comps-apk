@@ -335,12 +335,12 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val d = data
-                val sel = selectedSlug?.let { slug ->
-                    d?.tiers?.firstNotNullOfOrNull { (tier, comps) ->
-                        comps.firstOrNull { it.second == slug }
-                            ?.let { Triple(it.first, tier, it.second) }
-                    }
-                }
+                // resolve(), not a tiers-only search: sub-comp
+                // variants aren't in the tier list by design, and
+                // a tiers-only lookup sent Sub Comp taps (and
+                // process-death restores of a variant) back to
+                // the list instead of opening the variant guide.
+                val sel = selectedSlug?.let { slug -> d?.resolve(slug) }
                 // Scaffold owns the bottom bar placement (a hand-rolled
                 // Column+weight wrapper measured wrong against the comp
                 // list's full-size LazyColumn, throwing the bar to the top).
