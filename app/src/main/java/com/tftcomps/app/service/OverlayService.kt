@@ -99,12 +99,20 @@ class OverlayService : Service() {
     // sticky restart and its first show), and views can already be
     // attached/detached when a second show/dock races. A failed call
     // simply means "not shown this time" — the next show retries.
-    private fun safeAddView(view: View, params: WindowManager.LayoutParams?) {
-        if (params == null || !Settings.canDrawOverlays(this)) return
-        try {
+    /** True only when the view is attached afterwards. Callers
+     *  must store this in their shown/attached flag instead of
+     *  assuming success: with the permission revoked, an assumed
+     *  `tabAttached = true` made showTab() early-return forever
+     *  and the float stayed silently dead until service restart. */
+    private fun safeAddView(view: View, params: WindowManager.LayoutParams?): Boolean {
+        if (params == null || !Settings.canDrawOverlays(this)) return false
+        return try {
             wm.addView(view, params)
+            true
         } catch (e: Exception) {
-            // Already attached or permission lost mid-call; ignore.
+            // Already attached counts as shown; permission lost
+            // mid-call leaves the view parentless.
+            view.parent != null
         }
     }
 
@@ -572,8 +580,7 @@ class OverlayService : Service() {
         if (tabAttached) {
             safeUpdateViewLayout(t, tp)
         } else {
-            safeAddView(t, tp)
-            tabAttached = true
+            tabAttached = safeAddView(t, tp)
         }
         getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
             .edit().putBoolean("tab_left", left).putInt("tab_y", tp.y).apply()
@@ -685,8 +692,10 @@ class OverlayService : Service() {
             val p = panelRoot ?: return
             // User-set panel opacity (Settings → Floating panel).
             p.alpha = Prefs.overlayOpacity(this)
-            safeAddView(p, panelParams)
-            panelShown = true
+            panelShown = safeAddView(p, panelParams)
+            // Add failed (permission revoked): bring the tab back
+            // instead of leaving no window at all.
+            if (!panelShown) showTab()
         }
     }
 
@@ -826,8 +835,8 @@ class OverlayService : Service() {
             val r = miniRoot ?: return
             // User-set panel opacity (Settings → Floating panel).
             r.alpha = Prefs.overlayOpacity(this)
-            safeAddView(r, mp)
-            miniShown = true
+            miniShown = safeAddView(r, mp)
+            if (!miniShown) showTab()
         }
     }
 
