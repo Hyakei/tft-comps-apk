@@ -25,9 +25,10 @@ Usage: python3 scripts/sync_comps.py [out.json]   (default: repo data.json + ass
 import json
 import re
 import sys
-import urllib.request
 from pathlib import Path
 from urllib.parse import quote
+
+from common import get  # retrying fetch (scripts/common.py)
 
 ROOT = Path(__file__).parent.parent
 PATCH = '19.1c'  # label shown on tftacademy.com/tierlist/comps
@@ -60,9 +61,7 @@ UNLOCK_ALIASES = {
 
 def fetch_unlockables():
     import html as html_mod
-    req = urllib.request.Request('https://www.littlebuddybot.com/en/set/',
-                                 headers={'User-Agent': 'Mozilla/5.0'})
-    doc = urllib.request.urlopen(req, timeout=60).read().decode('utf-8', 'replace')
+    doc = get('https://www.littlebuddybot.com/en/set/').decode('utf-8', 'replace')
     out = {}
     for api, row in re.findall(
             r'<tr[^>]*data-k="ch-([^"]+)"[^>]*data-unlock="1"[^>]*>(.*?)</tr>',
@@ -95,9 +94,6 @@ WORD_MAP = {
 PLACEHOLDER_ITEM = 'TFT_Emblem_CHANGEME'
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    return urllib.request.urlopen(req, timeout=60).read()
 
 
 def pb_all(collection, filt=None):

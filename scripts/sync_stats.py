@@ -14,14 +14,17 @@ Output: stats.json at repo root + app/src/main/assets/stats.json (identical).
 Units are keyed by the app's local unit icon filename so the app can look a
 unit up directly from any board tile.
 """
-import json, re, urllib.request, sys, os
+import json, re, sys, os
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+from common import get as _get  # retrying fetch (scripts/common.py)
+
 def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    return urllib.request.urlopen(req, timeout=120).read()
+    # MetaTFT's big distribution payloads get a longer timeout
+    # than the shared default.
+    return _get(url, timeout=120)
 
 def pb(coll, filter_expr=None, per_page=500):
     # Loop all pages: a single perPage request would silently truncate
@@ -211,10 +214,8 @@ def ensure_item_icon(api):
     if os.path.exists(path):
         return True
     try:
-        req = urllib.request.Request(
-            f'https://assets.tftacademy.com/items/{api}.webp',
-            headers={'User-Agent': 'Mozilla/5.0'})
-        blob = urllib.request.urlopen(req, timeout=30).read()
+        blob = _get(f'https://assets.tftacademy.com/items/{api}.webp',
+                    timeout=30)
         open(path, 'wb').write(blob)
         return True
     except Exception:
@@ -466,10 +467,8 @@ def ensure_trait_icon(api):
     if os.path.exists(path):
         return True
     try:
-        req = urllib.request.Request(
-            f'https://assets.tftacademy.com/traits/{api}.webp',
-            headers={'User-Agent': 'Mozilla/5.0'})
-        blob = urllib.request.urlopen(req, timeout=30).read()
+        blob = _get(f'https://assets.tftacademy.com/traits/{api}.webp',
+                    timeout=30)
         open(path, 'wb').write(blob)
         return True
     except Exception:

@@ -24,9 +24,10 @@ import io
 import json
 import re
 import sys
-import urllib.request
 from pathlib import Path
 from urllib.parse import quote
+
+from common import get  # retrying fetch (scripts/common.py)
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -51,9 +52,6 @@ ICON_FALLBACKS = {
 }
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    return urllib.request.urlopen(req, timeout=60).read()
 
 
 def pb_all(collection, filt=None):
