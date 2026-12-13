@@ -43,6 +43,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+// When the overlay last ran its load/refresh chain, process-wide:
+// the service outlives individual panel compositions, so this is
+// what tells a reopen whether the seeded payloads are fresh
+// enough or due a background refresh.
+private var lastOverlayLoadMs = 0L
+
 @Composable
 internal fun OverlayContent(
     context: android.content.Context,
@@ -202,10 +208,20 @@ internal fun OverlayContent(
     LaunchedEffect(Unit) {
         // The service already holds this session's payloads (the
         // panel was reopened, or shown after the MiniBar window):
-        // the states above were seeded from them, so there is
-        // nothing to load or refresh. The cache-first load below
-        // runs only when the service has no data yet (cold start).
-        if (initialData != null && initialStats != null) return@LaunchedEffect
+        // the states above were seeded from them, so it renders
+        // instantly with no loading flash. But the service is
+        // sticky and can live for days, so seeded data alone
+        // froze the overlay at first-load payloads while the
+        // 6-hourly sync moved on. Reopen therefore still runs
+        // the chain in the background once the last load is over
+        // an hour old: loadChain skips cache/bundled for slots
+        // already filled and swaps in only a changed payload,
+        // so nothing flashes. A missing payload (cold start, or
+        // stats failed once) always reloads immediately.
+        val seeded = initialData != null && initialStats != null
+        val due = System.currentTimeMillis() - lastOverlayLoadMs > 3_600_000L
+        if (seeded && !due) return@LaunchedEffect
+        lastOverlayLoadMs = System.currentTimeMillis()
         reloadData()
     }
     val d = data
