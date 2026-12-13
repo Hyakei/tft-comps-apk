@@ -209,7 +209,16 @@ for unit, bag in agg.items():
         builds[unit] = rows[:8]
 
 
+# Icon apiNames come from upstream (MetaTFT/Academy) and are
+# interpolated into a filesystem path below: reject anything that
+# is not a plain filename stem, so a stray '../' in upstream data
+# can never write outside the icon folder (and get auto-committed
+# by the sync push job). Same rule sync_augments.py already uses.
+API_RE = re.compile(r'^[A-Za-z0-9_+]+$')
+
 def ensure_item_icon(api):
+    if not API_RE.match(api or ''):
+        return False
     path = f'{ROOT}/app/src/main/assets/items/{api}.webp'
     if os.path.exists(path):
         return True
@@ -463,6 +472,8 @@ print(f'global items: {len(items_out)}', file=sys.stderr)
 
 # ---------- Trait stats (Platinum+, per star level) ----------
 def ensure_trait_icon(api):
+    if not API_RE.match(api or ''):
+        return False
     path = f'{ROOT}/app/src/main/assets/traits/{api}.webp'
     if os.path.exists(path):
         return True

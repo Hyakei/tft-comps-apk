@@ -45,7 +45,13 @@ def warn(msg):
 
 
 def need_file(rel, why):
-    path = ASSETS / rel
+    # rel is built from upstream-supplied names in the JSON: a
+    # '../' in one must not let the check pass by pointing at a
+    # file outside assets/ (the app could never load it anyway).
+    path = (ASSETS / rel).resolve()
+    if not path.is_relative_to(ASSETS.resolve()):
+        err(f"asset path escapes assets/: {rel} ({why})")
+        return
     if not path.is_file():
         err(f"missing asset {rel} ({why})")
         return
