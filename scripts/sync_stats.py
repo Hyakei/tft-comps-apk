@@ -256,13 +256,24 @@ for icon, (name, cost) in sorted(icon_owner.items()):
                 break
         champ = champ or cands[0]
     if champ is None:
-        unmatched.append(icon)
+        # Guide unit with no Academy champion record: still emit a
+        # minimal entry so the app's unit-detail sheet opens instead
+        # of the tile being dead (lookup is by icon filename).
+        unmatched.append(icon + ' (fallback entry)')
+        units_out[icon] = {
+            'api': icon.replace('.webp', ''), 'name': name, 'cost': cost,
+            'traits': [],
+            'stats': {'hp': 0, 'ad': 0, 'as': 0, 'ar': 0, 'mr': 0,
+                      'mana': None, 'manaStart': 0, 'range': 1},
+            'tier': None, 'perf': None, 'items': [], 'builds': [],
+        }
         continue
     api = champ['apiName']
-    st = champ['stats']
-    if 'hp' not in st or 'ad' not in st:
-        unmatched.append(icon + ' (no core stats)')
-        continue
+    st = champ.get('stats') or {}
+    # Unlock/special units (Shyvana, Locke, Sona, Tibbers, instruments)
+    # have partial or empty Academy stats (e.g. no hp). Emit them with
+    # zero defaults rather than dropping the entry: a missing entry
+    # makes the unit tile untappable in the app.
     traits = []
     if champ.get('role'):
         traits.append({'api': None, 'name': champ['role']})
@@ -277,7 +288,7 @@ for icon, (name, cost) in sorted(icon_owner.items()):
     units_out[icon] = {
         'api': api, 'name': champ['name'], 'cost': champ['cost'],
         'traits': traits,
-        'stats': {'hp': st['hp'], 'ad': st['ad'], 'as': st.get('as', 0), 'ar': st.get('ar', 0),
+        'stats': {'hp': st.get('hp', 0), 'ad': st.get('ad', 0), 'as': st.get('as', 0), 'ar': st.get('ar', 0),
                   'mr': st.get('mr', 0), 'mana': st.get('mana'), 'manaStart': st.get('manaStart', 0),
                   'range': st.get('range', 1)},
         'tier': unit_tier(p['avg']) if p else None,
