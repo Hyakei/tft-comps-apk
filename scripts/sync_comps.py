@@ -29,7 +29,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 ROOT = Path(__file__).parent.parent
-PATCH = '19.1b'  # label shown on tftacademy.com/tierlist/comps
+PATCH = '19.1c'  # label shown on tftacademy.com/tierlist/comps
 EXCLUDE = {'set-19-classic-rock'}
 
 # parent slug -> variant slugs (display order follows displayIndex)
