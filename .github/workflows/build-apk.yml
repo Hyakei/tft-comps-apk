@@ -12,9 +12,8 @@ concurrency:
 
 jobs:
   build:
-    # Branch test builds: ui-redesign only. Restore the main-only
-    # guard before merging this branch.
-    if: github.ref == 'refs/heads/ui-redesign'
+    # Signed release builds only ever run from main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
