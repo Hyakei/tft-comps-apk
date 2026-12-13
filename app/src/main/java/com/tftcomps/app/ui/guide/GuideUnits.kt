@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -84,6 +87,7 @@ fun MiniBar(
     onToggleFavorite: () -> Unit = {},
     expanded: Boolean = false,
     onToggleExpand: () -> Unit = {},
+    augmentData: AugmentTierData? = null,
     onOpenComp: (Triple<String, String, String>) -> Unit = {},
     onCopy: (String) -> Unit,
     onList: () -> Unit,
@@ -190,11 +194,9 @@ fun MiniBar(
             }
         }
         if (expanded && guide != null) {
-            // Compact guide panel, merged into the MiniBar window
-            // (user decision 2026-12-13): Team Code, Needs unlock
-            // and Sub Comps only — the full guide stays in the app.
-            // The window height is fixed when expanded; this column
-            // scrolls inside it.
+            // Guide panel merged into the MiniBar window (user
+            // decision 2026-12-13): every guide section, scrolling
+            // inside the fixed expanded window height.
             Spacer(Modifier.height(8.dp))
             Box(
                 Modifier.fillMaxWidth().height(1.dp)
@@ -218,6 +220,18 @@ fun MiniBar(
                             Spacer(Modifier.width(6.dp))
                             Text("Copy", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
+                    }
+                }
+                if (guide.reqaug != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AssetImage(
+                            augmentPath(guide.reqaug.first),
+                            Modifier.size(24.dp).clip(RoundedCornerShape(6.dp))
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Required Augment: ", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(guide.reqaug.second, fontSize = 13.sp)
                     }
                 }
                 if (guide.unlock.isNotEmpty()) {
@@ -276,6 +290,156 @@ fun MiniBar(
                         }
                     }
                 }
+                // Full guide sections (user decision 2026-12-13:
+                // "masukan semua") in the guide's own order. Tiles
+                // are not tappable here — no stats sheets in the
+                // MiniBar window; the app guide keeps those.
+                if (guide.board.isNotEmpty()) {
+                    SectionTitle("Final Board")
+                    FlowTiles(guide.board, 52.dp)
+                }
+                val augData = augmentData
+                if (augData != null && guide.augs.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Augments", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            guide.augs.forEach { api ->
+                                if (augData.augments[api] != null) {
+                                    AssetImage(
+                                        augmentPath(api),
+                                        Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                                    )
+                                }
+                            }
+                        }
+                        if (guide.augTypes.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                guide.augTypes.forEachIndexed { i, t ->
+                                    if (i > 0) {
+                                        Text(
+                                            "›", fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 5.dp)
+                                        )
+                                    }
+                                    Box(
+                                        Modifier.clip(RoundedCornerShape(50))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            when (t.uppercase()) {
+                                                "ECON" -> "Econ"
+                                                "ITEMS" -> "Items"
+                                                "COMBAT" -> "Combat"
+                                                "HERO" -> "Hero"
+                                                "EMBLEM" -> "Emblem"
+                                                else -> t.lowercase()
+                                                    .replaceFirstChar { it.uppercase() }
+                                            },
+                                            fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (guide.lvlup.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        guide.lvlup.forEachIndexed { i, e ->
+                            if (i > 0) {
+                                Box(
+                                    Modifier.padding(top = 14.dp, start = 2.dp, end = 2.dp)
+                                        .size(18.dp).clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("+", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Box {
+                                UnitTile(e, 48.dp)
+                                Box(
+                                    Modifier.align(Alignment.TopEnd)
+                                        .offset(x = 4.dp, y = (-4).dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                ) {
+                                    Text(
+                                        "Lv ${e.level}", fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (guide.traits.isNotEmpty()) {
+                    SectionTitle("Traits")
+                    TraitChips(guide.traits)
+                }
+                if (guide.early.isNotEmpty()) {
+                    SectionTitle("Early Units")
+                    FlowTiles(guide.early, 52.dp)
+                }
+                if (guide.iprio.isNotEmpty()) {
+                    SectionTitle("Item Priority")
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement =
+                            Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        guide.iprio.forEachIndexed { i, api ->
+                            if (i > 0) {
+                                Text(
+                                    "›", fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 9.dp)
+                                )
+                            }
+                            AssetImage(
+                                itemPath(api),
+                                Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                            )
+                        }
+                    }
+                }
+                if (guide.pos.isNotEmpty()) {
+                    SectionTitle("Positioning")
+                    PositioningBoard(guide)
+                }
+                if (guide.flex.isNotEmpty()) {
+                    SectionTitle("Flex Units")
+                    FlowTiles(guide.flex, 52.dp)
+                }
+                if (guide.alt.isNotEmpty()) {
+                    SectionTitle("Alt Builds")
+                    FlowTiles(guide.alt, 52.dp)
+                }
+                BodySections(guide.body)
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

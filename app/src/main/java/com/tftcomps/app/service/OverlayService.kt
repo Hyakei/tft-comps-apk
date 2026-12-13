@@ -730,13 +730,13 @@ class OverlayService : Service() {
     }
 
     /** MiniBar window height for the current expand state. The
-     *  expanded height is fixed (capped at 70% of the screen so
-     *  landscape never swallows the game); the compact panel
-     *  scrolls inside it. */
+     *  expanded height is fixed at 420dp (capped at 85% of the
+     *  screen so landscape never swallows the game); the guide
+     *  panel scrolls inside it. */
     private fun miniHeight(): Int {
         if (!miniExpanded) return dp(100)
         val dm: DisplayMetrics = resources.displayMetrics
-        return min(dp(340), (dm.heightPixels * 0.70f).toInt())
+        return min(dp(420), (dm.heightPixels * 0.85f).toInt())
     }
 
     /** Flips the MiniBar expand state, persists it, and resizes
@@ -922,6 +922,7 @@ class OverlayService : Service() {
                             favoritesState = Prefs.toggleFavorite(this@OverlayService, cur.third)
                         },
                         expanded = miniExpanded,
+                        augmentData = loadedAugments,
                         onToggleExpand = { toggleMiniExpanded() },
                         onOpenComp = { sel ->
                             current = sel
