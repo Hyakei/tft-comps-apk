@@ -222,6 +222,14 @@ class OverlayService : Service() {
     private var pendingLayoutListener: View.OnLayoutChangeListener? = null
     private var pendingSwitchRunnable: Runnable? = null
 
+    // Same one-at-a-time discipline for the MiniBar expand/collapse
+    // resize (toggleMiniExpanded): rapid toggles used to stack
+    // layout listeners and postDelayed runnables, and a stale one
+    // could un-hide the content mid-resize — the ghosting the
+    // alpha deferral exists to prevent.
+    private var miniLayoutListener: View.OnLayoutChangeListener? = null
+    private var miniShowRunnable: Runnable? = null
+
     // Sizes the panel window for the current mode. List and guide
     // share a compact corner-panel footprint (LoLCHESS-style) in
     // landscape.
@@ -438,15 +446,28 @@ class OverlayService : Service() {
             if (panelShown) panelRoot?.let { safeUpdateViewLayout(it, pp) }
         }
         miniParams?.let { mp ->
-            mp.width = clampW(mp.width, dm)
+            // Width is orientation-derived (0.52 landscape /
+            // 0.88 portrait, as in showMini), not just clamped:
+            // clamping alone kept the portrait width in
+            // landscape when rotating with the bar up.
+            val land = dm.widthPixels > dm.heightPixels
+            mp.width = (dm.widthPixels * (if (land) 0.52 else 0.88)).toInt()
+            mp.height = miniHeight()
             val (x, y) = clampedMiniPos(mp.x, mp.y)
             mp.x = x; mp.y = y
             if (miniShown) miniRoot?.let { safeUpdateViewLayout(it, mp) }
         }
         tabParams?.let { tp ->
-            tp.x = tp.x.coerceIn(0, max(0, dm.widthPixels - tp.width))
             tp.y = tp.y.coerceIn(0, max(0, dm.heightPixels - tp.height))
-            if (tabAttached) tab?.let { safeUpdateViewLayout(it, tp) }
+            if (tabAttached) {
+                // Re-snap to its remembered edge: clamping x alone
+                // left a right tab floating in from the edge after
+                // rotating to the wider orientation.
+                val left = getSharedPreferences(
+                    "overlay", android.content.Context.MODE_PRIVATE
+                ).getBoolean("tab_left", false)
+                placeTab(left, tp.y)
+            }
         }
     }
 
@@ -656,6 +677,15 @@ class OverlayService : Service() {
                     }
                     true
                 }
+                MotionEvent.ACTION_CANCEL -> {
+                    // System stole the gesture mid-drag (heads-up
+                    // notification, another window): snap to the
+                    // nearest edge like UP, but never count as tap.
+                    // Without this the tab stranded mid-screen.
+                    val left = tp.x + tp.width / 2 < dm.widthPixels / 2
+                    placeTab(left, tp.y)
+                    true
+                }
                 else -> false
             }
         }
@@ -773,19 +803,31 @@ class OverlayService : Service() {
         mp.y = y
         if (!miniShown) return
         miniComposeView?.alpha = 0f
+        // Cancel the previous toggle's completion hooks first, so
+        // only this resize's listener/runnable can un-hide.
+        miniLayoutListener?.let { root.removeOnLayoutChangeListener(it) }
+        miniShowRunnable?.let { root.removeCallbacks(it) }
         safeUpdateViewLayout(root, mp)
-        val show = Runnable { miniComposeView?.alpha = 1f }
-        root.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+        val show = Runnable {
+            miniComposeView?.alpha = 1f
+            miniLayoutListener?.let { root.removeOnLayoutChangeListener(it) }
+            miniLayoutListener = null
+            miniShowRunnable = null
+        }
+        val listener = object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
                 v: View, l: Int, t: Int, r: Int, b: Int,
                 ol: Int, ot: Int, orr: Int, ob: Int
             ) {
                 if (b - t == mp.height) {
-                    v.removeOnLayoutChangeListener(this)
+                    root.removeCallbacks(show)
                     show.run()
                 }
             }
-        })
+        }
+        miniLayoutListener = listener
+        miniShowRunnable = show
+        root.addOnLayoutChangeListener(listener)
         root.postDelayed(show, 100)
     }
 
