@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Regenerate data.json (comp tiers/guides/subs) from TFT Academy + Mobalytics.
+"""Regenerate data.json (comp tiers/guides/subs) from TFT Academy + LBB.
 
 Sources:
 - Tier list + guides: https://tftacademy.com/api/tierlist/comps?set=19
 - Champions / traits / guide mainAugment: PocketBase https://api.tftacademy.com
   (better_champions, better_traits, better_guides, better_augments)
-- Unlock conditions: Mobalytics Set 19 unlockables table
-  (https://mobalytics.gg/tft/unlocks), snapshotted in UNLOCKABLES below
-  (the page 403s from scripts; refresh the snapshot via the browser).
+- Unlock conditions: Little Buddy Bot set page
+  (https://www.littlebuddybot.com/en/set/), fetched live each sync.
+  If LBB is unreachable or its markup changes, the sync FAILS rather
+  than publishing stale unlock data (user decision, 2026-12-13).
 
 Rules (settled with the user over several syncs — do not change casually):
 - Non-public guides are KEPT (the app intentionally carries more than the site).
@@ -45,40 +46,46 @@ FAMILIES = {
     'set-19-ap-juggs-yuumi': ['set-19-ap-juggs-kayle'],
 }
 
-# name -> (cost, condition, unlock level or None); Mobalytics, 2026-12-03
-UNLOCKABLES = {
-    'Kobuko': (1, '2-star Ziggs with 1 item', None),
-    'Ashe': (2, 'A Beach Pop Champion with 2 items.', None),
-    'Lulu': (2, 'Have your Hyperpop Champions cast 10 times with the trait active.', None),
-    'Samira': (2, '2 items on a Classical, Renegade, or Trickshot Champion.', None),
-    'Seraphine': (2, 'Reroll 4 times before Stage 2 Carousel.', None),
-    'Tristana': (2, 'Get 5 kills with Hyperpop Active', None),
-    'Evelynn': (3, '3 unique K/DA or Renegade Champions.', None),
-    'Tibbers': (3, '2-star Annie with 1 item', None),
-    'Alistar': (4, 'A Chain Vest equipped to a Caster or Marksman.', 7),
-    'Alune': (4, '4 unique Heartsteel or Prodigy Champions.', 7),
-    'Jinx': (4, '3 items on an Ionic Spark or Hitmaker Champion.', 7),
-    'Kayle': (4, '4 unique Pentakill or Swiftstriker Champions.', 7),
-    'Thresh': (4, 'Have enemies spend 275 seconds Captivated by Classical.', None),
-    'Vayne': (4, '5 unique star levels of Rock or Trickshot', 7),
-    'Wukong': (4, 'Allies deal 25000 damage while fielding Xayah.', None),
-    'Yasuo': (4, '7 unique star levels of True Damage or Slayer Champions.', 7),
-    'Zac': (4, '5 unique Beach Pop or Juggernaut Champions.', 7),
-    'Akali': (5, '12 unique star levels of K/DA without True Damage Akali unlocked.', None),
-    'Aphelios': (5, '2-star Alune or Yone.', None),
-    'Gwen': (5, 'Ionic Spark fans cheer 250 times.', None),
-    'Janna': (5, 'Earn 25 interest while fielding Xayah.', None),
-    'Lee Sin': (5, 'Deal 40 player damage while fielding Xayah.', None),
-    'Mordekaiser': (5, '9 unique star levels of Pentakill', None),
-    'Pyke': (5, 'Have 85 or more Gold at the end of combat.', 7),
-    'Taliyah': (5, 'A Champion of each cost starts in a Beach Pop hex.', None),
-    'Teemo': (5, 'Collect 900 Hyperpop Hype.', None),
-    'Vladimir': (5, 'Only 1 Champion in the two front rows of the battlefield.', 8),
-    'Baron Nashor': (7, "Collect all 5 members of Baron's ensemble. Deal 60000 damage with your strongest Malzahar.", None),
-    'Rakan': (7, 'Win 4 combats in a row at Level 8+. Lose 3 combats in a row at Level 8+.', None),
-    'Smeech': (7, 'Have 9 or more non-unique traits active.', 9),
-    'Sona': (7, 'Collab Champions are inspired 20 times.', 10),
+# Unlock conditions from Little Buddy Bot's set page, keyed by
+# lowercase apiName -> (condition, unlock level or None). LBB embeds
+# the level in the text ("Level 7+ and ..."); it is split back out so
+# the app keeps rendering its "· Lv N" suffix. Keying by apiName (not
+# display name) keeps forms apart: K/DA Akali and True Damage Akali
+# have different conditions. Fail-loud by design: no snapshot fallback.
+UNLOCK_ALIASES = {
+    # Guides field Seraphine's Indie form; LBB marks the unlock on her
+    # Superstar form row.
+    'da_seraphine19_indie': 'da_seraphinesuperstar19',
 }
+
+def fetch_unlockables():
+    import html as html_mod
+    req = urllib.request.Request('https://www.littlebuddybot.com/en/set/',
+                                 headers={'User-Agent': 'Mozilla/5.0'})
+    doc = urllib.request.urlopen(req, timeout=60).read().decode('utf-8', 'replace')
+    out = {}
+    for api, row in re.findall(
+            r'<tr[^>]*data-k="ch-([^"]+)"[^>]*data-unlock="1"[^>]*>(.*?)</tr>',
+            doc, re.S):
+        m = re.search(r'class="ulc">(.*?)</span></span>', row, re.S)
+        if not m:
+            continue
+        text = re.sub(r'<img[^>]*>', ' ', m.group(1))
+        text = ' '.join(html_mod.unescape(re.sub(r'<[^>]+>', ' ', text)).split())
+        text = text.replace(' .', '.').replace(' ,', ',')
+        level = None
+        lm = re.match(r'Level (\d+)\+ and (.+)', text)
+        if lm:
+            level, text = int(lm.group(1)), lm.group(2)
+        out[api] = (text, level)
+    if len(out) < 20:
+        raise RuntimeError(
+            f'LBB unlock parse found only {len(out)} champions; '
+            'markup changed or page broken — refusing to sync unlocks')
+    print(f'lbb unlockables: {len(out)}', file=sys.stderr)
+    return out
+
+UNLOCKABLES = fetch_unlockables()
 
 WORD_MAP = {
     'kda': 'K/DA', 'jaxdd': 'JAXDD', 'hes': "He's", 'cant': "Can't",
@@ -265,9 +272,11 @@ def main():
         scan = list(final)
         for u in scan:
             name, cost = champ(u['apiName'])
-            if name in UNLOCKABLES and name not in unlock_seen:
-                unlock_seen.add(name)
-                _, cond, level = UNLOCKABLES[name]
+            key = u['apiName'].lower()
+            key = UNLOCK_ALIASES.get(key, key)
+            if key in UNLOCKABLES and key not in unlock_seen:
+                unlock_seen.add(key)
+                cond, level = UNLOCKABLES[key]
                 if level:
                     cond = f'{cond} · Lv {level}'
                 unlock.append([name, icon_file(u['apiName']), cost, cond])
