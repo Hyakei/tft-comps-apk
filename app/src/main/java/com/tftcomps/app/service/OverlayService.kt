@@ -789,8 +789,12 @@ class OverlayService : Service() {
     /** Flips the MiniBar expand state, persists it, and resizes
      *  the window. The resize uses the same alpha-deferral as
      *  applyMode: content hidden while the window changes size,
-     *  shown again once laid out at the new bounds (100ms
-     *  fallback), so the stale surface never ghosts. */
+     *  shown again once laid out at the new bounds, so the stale
+     *  surface never ghosts. The un-hide fires on the first
+     *  layout pass at the new bounds, with a short 32ms
+     *  fallback so content can never
+     *  stay hidden if neither fires; the old 100ms fallback made
+     *  every toggle visibly blink. */
     private fun toggleMiniExpanded() {
         miniExpanded = !miniExpanded
         getSharedPreferences("overlay", android.content.Context.MODE_PRIVATE)
@@ -819,7 +823,11 @@ class OverlayService : Service() {
                 v: View, l: Int, t: Int, r: Int, b: Int,
                 ol: Int, ot: Int, orr: Int, ob: Int
             ) {
-                if (b - t == mp.height) {
+                // Any layout pass at new bounds ends the deferral;
+                // requiring an exact height match meant a capped
+                // or rounded window height never matched and every
+                // toggle waited out the fallback delay (the blink).
+                if (b - t != ob - ot) {
                     root.removeCallbacks(show)
                     show.run()
                 }
@@ -828,7 +836,9 @@ class OverlayService : Service() {
         miniLayoutListener = listener
         miniShowRunnable = show
         root.addOnLayoutChangeListener(listener)
-        root.postDelayed(show, 100)
+        // Fallback only: guards the case where no layout pass
+        // ever runs, so content can never stay hidden.
+        root.postDelayed(show, 32)
     }
 
     /** Shows the MiniBar in its own window, hiding the panel.

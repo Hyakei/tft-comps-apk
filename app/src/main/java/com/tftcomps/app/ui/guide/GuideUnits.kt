@@ -112,6 +112,10 @@ fun MiniBar(
     var itemSheet by remember(slug) { mutableStateOf<ItemStat?>(null) }
     var augmentSel by remember(slug) { mutableStateOf<AugmentSelection?>(null) }
     var itemNameNote by remember(slug) { mutableStateOf<String?>(null) }
+    // Hoisted out of the expanded block: created inside it, the
+    // state was disposed on every collapse and the panel reopened
+    // scrolled to the top instead of where the user left it.
+    val miniScrollState = remember(slug) { androidx.compose.foundation.ScrollState(0) }
     val openUnit: (UnitEntry) -> Unit = { u ->
         if (stats?.units?.containsKey(u.icon) == true) {
             if (!expanded) onToggleExpand()
@@ -231,7 +235,7 @@ fun MiniBar(
             )
             Column(
                 Modifier.fillMaxWidth().weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(miniScrollState)
                     .padding(top = 8.dp)
             ) {
                 if (guide.teamcode != null) {
