@@ -550,10 +550,18 @@ class OverlayService : Service() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pi)
             .build()
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(7, n)
+        // Guarded: on Android 12+ a background start can throw
+        // ForegroundServiceStartNotAllowedException, and an
+        // unguarded throw here kills the whole overlay service.
+        // The windows still work without the foreground promotion.
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(7, n)
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("TftOverlay", "startForeground failed", e)
         }
     }
 

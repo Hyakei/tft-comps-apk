@@ -40,6 +40,7 @@ internal object RemoteCache {
     /** Cache entries older than this are revalidated with an
      *  unconditional fetch instead of trusting the ETag blindly. */
     private const val MAX_AGE_MS = 24L * 60 * 60 * 1000
+    private const val MAX_PAYLOAD_CHARS = 8 * 1024 * 1024
 
     private fun fetchedAtFile(ctx: Context, cacheName: String) =
         File(ctx.filesDir, "$cacheName.fetchedat")
@@ -182,7 +183,24 @@ internal object RemoteCache {
                 HttpURLConnection.HTTP_NOT_MODIFIED -> Attempt.NotModified
                 HttpURLConnection.HTTP_OK -> {
                     val etag = conn.getHeaderField("ETag")
-                    val text = conn.inputStream.bufferedReader().use { it.readText() }
+                    // Bounded read: payloads are ~600KB; an unbounded
+                    // readText() on a broken/hostile response could
+                    // OOM the app. Over-cap = failed attempt, old
+                    // cache kept.
+                    val text = conn.inputStream.bufferedReader().use { r ->
+                        val sb = StringBuilder()
+                        val buf = CharArray(16384)
+                        while (true) {
+                            val n = r.read(buf)
+                            if (n < 0) break
+                            sb.append(buf, 0, n)
+                            if (sb.length > MAX_PAYLOAD_CHARS) {
+                                Log.w(TAG, "payload over cap for $url — rejected")
+                                return Attempt.Failed
+                            }
+                        }
+                        sb.toString()
+                    }
                     val d = try {
                         parse(text)
                     } catch (e: Exception) {

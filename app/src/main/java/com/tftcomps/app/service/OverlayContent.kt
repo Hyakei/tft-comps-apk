@@ -40,6 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -95,27 +98,40 @@ internal fun OverlayContent(
     val reloadData: suspend () -> Unit = {
         loadFailed = false
         val autoSync = Prefs.autoSync(context)
-        loadChain(
-            current = { data }, setValue = { data = it },
-            loadCached = { DataRepo.loadCached(context) },
-            loadBundled = { DataRepo.loadBundled(context) },
-            refresh = { DataRepo.refresh(context) },
-            autoSync = autoSync
-        )
-        loadChain(
-            current = { stats }, setValue = { stats = it },
-            loadCached = { StatsRepo.loadCached(context) },
-            loadBundled = { StatsRepo.loadBundled(context) },
-            refresh = { StatsRepo.refresh(context) },
-            autoSync = autoSync
-        )
-        loadChain(
-            current = { augmentData }, setValue = { augmentData = it },
-            loadCached = { AugmentRepo.loadCached(context) },
-            loadBundled = { AugmentRepo.loadBundled(context) },
-            refresh = { AugmentRepo.refresh(context) },
-            autoSync = autoSync
-        )
+        // Parallel: the three datasets are independent, so
+        // their refresh timeouts overlap instead of stacking
+        // (3 x 8s sequential worst case before).
+        coroutineScope {
+            listOf(
+            async {
+                loadChain(
+                    current = { data }, setValue = { data = it },
+                    loadCached = { DataRepo.loadCached(context) },
+                    loadBundled = { DataRepo.loadBundled(context) },
+                    refresh = { DataRepo.refresh(context) },
+                    autoSync = autoSync
+                )
+            },
+            async {
+                loadChain(
+                    current = { stats }, setValue = { stats = it },
+                    loadCached = { StatsRepo.loadCached(context) },
+                    loadBundled = { StatsRepo.loadBundled(context) },
+                    refresh = { StatsRepo.refresh(context) },
+                    autoSync = autoSync
+                )
+            },
+            async {
+                loadChain(
+                    current = { augmentData }, setValue = { augmentData = it },
+                    loadCached = { AugmentRepo.loadCached(context) },
+                    loadBundled = { AugmentRepo.loadBundled(context) },
+                    refresh = { AugmentRepo.refresh(context) },
+                    autoSync = autoSync
+                )
+            }
+            ).awaitAll()
+        }
         loadFailed = data == null
     }
     // Keep the service's copies current, so the next fresh

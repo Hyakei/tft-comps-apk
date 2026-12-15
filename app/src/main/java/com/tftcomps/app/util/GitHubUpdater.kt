@@ -62,9 +62,22 @@ object GitHubUpdater {
             if (conn.responseCode != 200) {
                 return CheckStatus.Failed("HTTP ${conn.responseCode}")
             }
-            val root = JSONObject(
-                conn.inputStream.bufferedReader().use { it.readText() }
-            )
+            // Bounded read (release JSON is a few KB): never let a
+            // broken response stream unbounded into memory.
+            val body = conn.inputStream.bufferedReader().use { r ->
+                val sb = StringBuilder()
+                val buf = CharArray(16384)
+                while (true) {
+                    val n = r.read(buf)
+                    if (n < 0) break
+                    sb.append(buf, 0, n)
+                    if (sb.length > 1024 * 1024) {
+                        return CheckStatus.Failed("release response too large")
+                    }
+                }
+                sb.toString()
+            }
+            val root = JSONObject(body)
             val version = parseVersion(root.optString("tag_name"))
                 ?: return CheckStatus.Failed("unrecognized release tag")
             if (!isNewer(version, BuildConfig.VERSION_NAME)) {

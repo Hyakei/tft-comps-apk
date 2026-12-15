@@ -66,6 +66,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -212,27 +215,40 @@ class MainActivity : ComponentActivity() {
                 val reloadData: suspend () -> Unit = {
                     loadFailed = false
                     val autoSync = Prefs.autoSync(this@MainActivity)
-                    loadChain(
-                        current = { data }, setValue = { data = it },
-                        loadCached = { DataRepo.loadCached(this@MainActivity) },
-                        loadBundled = { DataRepo.loadBundled(this@MainActivity) },
-                        refresh = { DataRepo.refresh(this@MainActivity) },
-                        autoSync = autoSync
-                    )
-                    loadChain(
-                        current = { stats }, setValue = { stats = it },
-                        loadCached = { StatsRepo.loadCached(this@MainActivity) },
-                        loadBundled = { StatsRepo.loadBundled(this@MainActivity) },
-                        refresh = { StatsRepo.refresh(this@MainActivity) },
-                        autoSync = autoSync
-                    )
-                    loadChain(
-                        current = { augmentData }, setValue = { augmentData = it },
-                        loadCached = { AugmentRepo.loadCached(this@MainActivity) },
-                        loadBundled = { AugmentRepo.loadBundled(this@MainActivity) },
-                        refresh = { AugmentRepo.refresh(this@MainActivity) },
-                        autoSync = autoSync
-                    )
+                    // Parallel: the three datasets are independent, so
+                    // their refresh timeouts overlap instead of stacking
+                    // (3 x 8s sequential worst case before).
+                    coroutineScope {
+                        listOf(
+                        async {
+                            loadChain(
+                                current = { data }, setValue = { data = it },
+                                loadCached = { DataRepo.loadCached(this@MainActivity) },
+                                loadBundled = { DataRepo.loadBundled(this@MainActivity) },
+                                refresh = { DataRepo.refresh(this@MainActivity) },
+                                autoSync = autoSync
+                            )
+                        },
+                        async {
+                            loadChain(
+                                current = { stats }, setValue = { stats = it },
+                                loadCached = { StatsRepo.loadCached(this@MainActivity) },
+                                loadBundled = { StatsRepo.loadBundled(this@MainActivity) },
+                                refresh = { StatsRepo.refresh(this@MainActivity) },
+                                autoSync = autoSync
+                            )
+                        },
+                        async {
+                            loadChain(
+                                current = { augmentData }, setValue = { augmentData = it },
+                                loadCached = { AugmentRepo.loadCached(this@MainActivity) },
+                                loadBundled = { AugmentRepo.loadBundled(this@MainActivity) },
+                                refresh = { AugmentRepo.refresh(this@MainActivity) },
+                                autoSync = autoSync
+                            )
+                        }
+                        ).awaitAll()
+                    }
                     loadFailed = data == null
                 }
 
@@ -425,7 +441,10 @@ class MainActivity : ComponentActivity() {
                     }
                     dest == 1 && stats != null -> {
                         BackHandler { dest = 0 }
-                        StatsScreen(stats!!)
+                        // Local copy: stats is a mutable state var, so
+                        // the null check above does not smart-cast and
+                        // stats!! could crash if it cleared mid-frame.
+                        stats?.let { StatsScreen(it) }
                     }
                     dest == 2 -> {
                         BackHandler { dest = 0 }
