@@ -1,14 +1,12 @@
 package com.tftcomps.app.data
 
 import android.content.Context
-import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.ui.graphics.Color
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.util.Collections
 
 // ---------- Shared constants (same values the web UI used) ----------
@@ -250,57 +248,24 @@ sealed interface RefreshResult<out T> {
 }
 
 object DataRepo {
-    private const val DATA_URL =
-        "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/data.json"
-    private const val CACHE_FILE = "cache_data.json"
-    private const val ETAG_FILE = "cache_data.etag"
-
-    private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
-
     /** Accept gate for cached/bundled/refreshed payloads: guides AND
      *  tiers must be present, so a schema-drifted payload that parses
      *  to empties is rejected instead of replacing good data. */
     private fun usable(d: CompData) = d.guides.isNotEmpty() && d.tiers.isNotEmpty()
 
+    private val repo = JsonRepo(
+        url = "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/data.json",
+        cacheName = "cache_data.json",
+        etagName = "cache_data.etag",
+        bundledAsset = "data.json",
+        logLabel = "data",
+        parse = ::parseCompData,
+        usable = ::usable
+    )
 
-    /**
-     * The last server payload that was successfully fetched, kept on
-     * disk. Cache-first loading shows this instantly on launch instead
-     * of flashing the (possibly stale) bundled asset before every sync.
-     */
-    fun loadCached(ctx: Context): CompData? = try {
-        val f = cacheFile(ctx)
-        if (!f.exists()) null
-        // No staleness gate here: a >24h cache is still newer
-        // than the bundled asset it would fall back to, so
-        // rejecting it offline showed older data than the
-        // phone already had. Staleness only forces an
-        // unconditional refresh (RemoteCache), not display.
-        else parseCompData(f.readText()).takeIf { usable(it) }
-    } catch (e: Exception) {
-        Log.w("TftData", "data load failed", e)
-        null
-    }
-
-    /** Bundled asset — last-resort fallback only (first install, offline, no cache). */
-    fun loadBundled(ctx: Context): CompData? = try {
-        val text = ctx.assets.open("data.json").bufferedReader().use { it.readText() }
-        parseCompData(text).takeIf { usable(it) }
-    } catch (e: Exception) {
-        Log.w("TftData", "data load failed", e)
-        null
-    }
-
-    /**
-     * Revalidates the server copy against the disk cache (ETag /
-     * If-None-Match via [RemoteCache]). Returns [RefreshResult.Updated]
-     * (and rewrites the cache) only when the payload actually changed,
-     * so callers re-render solely on real changes. Call on Dispatchers.IO.
-     */
-    fun refresh(ctx: Context): RefreshResult<CompData> =
-        RemoteCache.refresh(ctx, DATA_URL, CACHE_FILE, ETAG_FILE, ::parseCompData) {
-            !usable(it)
-        }
+    fun loadCached(ctx: Context): CompData? = repo.loadCached(ctx)
+    fun loadBundled(ctx: Context): CompData? = repo.loadBundled(ctx)
+    fun refresh(ctx: Context): RefreshResult<CompData> = repo.refresh(ctx)
 }
 
 // ---------- Icon bitmaps from assets, with a small memory cache ----------

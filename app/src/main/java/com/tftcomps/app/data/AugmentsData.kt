@@ -1,8 +1,6 @@
 package com.tftcomps.app.data
 
 import android.content.Context
-import android.util.Log
-import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -74,13 +72,6 @@ fun parseAugments(text: String): AugmentTierData {
 }
 
 object AugmentRepo {
-    private const val AUGMENTS_URL =
-        "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/augments.json"
-    private const val CACHE_FILE = "cache_augments.json"
-    private const val ETAG_FILE = "cache_augments.etag"
-
-    private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
-
     /** Accept gate: tier lists present and every tierlisted augment
      *  has a detail entry (a renamed key upstream must not zero the
      *  lists while passing an augments-only check). */
@@ -90,34 +81,17 @@ object AugmentRepo {
         return listed.isNotEmpty() && listed.all { it in d.augments }
     }
 
+    private val repo = JsonRepo(
+        url = "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/augments.json",
+        cacheName = "cache_augments.json",
+        etagName = "cache_augments.etag",
+        bundledAsset = "augments.json",
+        logLabel = "augments",
+        parse = ::parseAugments,
+        usable = ::usable
+    )
 
-    /** Last successfully fetched server payload (see StatsRepo). */
-    fun loadCached(ctx: Context): AugmentTierData? = try {
-        val f = cacheFile(ctx)
-        if (!f.exists()) null
-        // No staleness gate here: a >24h cache is still newer
-        // than the bundled asset it would fall back to, so
-        // rejecting it offline showed older data than the
-        // phone already had. Staleness only forces an
-        // unconditional refresh (RemoteCache), not display.
-        else parseAugments(f.readText()).takeIf { usable(it) }
-    } catch (e: Exception) {
-        Log.w("TftData", "augments load failed", e)
-        null
-    }
-
-    /** Bundled asset — fallback for first install / offline (see StatsRepo). */
-    fun loadBundled(ctx: Context): AugmentTierData? = try {
-        val text = ctx.assets.open("augments.json").bufferedReader().use { it.readText() }
-        parseAugments(text).takeIf { usable(it) }
-    } catch (e: Exception) {
-        Log.w("TftData", "augments load failed", e)
-        null
-    }
-
-    /** Conditional refresh on Dispatchers.IO; Updated only on real change. */
-    fun refresh(ctx: Context): RefreshResult<AugmentTierData> =
-        RemoteCache.refresh(ctx, AUGMENTS_URL, CACHE_FILE, ETAG_FILE, ::parseAugments) {
-            !usable(it)
-        }
+    fun loadCached(ctx: Context): AugmentTierData? = repo.loadCached(ctx)
+    fun loadBundled(ctx: Context): AugmentTierData? = repo.loadBundled(ctx)
+    fun refresh(ctx: Context): RefreshResult<AugmentTierData> = repo.refresh(ctx)
 }

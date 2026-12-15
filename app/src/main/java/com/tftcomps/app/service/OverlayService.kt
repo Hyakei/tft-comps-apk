@@ -1033,14 +1033,17 @@ class OverlayService : Service() {
         return cv
     }
 
-    /** The MiniBar window's root: drags the bar by its grip zone
-     *  (left part of the title row), like the old in-panel mini
-     *  mode — drags are intercepted once they pass a small slop,
-     *  so taps and the bar's buttons still work. The dragged spot
-     *  is the bar's own (mini_x / mini_y, never the panel's
-     *  w_/h_ size keys), clamped on-screen, and a quick upward
-     *  fling docks. */
-    private inner class MiniRootLayout :
+    /**
+     * Shared drag behaviour for both overlay window roots: a drag
+     * starting in the window's grip zone moves the window, but is
+     * intercepted only once it passes a small slop, so taps and
+     * buttons in the zone still work. A quick upward fling docks
+     * (the <500ms duration guard matters: a slow upward drag to
+     * reposition near the top must not dock). Subclasses supply
+     * only what differs: the grip zone, which window params move,
+     * how the position clamps, and what happens on release.
+     */
+    private abstract inner class DragRootLayout :
         android.widget.FrameLayout(this@OverlayService) {
         private var dragStartX = 0f
         private var dragStartY = 0f
@@ -1050,21 +1053,37 @@ class OverlayService : Service() {
         private var dragging = false
         private var dragDownT = 0L
 
+        /** True when a touch-down at (x, y) may become a window drag. */
+        protected abstract fun isGripZone(x: Float, y: Float): Boolean
+
+        /** The window params this root drags, or null when not shown. */
+        protected abstract fun windowParams(): WindowManager.LayoutParams?
+
+        /** Clamp a dragged position on-screen for this window. */
+        protected abstract fun clampDrag(
+            params: WindowManager.LayoutParams, x: Int, y: Int
+        ): Pair<Int, Int>
+
+        /** Apply a dragged position to the window. */
+        protected open fun applyDrag(params: WindowManager.LayoutParams) {
+            safeUpdateViewLayout(this, params)
+        }
+
+        /** Release without docking (persist the spot, if this window does). */
+        protected open fun onDragReleased(params: WindowManager.LayoutParams?) {}
+
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             return when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    // The whole badge + name region is the grip;
-                    // 208dp from the right edge stays clear of the
-                    // six action buttons (188dp + padding).
-                    dragCandidate = ev.x < width - dp(208) && ev.y < dp(52)
+                    dragCandidate = isGripZone(ev.x, ev.y)
                     dragging = false
                     dragDownT = System.currentTimeMillis()
                     dragStartX = ev.rawX
                     dragStartY = ev.rawY
-                    val mp = miniParams
-                    if (mp != null) {
-                        dragWinX = mp.x
-                        dragWinY = mp.y
+                    val p = windowParams()
+                    if (p != null) {
+                        dragWinX = p.x
+                        dragWinY = p.y
                     }
                     false
                 }
@@ -1084,20 +1103,18 @@ class OverlayService : Service() {
 
         override fun onTouchEvent(ev: MotionEvent): Boolean {
             if (dragging) {
-                val mp = miniParams
+                val p = windowParams()
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_MOVE -> {
-                        if (mp != null) {
-                            val (x, y) = clampedMiniPos(
+                        if (p != null) {
+                            val (x, y) = clampDrag(
+                                p,
                                 dragWinX + (ev.rawX - dragStartX).roundToInt(),
                                 dragWinY + (ev.rawY - dragStartY).roundToInt()
                             )
-                            mp.x = x
-                            mp.y = y
-                            val root = miniRoot
-                            if (miniShown && root != null) {
-                                safeUpdateViewLayout(root, mp)
-                            }
+                            p.x = x
+                            p.y = y
+                            applyDrag(p)
                         }
                         return true
                     }
@@ -1106,21 +1123,13 @@ class OverlayService : Service() {
                         val dx = ev.rawX - dragStartX
                         dragging = false
                         dragCandidate = false
-                        // A quick upward fling from the bar docks
-                        // (the <500ms duration guard matters: a
-                        // slow upward drag to reposition near the
-                        // top must not dock).
                         if (ev.actionMasked == MotionEvent.ACTION_UP &&
                             dy < -dp(50) && abs(dy) > abs(dx) * 1.2f &&
                             System.currentTimeMillis() - dragDownT < 500
                         ) {
                             dock()
-                        } else if (mp != null) {
-                            getSharedPreferences(
-                                "overlay", android.content.Context.MODE_PRIVATE
-                            ).edit()
-                                .putInt("mini_x", mp.x).putInt("mini_y", mp.y)
-                                .apply()
+                        } else {
+                            onDragReleased(p)
                         }
                         return true
                     }
@@ -1131,88 +1140,55 @@ class OverlayService : Service() {
         }
     }
 
+    /** The MiniBar window's root: drags the bar by its grip zone
+     *  (left part of the title row), like the old in-panel mini
+     *  mode. The dragged spot is the bar's own (mini_x / mini_y,
+     *  never the panel's w_/h_ size keys), clamped on-screen. */
+    private inner class MiniRootLayout : DragRootLayout() {
+        override fun isGripZone(x: Float, y: Float): Boolean =
+            // The whole badge + name region is the grip; 208dp
+            // from the right edge stays clear of the six action
+            // buttons (188dp + padding).
+            x < width - dp(208) && y < dp(52)
+
+        override fun windowParams(): WindowManager.LayoutParams? = miniParams
+
+        override fun clampDrag(
+            params: WindowManager.LayoutParams, x: Int, y: Int
+        ): Pair<Int, Int> = clampedMiniPos(x, y)
+
+        override fun applyDrag(params: WindowManager.LayoutParams) {
+            val root = miniRoot
+            if (miniShown && root != null) {
+                safeUpdateViewLayout(root, params)
+            }
+        }
+
+        override fun onDragReleased(params: WindowManager.LayoutParams?) {
+            if (params != null) {
+                getSharedPreferences(
+                    "overlay", android.content.Context.MODE_PRIVATE
+                ).edit()
+                    .putInt("mini_x", params.x).putInt("mini_y", params.y)
+                    .apply()
+            }
+        }
+    }
+
     /** The panel window's root: drags starting in the top 52dp
      *  zone move the panel, replacing the old visible 26dp drag
-     *  strip so the content reaches the panel's top edge. Like
-     *  MiniRootLayout, the drag is intercepted only once it
-     *  passes a small slop, so taps on the — / ✕ buttons (list)
-     *  and the back / — / ✕ bar (guide) still work; a scroll
-     *  that starts in the top zone becomes a panel drag
-     *  instead. A quick upward fling docks, as the strip did. */
-    private inner class PanelRootLayout :
-        android.widget.FrameLayout(this@OverlayService) {
-        private var dragStartX = 0f
-        private var dragStartY = 0f
-        private var dragWinX = 0
-        private var dragWinY = 0
-        private var dragCandidate = false
-        private var dragging = false
-        private var dragDownT = 0L
+     *  strip so the content reaches the panel's top edge. Taps on
+     *  the — / ✕ buttons (list) and the back / — / ✕ bar (guide)
+     *  still work; a scroll that starts in the top zone becomes
+     *  a panel drag instead. */
+    private inner class PanelRootLayout : DragRootLayout() {
+        override fun isGripZone(x: Float, y: Float): Boolean = y < dp(52)
 
-        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-            return when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    dragCandidate = ev.y < dp(52)
-                    dragging = false
-                    dragDownT = System.currentTimeMillis()
-                    dragStartX = ev.rawX
-                    dragStartY = ev.rawY
-                    val pp = panelParams
-                    if (pp != null) {
-                        dragWinX = pp.x
-                        dragWinY = pp.y
-                    }
-                    false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (dragCandidate && !dragging &&
-                        (abs(ev.rawX - dragStartX) > dp(6) || abs(ev.rawY - dragStartY) > dp(6))
-                    ) {
-                        dragging = true
-                        true
-                    } else {
-                        false
-                    }
-                }
-                else -> false
-            }
-        }
+        override fun windowParams(): WindowManager.LayoutParams? = panelParams
 
-        override fun onTouchEvent(ev: MotionEvent): Boolean {
-            if (dragging) {
-                val pp = panelParams
-                when (ev.actionMasked) {
-                    MotionEvent.ACTION_MOVE -> {
-                        if (pp != null) {
-                            val (x, y) = clampedPanelPos(
-                                pp,
-                                dragWinX + (ev.rawX - dragStartX).roundToInt(),
-                                dragWinY + (ev.rawY - dragStartY).roundToInt()
-                            )
-                            pp.x = x
-                            pp.y = y
-                            safeUpdateViewLayout(this, pp)
-                        }
-                        return true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        val dy = ev.rawY - dragStartY
-                        val dx = ev.rawX - dragStartX
-                        dragging = false
-                        dragCandidate = false
-                        if (ev.actionMasked == MotionEvent.ACTION_UP &&
-                            dy < -dp(50) && abs(dy) > abs(dx) * 1.2f &&
-                            System.currentTimeMillis() - dragDownT < 500
-                        ) {
-                            dock()
-                        }
-                        return true
-                    }
-                    else -> return true
-                }
-            }
-            return super.onTouchEvent(ev)
-        }
+        override fun clampDrag(
+            params: WindowManager.LayoutParams, x: Int, y: Int
+        ): Pair<Int, Int> = clampedPanelPos(params, x, y)
     }
 
     // ----- Edge dock: swipe up tucks the float into a slim edge tab -----

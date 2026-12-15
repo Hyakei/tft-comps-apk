@@ -1,8 +1,6 @@
 package com.tftcomps.app.data
 
 import android.content.Context
-import android.util.Log
-import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -293,13 +291,6 @@ fun parseLbb(text: String): LbbData {
 }
 
 object LbbRepo {
-    private const val LBB_URL =
-        "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/lbb.json"
-    private const val CACHE_FILE = "cache_lbb.json"
-    private const val ETAG_FILE = "cache_lbb.etag"
-
-    private fun cacheFile(ctx: Context) = File(ctx.filesDir, CACHE_FILE)
-
     // In-memory copy so reopening the Info tab (or switching its
     // sub-tabs) paints instantly instead of re-reading and re-parsing
     // the payload from disk behind a spinner every time.
@@ -321,33 +312,23 @@ object LbbRepo {
     private fun usable(d: LbbData) =
         d.shopLevels.size >= 8 && d.augmentOdds.size >= 12 && d.encounters.size >= 20
 
+    private val repo = JsonRepo(
+        url = "https://raw.githubusercontent.com/Hyakei/tft-comps-apk/main/lbb.json",
+        cacheName = "cache_lbb.json",
+        etagName = "cache_lbb.etag",
+        bundledAsset = "lbb.json",
+        logLabel = "lbb",
+        parse = ::parseLbb,
+        usable = ::usable,
+        memoryPeek = { memory },
+        onCachedLoaded = { memory = it },
+        // Bundled only seeds the memory copy, never replaces a
+        // fresher cached/refreshed payload already in hand.
+        onBundledLoaded = { if (memory == null) memory = it },
+        onRefreshed = { memory = it }
+    )
 
-    /** Last successfully fetched server payload (see AugmentRepo). */
-    fun loadCached(ctx: Context): LbbData? = memory ?: try {
-        val f = cacheFile(ctx)
-        if (!f.exists()) null
-        else parseLbb(f.readText())
-            .takeIf { usable(it) }
-            ?.also { memory = it }
-    } catch (e: Exception) {
-        Log.w("TftData", "lbb load failed", e)
-        null
-    }
-
-    /** Bundled asset — fallback for first install / offline (see AugmentRepo). */
-    fun loadBundled(ctx: Context): LbbData? = try {
-        val text = ctx.assets.open("lbb.json").bufferedReader().use { it.readText() }
-        parseLbb(text).takeIf { usable(it) }?.also { if (memory == null) memory = it }
-    } catch (e: Exception) {
-        Log.w("TftData", "lbb load failed", e)
-        null
-    }
-
-    /** Conditional refresh on Dispatchers.IO; Updated only on real change. */
-    fun refresh(ctx: Context): RefreshResult<LbbData> =
-        RemoteCache.refresh(ctx, LBB_URL, CACHE_FILE, ETAG_FILE, ::parseLbb) {
-            !usable(it)
-        }.also { r ->
-            if (r is RefreshResult.Updated) memory = r.data
-        }
+    fun loadCached(ctx: Context): LbbData? = repo.loadCached(ctx)
+    fun loadBundled(ctx: Context): LbbData? = repo.loadBundled(ctx)
+    fun refresh(ctx: Context): RefreshResult<LbbData> = repo.refresh(ctx)
 }
