@@ -30,7 +30,11 @@ android {
         }
         release {
             signingConfig signingConfigs.release
-            minifyEnabled false
+            // R8 on (audit #15): shrinks unused Compose/library code.
+            // JSON parsing is manual (no reflection), so no keep
+            // rules are needed; verify on device after enabling.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
