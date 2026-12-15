@@ -41,6 +41,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,6 +100,8 @@ fun MiniBar(
     onToggleExpand: () -> Unit = {},
     augmentData: AugmentTierData? = null,
     stats: StatsData? = null,
+    initialScroll: Int = 0,
+    onScrollChanged: (String, Int) -> Unit = { _, _ -> },
     onOpenComp: (Triple<String, String, String>) -> Unit = {},
     onCopy: (String) -> Unit,
     onList: () -> Unit,
@@ -114,8 +118,18 @@ fun MiniBar(
     var itemNameNote by remember(slug) { mutableStateOf<String?>(null) }
     // Hoisted out of the expanded block: created inside it, the
     // state was disposed on every collapse and the panel reopened
-    // scrolled to the top instead of where the user left it.
-    val miniScrollState = remember(slug) { androidx.compose.foundation.ScrollState(0) }
+    // scrolled to the top instead of where the user left it. The
+    // service's saved value seeds it across dock/reopen too (the
+    // whole ComposeView is recreated then), mirroring the panel
+    // guide's scroll; a different comp starts at the top because
+    // the caller passes 0 for a slug mismatch.
+    val miniScrollState = remember(slug) {
+        androidx.compose.foundation.ScrollState(initialScroll)
+    }
+    LaunchedEffect(miniScrollState, slug) {
+        snapshotFlow { miniScrollState.value }
+            .collect { v -> onScrollChanged(slug, v) }
+    }
     val openUnit: (UnitEntry) -> Unit = { u ->
         if (stats?.units?.containsKey(u.icon) == true) {
             if (!expanded) onToggleExpand()

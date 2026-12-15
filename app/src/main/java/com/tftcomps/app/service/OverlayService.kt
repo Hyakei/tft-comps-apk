@@ -192,6 +192,8 @@ class OverlayService : Service() {
     private var savedListOffset = 0
     private var savedGuideScroll = 0
     private var savedGuideSlug: String? = null
+    private var savedMiniScroll = 0
+    private var savedMiniSlug: String? = null
 
     // The last loaded comp/stats payloads, held by the service so a
     // fresh ComposeView (every reopen from the edge tab) starts with
@@ -1001,6 +1003,11 @@ class OverlayService : Service() {
                         expanded = miniExpanded,
                         augmentData = loadedAugments,
                         stats = loadedStats,
+                        initialScroll =
+                            if (savedMiniSlug == cur.third) savedMiniScroll else 0,
+                        onScrollChanged = { slug, v ->
+                            savedMiniSlug = slug; savedMiniScroll = v
+                        },
                         onToggleExpand = { toggleMiniExpanded() },
                         onOpenComp = { sel ->
                             current = sel
