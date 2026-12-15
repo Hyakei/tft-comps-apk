@@ -32,6 +32,10 @@ jobs:
       - name: Validate comp + stats data
         run: python3 scripts/validate_data.py
 
+      - name: Run sync script unit tests
+        working-directory: scripts
+        run: python3 -m unittest test_scripts -v
+
   bot:
     runs-on: ubuntu-latest
     timeout-minutes: 5

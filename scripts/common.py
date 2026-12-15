@@ -6,10 +6,48 @@ it so transient failures retry in one place. Before this, each
 script had its own one-shot get() and a single 5xx/DNS hiccup
 aborted the whole 6-hourly sync.
 """
+import re
 import sys
 import time
 import urllib.error
 import urllib.request
+
+# --- Current set: THE single place to change on a set rollover ---
+# Every sync script and the validator derive set-specific values
+# from these instead of hardcoding them (audit 2026-12-16: Set 19
+# was scattered across scripts, team codes, slugs and UI labels).
+# Editorial per-set data (FAMILIES, EXCLUDE, PARENT_INFO, validator
+# floors) still needs a human pass on rollover, but it now hangs
+# off SET/SET_SLUG_PREFIX so nothing silently points at the old set.
+SET = 19
+SET_SLUG_PREFIX = f'set-{SET}-'
+TEAM_CODE_SUFFIX = f'TFTSet{SET}'
+# Only used if the tierlist page can't be read; the validator
+# cross-checks all datasets, so a stale label fails validation
+# rather than publishing. Bump alongside SET.
+PATCH_FALLBACK = '19.1c'
+
+
+def slug(name):
+    """Academy comp slug for a bare name, e.g. slug('ahri-alune')."""
+    return SET_SLUG_PREFIX + name
+
+
+def parse_patch_label(html):
+    """Patch label from tierlist page HTML, e.g. '19.1c', or None."""
+    m = re.search(r'Patch\s+(\d+\.\d+[a-z]?)', html)
+    return m.group(1) if m else None
+
+
+def team_code(hex_segments):
+    """In-game team code: '02' + unit hexIndex segments, padded
+    with '000' to exactly 10 slots, + set suffix. Padding to 10
+    (not a single '000') is load-bearing: the game rejects
+    shorter codes (found 2026-12-03, 28/46 stored codes wrong)."""
+    segs = [h for h in hex_segments if h]
+    assert len(segs) <= 10, f'team code overflow: {len(segs)} segments'
+    return '02' + ''.join(segs) + '000' * (10 - len(segs)) + TEAM_CODE_SUFFIX
+
 
 # Backoff between attempts (seconds); len + 1 = total attempts.
 _RETRY_DELAYS = (2, 5, 12)

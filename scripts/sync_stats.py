@@ -19,6 +19,7 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+from common import PATCH_FALLBACK, SET  # scripts/common.py
 from common import get as _get  # retrying fetch (scripts/common.py)
 
 def get(url):
@@ -42,14 +43,14 @@ def pb(coll, filter_expr=None, per_page=500):
         page += 1
 
 # ---------- Academy static data ----------
-champs = pb('better_champions', '(set=19)', 200)
+champs = pb('better_champions', f'(set={SET})', 200)
 traits_pb = pb('better_traits', None, 500)
 trait_name = {t['apiName']: t['name'] for t in traits_pb}
-items_pb = pb('better_items', '(set=19)', 500)
+items_pb = pb('better_items', f'(set={SET})', 500)
 item_info = {}
 for it in items_pb:
     item_info[it['apiName']] = it
-print(f'champions {len(champs)}, traits {len(trait_name)}, items(set19) {len(item_info)}', file=sys.stderr)
+print(f'champions {len(champs)}, traits {len(trait_name)}, items(set{SET}) {len(item_info)}', file=sys.stderr)
 
 PCT_KEYS = {'ad', 'ap', 'as', 'crit', 'critDamage', 'damageAmp', 'omnivamp', 'ov'}
 LABELS = {'ad': 'AD', 'ap': 'AP', 'as': 'AS', 'crit': 'Crit', 'hp': 'HP',
@@ -517,7 +518,7 @@ for r in traits_feed['results']:
 traits_out.sort(key=lambda r: -r['games'])
 print(f'traits: {len(traits_out)}', file=sys.stderr)
 
-out = {'patch': data.get('patch', '19.1'), 'units': units_out, 'items': items_out, 'traits': traits_out}
+out = {'patch': data.get('patch', PATCH_FALLBACK), 'units': units_out, 'items': items_out, 'traits': traits_out}
 blob = json.dumps(out, separators=(',', ':'), ensure_ascii=False)
 open(f'{ROOT}/stats.json', 'w').write(blob)
 open(f'{ROOT}/app/src/main/assets/stats.json', 'w').write(blob)

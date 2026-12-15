@@ -114,6 +114,35 @@
 - The 6-hour data auto-sync moved to a GitHub Actions workflow (`.github/workflows/sync-data.yml`)
 - `README.md` rewritten: download & install, features, data sync, signing-key upgrade note, project layout
 
+## v2.1.2 (2026-12-04)
+
+### What's new
+- **X Tier sub-ratings** — situational comps now show their A / B / C badge from TFT Academy on the comp card (Lifeguard Renekton A, Gu Feng B, He's Electric Kennen C, and the rest)
+- **Floating overlay scroll fix** — returning from the mini bar to the full tier list now restores your scroll position instead of jumping to the top
+
+### Data
+- Patch 19.1b: Heartsteel and Sad Sax drop to C Tier; Samira Qiyana guide updated
+- MetaTFT stats refreshed — 4 new items (Frying Pan, Radiant Bloodthirster, Radiant Titan's Resolve, Radiant Bramble Vest), Vladimir up to A
+
+## v2.1.1 (2026-12-04)
+
+### Fixed
+- **Scroll position** — the tier list now remembers where you were. Open a comp from B Tier, press Back, and you land back at B Tier instead of jumping to the top. Typing in search still restarts the list at the top.
+
+### Data
+- Set 19 · Patch 19.1b — comp data and MetaTFT stats keep auto-syncing every 6 hours
+
+## v2.1 (2026-12-04)
+
+### What's new
+- **In-app updates** — the app now checks GitHub Releases on startup and offers "Update Sekarang" with an in-app install when a newer version is out
+- **Minimalist main list** — flat comp rows with hairline dividers and flat header buttons (trait chips kept)
+- **Stats drawer** now opens when tapping units in Flex Units and Early Units too, not just the Final Board
+- **Unlock counts fixed** — required unlocks are now counted from the Final Board only (e.g. Ionic Spazz correctly shows 2)
+
+### Data
+- Set 19 · Patch 19.1b — comp data and MetaTFT stats keep auto-syncing every 6 hours
+
 ## v2.0 — TFT_TESTING_9 (2026-12-03)
 
 ### Comp list — redesigned

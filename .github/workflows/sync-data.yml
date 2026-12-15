@@ -87,7 +87,10 @@ jobs:
       - name: Copy synced data into the fresh checkout
         run: |
           cp synced/data.json synced/stats.json synced/augments.json synced/lbb.json .
-          cp -r synced/app/src/main/assets/. app/src/main/assets/
+          # rsync --delete (not cp -r) so icons pruned by the sync
+          # (e.g. stale augment art) are deleted in the repo too;
+          # cp -r only ever added/overwrote, so prunes never landed.
+          rsync -a --delete synced/app/src/main/assets/ app/src/main/assets/
       - name: Commit and push changes
         run: |
           if [ -n "$(git status --porcelain -- data.json stats.json augments.json lbb.json app/src/main/assets)" ]; then

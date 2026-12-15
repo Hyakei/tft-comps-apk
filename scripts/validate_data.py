@@ -23,7 +23,7 @@ ASSETS = ROOT / "app" / "src" / "main" / "assets"
 errors = []
 warnings = []
 
-# Minimum-content floors (Set 19 baseline, Dec 2026: 52 guides / 40 tier
+# Minimum-content floors (current-set baseline, Dec 2026: 52 guides / 40 tier
 # rows / 91 units / 144 items / 111 traits). The sync workflow auto-commits
 # whatever the upstream APIs return; without floors, an empty-but-200
 # upstream response would silently poison data.json/stats.json and the

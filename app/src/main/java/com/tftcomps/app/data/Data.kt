@@ -9,6 +9,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Collections
 
+// ---------- Current set: THE single place to change on rollover ----------
+
+/** Mirror of SET in scripts/common.py. UI labels and comp slugs
+ *  derive from this instead of hardcoding the set number (audit
+ *  2026-12-16). Editorial per-set data (PARENT_INFO below) still
+ *  needs a human pass on rollover. */
+object SetConfig {
+    const val SET = 19
+    const val LABEL = "Set $SET"
+    const val SLUG_PREFIX = "set-$SET-"
+    fun slug(name: String) = SLUG_PREFIX + name
+}
+
 // ---------- Shared constants (same values the web UI used) ----------
 
 val TIER_COLORS = mapOf(
@@ -30,13 +43,13 @@ fun ringColor(cost: Int): Color = when (cost) {
 /** Family parents whose name/tier may be missing from the tier list
  *  (e.g. Foxtrot Ahri, whose main-list slot belongs to Ahri Alune). */
 val PARENT_INFO = mapOf(
-    "set-19-foxtrot-ahri" to ("Foxtrot Ahri" to "A"),
-    "set-19-goth-baddie" to ("Goth Baddie" to "A"),
-    "set-19-ad-juggs-vayne" to ("AD Juggs Vayne" to "A"),
-    "set-19-pentakayle" to ("Pentakayle" to "A"),
-    "set-19-beach-rock" to ("Beach Rock" to "A"),
-    "set-19-draven-viego" to ("Draven Viego" to "B"),
-    "set-19-ap-juggs-yuumi" to ("AP Juggs Yuumi" to "B")
+    SetConfig.slug("foxtrot-ahri") to ("Foxtrot Ahri" to "A"),
+    SetConfig.slug("goth-baddie") to ("Goth Baddie" to "A"),
+    SetConfig.slug("ad-juggs-vayne") to ("AD Juggs Vayne" to "A"),
+    SetConfig.slug("pentakayle") to ("Pentakayle" to "A"),
+    SetConfig.slug("beach-rock") to ("Beach Rock" to "A"),
+    SetConfig.slug("draven-viego") to ("Draven Viego" to "B"),
+    SetConfig.slug("ap-juggs-yuumi") to ("AP Juggs Yuumi" to "B")
 )
 
 // ---------- Models ----------

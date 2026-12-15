@@ -646,7 +646,7 @@ class MainActivity : ComponentActivity() {
                                         maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        "Set 19 · Patch ${d.patch}",
+                                        "${SetConfig.LABEL} · Patch ${d.patch}",
                                         fontSize = 11.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis

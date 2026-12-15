@@ -2,7 +2,7 @@
 """Regenerate data.json (comp tiers/guides/subs) from TFT Academy + LBB.
 
 Sources:
-- Tier list + guides: https://tftacademy.com/api/tierlist/comps?set=19
+- Tier list + guides: TFT Academy tierlist API (?set=<SET> in common.py)
 - Champions / traits / guide mainAugment: PocketBase https://api.tftacademy.com
   (better_champions, better_traits, better_guides, better_augments)
 - Unlock conditions: Little Buddy Bot set page
@@ -28,11 +28,11 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from common import get  # retrying fetch (scripts/common.py)
+from common import (PATCH_FALLBACK, SET, SET_SLUG_PREFIX, get, slug,
+                    parse_patch_label, team_code)  # scripts/common.py
 
 ROOT = Path(__file__).parent.parent
-PATCH_FALLBACK = '19.1c'  # only if the tierlist page can't be read
-EXCLUDE = {'set-19-classic-rock'}
+EXCLUDE = {slug('classic-rock')}
 
 
 def current_patch():
@@ -48,9 +48,9 @@ def current_patch():
     """
     try:
         html = get('https://tftacademy.com/tierlist/comps').decode('utf-8', 'replace')
-        m = re.search(r'Patch\s+(\d+\.\d+[a-z]?)', html)
-        if m:
-            return m.group(1)
+        label = parse_patch_label(html)
+        if label:
+            return label
         print('WARNING no Patch label on tierlist page; using', PATCH_FALLBACK,
               file=sys.stderr)
     except Exception as e:
@@ -60,15 +60,15 @@ def current_patch():
 
 # parent slug -> variant slugs (display order follows displayIndex)
 FAMILIES = {
-    'set-19-foxtrot-ahri': ['set-19-ahri-alune', 'set-19-ahri-yuumi'],
-    'set-19-goth-baddie': ['set-19-vlad-romance'],
-    'set-19-rock-idol': ['set-19-ad-juggs-vayne', 'set-19-jazz-vayne'],
-    'set-19-ad-juggs-vayne': ['set-19-vayne-graves'],
-    'set-19-ashe-lulu': ['set-19-ashe-reroll'],
-    'set-19-pentakayle': ['set-19-jazz-pentakill'],
-    'set-19-beach-rock': ['set-19-graves-juggs', 'set-19-swiftstriker-graves', 'set-19-beach-spark'],
-    'set-19-draven-viego': ['set-19-draven-kaisa'],
-    'set-19-ap-juggs-yuumi': ['set-19-ap-juggs-kayle'],
+    slug('foxtrot-ahri'): [slug('ahri-alune'), slug('ahri-yuumi')],
+    slug('goth-baddie'): [slug('vlad-romance')],
+    slug('rock-idol'): [slug('ad-juggs-vayne'), slug('jazz-vayne')],
+    slug('ad-juggs-vayne'): [slug('vayne-graves')],
+    slug('ashe-lulu'): [slug('ashe-reroll')],
+    slug('pentakayle'): [slug('jazz-pentakill')],
+    slug('beach-rock'): [slug('graves-juggs'), slug('swiftstriker-graves'), slug('beach-spark')],
+    slug('draven-viego'): [slug('draven-kaisa')],
+    slug('ap-juggs-yuumi'): [slug('ap-juggs-kayle')],
 }
 
 # Unlock conditions from Little Buddy Bot's set page, keyed by
@@ -137,10 +137,10 @@ def icon_file(api_name):
     return 'DA_Ahri19.webp' if api_name == 'DA_19_Ahri' else api_name + '.webp'
 
 
-def display_name(slug):
-    rest = slug.removeprefix('set-19-')
+def display_name(comp_slug):
+    rest = comp_slug.removeprefix(SET_SLUG_PREFIX)
     if rest.startswith('r-and-b-'):
-        return 'R&B ' + display_name('set-19-' + rest[len('r-and-b-'):])
+        return 'R&B ' + display_name(slug(rest[len('r-and-b-'):]))
     return ' '.join(WORD_MAP.get(w, w.capitalize()) for w in rest.split('-'))
 
 
@@ -151,7 +151,7 @@ def play_label(style):
 
 
 def main():
-    api = json.loads(get('https://tftacademy.com/api/tierlist/comps?set=19'))
+    api = json.loads(get(f'https://tftacademy.com/api/tierlist/comps?set={SET}'))
     # Academy drafts carry an empty compSlug (e.g. "ReneGraves (copy)",
     # unpublished, created 2026-12-04) — skip them, they have no usable
     # slug/title and would otherwise trip the orphan-guide guard.
@@ -162,9 +162,9 @@ def main():
     api_guides = [g for g in api['guides'] if g['compSlug'] and g['compSlug'] not in EXCLUDE]
     by_slug = {g['compSlug']: g for g in api_guides}
 
-    champs = {c['apiName']: c for c in pb_all('better_champions', '(set=19)')}
+    champs = {c['apiName']: c for c in pb_all('better_champions', f'(set={SET})')}
     traits_pb = {t['apiName']: t for t in pb_all('better_traits')}
-    pb_guides = {g['compSlug']: g for g in pb_all('better_guides', '(set=19)')}
+    pb_guides = {g['compSlug']: g for g in pb_all('better_guides', f'(set={SET})')}
 
     def champ(api_name):
         c = champs[api_name]
@@ -222,14 +222,9 @@ def main():
         out.sort(key=lambda e: (-e[2], e[1]))
         return out
 
-    def team_code(board_units):
-        segs = []
-        for u in board_units:
-            hx = champs[u['apiName']].get('hexIndex') or ''
-            if hx:
-                segs.append(hx)
-        assert len(segs) <= 10, f'team code overflow: {len(segs)} segments'
-        return '02' + ''.join(segs) + '000' * (10 - len(segs)) + 'TFTSet19'
+    def board_team_code(board_units):
+        return team_code(champs[u['apiName']].get('hexIndex') or ''
+                         for u in board_units)
 
     old = json.loads((ROOT / 'data.json').read_text())
     guides_out = {}
@@ -310,7 +305,7 @@ def main():
         out['early'] = [unit_entry(u) for u in g.get('earlyComp') or []]
         out['flex'] = flex
         out['pos'] = pos
-        out['teamcode'] = team_code(final)
+        out['teamcode'] = board_team_code(final)
         out['play'] = play_label(g['style'])
         out['body'] = body
         out['iprio'] = [c['apiName'] for c in g.get('carousel') or []]

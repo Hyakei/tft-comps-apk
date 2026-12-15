@@ -2,6 +2,7 @@ package com.tftcomps.app.ui
 
 import com.tftcomps.app.data.CompData
 import com.tftcomps.app.data.Prefs
+import com.tftcomps.app.data.SetConfig
 import com.tftcomps.app.data.StatsData
 import com.tftcomps.app.util.CrashLog
 
@@ -341,7 +342,7 @@ fun SettingsScreen(
         SettingsCard("Appearance & Stats") {
             SettingToggle(
                 "Wallpaper colors",
-                "Tint the app with your wallpaper's colors (Monet). Off uses the fixed dark theme",
+                "Tint the app with your wallpaper's colors (Monet). Off uses the fixed theme colors",
                 monet
             ) { onMonetChange(it) }
             CardDivider()
@@ -428,7 +429,7 @@ fun SettingsScreen(
             CardDivider()
             SettingAction(
                 "Sync now",
-                "Set 19 · Patch ${data.patch} · ${data.guides.size} guides · " +
+                "${SetConfig.LABEL} · Patch ${data.patch} · ${data.guides.size} guides · " +
                     "${data.tiers.sumOf { t -> t.second.size }} comps in the list" +
                     (if (stats != null) " · ${stats.units.size} units with stats" else ""),
                 if (syncing) "Syncing…" else "Sync",
@@ -527,7 +528,7 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "Set 19 · Patch ${data.patch}", fontSize = 20.sp,
+                "${SetConfig.LABEL} · Patch ${data.patch}", fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 4.dp)

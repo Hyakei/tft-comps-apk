@@ -3,11 +3,11 @@
 
 Sources:
 - Tier lists by rarity x stage:
-  https://tftacademy.com/api/tierlist/augments?set=19
+  TFT Academy augments tierlist API (?set=<SET> in common.py)
   (12 entries: augmenttier 1=Silver/2=Gold/3=Prismatic x stage
   All/2-1/3-2/4-2, each with S/A/B/C apiName lists)
 - Augment details (name, description, stages, rarity):
-  PocketBase better_augments filtered to set=19
+  PocketBase better_augments filtered to the current set
 - Icons: https://assets.tftacademy.com/augments/{apiName}.webp
   (400x400 at source; resized to 128x128 WebP to match the other
   bundled icons and keep the APK size sane)
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from common import get  # retrying fetch (scripts/common.py)
+from common import PATCH_FALLBACK, SET, get  # scripts/common.py
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -36,7 +36,6 @@ except ImportError:
 
 ROOT = Path(__file__).parent.parent
 ASSETS = ROOT / 'app' / 'src' / 'main' / 'assets'
-SET = 19
 STAGE_ORDER = ['All', '2-1', '3-2', '4-2']
 RARITY_LABELS = {1: 'Silver', 2: 'Gold', 3: 'Prismatic'}
 API_RE = re.compile(r'^[A-Za-z0-9_+]+$')
@@ -237,9 +236,9 @@ def main():
             print(f'WARNING icon {api}: {err}', file=sys.stderr)
 
     try:
-        patch = json.loads((ROOT / 'data.json').read_text()).get('patch', '19.1b')
+        patch = json.loads((ROOT / 'data.json').read_text()).get('patch', PATCH_FALLBACK)
     except Exception:
-        patch = '19.1b'
+        patch = PATCH_FALLBACK
 
     data = {'patch': patch, 'lists': lists, 'augments': augments}
     text = json.dumps(data, ensure_ascii=False, separators=(',', ':'))

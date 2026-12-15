@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Stats browser: Champions / Items / Traits tabs over the same stats.json
- * that feeds the unit drawer. Opened from the main header's chart button.
+ * that feeds the unit drawer. Opened from the Stats bottom-nav destination.
  */
 @Composable
 internal fun ChampionsTab(

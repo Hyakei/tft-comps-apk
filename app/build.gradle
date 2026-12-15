@@ -62,4 +62,8 @@ dependencies {
     implementation 'androidx.activity:activity-compose:1.9.3'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.6'
     implementation 'androidx.savedstate:savedstate-ktx:1.2.1'
+    // Used directly in 9 files; declared explicitly instead of
+    // relying on the transitive copy from lifecycle/compose.
+    // 1.7.3 matches what those currently resolve, so no change.
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
 }
