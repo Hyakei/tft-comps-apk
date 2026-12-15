@@ -13,3 +13,7 @@ captures/
 *.keystore
 *.pkcs12
 key.properties
+.env
+state.json*
+__pycache__/
+*.apk

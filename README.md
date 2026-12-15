@@ -1,7 +1,7 @@
 # TFT Comps — Android App
 
-Unofficial companion app for Teamfight Tactics **Set 19 (Patch 19.1b)**.  
-Comp guides from [TFT Academy](https://tftacademy.com/tierlist/comps), stats from [MetaTFT](https://www.metatft.com), and unlock conditions from [Mobalytics](https://mobalytics.gg/tft/unlocks).
+Unofficial companion app for Teamfight Tactics **Set 19** (the patch label is read automatically from TFT Academy on every data sync).  
+Comp guides from [TFT Academy](https://tftacademy.com/tierlist/comps), stats from [MetaTFT](https://www.metatft.com), and unlock conditions from [Little Buddy Bot](https://www.littlebuddybot.com/en/set/).
 
 <img src="docs/screenshot-tier-list.jpg" width="320" alt="TFT Comps — Set 19 tier list with comp cards">
 
@@ -15,21 +15,22 @@ Download the APK from the **[Latest Release](https://github.com/Hyakei/tft-comps
 
 ## Features
 
-- **Tier list** — All comps (S / A / B / C / X), searchable, with play-style chips (`Fast 8`, `1-Cost Reroll`, …), unlock badges, and carry items shown directly on the hex
+- **Tier list** — All comps (S / A / B / C / X), searchable, with play-style chips (`Fast 8`, `1-Cost Reroll`, …), unlock badges, carry items shown directly on the hex, and pinned **Favorites / Recents** sections
 - **Full in-app guides** — Team code copy, required augment, unlock list, sub-comps, level-up path, early / flex / alt units, item priority, and a positioning board with item fans and optional champion names
-- **Floating overlay** — Edge tab that opens a resizable panel over the game with the comp list, mini bar, and full guide, each with back / dock / close controls
+- **Floating overlay** — Edge tab that opens a resizable panel over the game with the comp list and full guide; the **MiniBar** floats in its own window and expands into the full guide in place (expand state remembered), each with back / dock / close controls
 - **Unit stats drawer** — Tap any champion on the board for base stats per star level, performance, best builds, and best items (MetaTFT, Platinum+)
-- **Stats menu** — Champions, Items, and Traits tables in a MetaTFT-style layout with cost/type filters, item detail sheets, and search
+- **Stats menu** — Champions, Items, Traits, and Augments tables in a MetaTFT-style layout with cost/type filters, detail sheets, and search
+- **Info tables** — Shop/augment odds, player damage, and trait reference tables (Little Buddy Bot)
 - **In-app updater** — Checks GitHub Releases for newer versioned APKs and hands them straight to the Android installer
-- **Material 3** — Dark theme with dynamic wallpaper (Monet) colors
+- **Material 3** — Dark / Light / System theme modes with dynamic wallpaper (Monet) colors
 
 ## Data & Live Sync
 
 The app works offline using bundled assets and refreshes automatically when online:
 
-- On launch, it checks for updated `data.json` (comps) and `stats.json` (unit / item / trait stats) from the repository root (`raw.githubusercontent.com`) and caches them on disk.
+- On launch, it checks for updated `data.json` (comps), `stats.json` (unit / item / trait stats), `augments.json`, and `lbb.json` (reference tables) from the repository root (`raw.githubusercontent.com`) and caches them on disk.
 - Identical fallback copies live in `app/src/main/assets/` for first-launch and offline use.
-- Both files are **auto-synced every 6 hours** (comps from TFT Academy, stats from MetaTFT), so meta shifts reach the app without needing a new APK.
+- All files are **auto-synced every 6 hours** by GitHub Actions (`.github/workflows/sync-data.yml`): comps and augments from TFT Academy, stats from MetaTFT, unlock conditions and reference tables from Little Buddy Bot — so meta shifts and patch flips reach the app without needing a new APK. If Little Buddy Bot is unreachable the sync fails loudly instead of publishing stale unlock data.
 
 ### Sync Scripts
 
@@ -37,6 +38,7 @@ The app works offline using bundled assets and refreshes automatically when onli
 python3 scripts/sync_comps.py      # Sync data.json (root + assets)
 python3 scripts/sync_stats.py      # Sync stats.json (root + assets)
 python3 scripts/sync_augments.py   # Sync augments.json + icons (needs Pillow)
+python3 scripts/sync_lbb.py        # Sync lbb.json reference tables (Little Buddy Bot)
 python3 scripts/validate_data.py   # Validate generated data & icon references
 ```
 
@@ -73,15 +75,16 @@ Pull requests and pushes to `main` are checked automatically
 ## Project Structure
 
 ```text
-├── data.json / stats.json              # Live-sync copies fetched by the app
+├── data.json / stats.json / augments.json / lbb.json  # Live-sync copies fetched by the app
 ├── scripts/                            # Data sync & validation scripts
 └── app/src/main/
     ├── assets/                         # Offline fallback JSON + WebP icons
     └── java/com/tftcomps/app/
         ├── MainActivity.kt             # App entry point
-        ├── data/                       # Data, StatsData, Settings
+        ├── data/                       # Data, StatsData, AugmentsData, LbbData, JsonRepo, RemoteCache, Prefs
         ├── ui/
         │   ├── Ui.kt, AppIcons.kt      # Shared Compose UI & icons
+        │   ├── SettingsScreen.kt       # Settings UI
         │   ├── guide/                  # Comp guide screen, board, units, traits, tips
         │   └── stats/                  # Stats menu tabs & unit/item detail sheets
         ├── service/                    # Floating OverlayService, UI & lifecycle owners
@@ -100,4 +103,4 @@ Folder [`telegram-bot/`](telegram-bot/) berisi notifikasi Telegram berbasis GitH
 
 ## Disclaimer
 
-Unofficial fan project. Not affiliated with Riot Games, TFT Academy, MetaTFT, or Mobalytics. All game data and stats belong to their respective sources.
+Unofficial fan project. Not affiliated with Riot Games, TFT Academy, MetaTFT, or Little Buddy Bot. All game data and stats belong to their respective sources.

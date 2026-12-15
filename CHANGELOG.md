@@ -1,5 +1,19 @@
 # TFT Comps — Changelog
 
+## v2.3.1 (2026-12-13)
+
+### Install note
+- Same signing key as v2.1.3 and later, so updating in place works — **if you're coming from a build older than TFT_TESTING_46 / v2.1.3, uninstall the old app first** (the signing key changed, and Android cannot overwrite an app signed with a different key)
+
+### Floating overlay — MiniBar guide panel
+- The MiniBar now expands (chevron button, or tap the comp name) into the full guide inside the same window — Team Code, Required Augment, Needs unlock, Sub Comps, Final Board, Augments, Traits, Early Units, Item Priority, Positioning, Flex/Alt Builds and Tips
+- Unit, item and augment tiles open their stats sheets, just like in the app; the expand state is remembered
+
+### Data
+- **Unlock conditions now come from Little Buddy Bot**, refreshed on every data sync (previously a stale snapshot) — Yasuo now correctly shows 6 unique star levels, and True Damage Akali shows her own condition instead of K/DA Akali's
+- Fixed Shyvana (and Locke, Sona, Tibbers) tiles not opening their stats; their Health now shows the correct 1000
+- Comp data updated to patch 19.1c
+
 ## v2.3 (2026-12-08)
 
 ### Navigation — bottom bar
