@@ -345,7 +345,12 @@ object IconCache {
         } catch (e: Exception) {
             null
         }
-        if (bmp != null) cache.put(path, bmp) else missing.add(path)
+        if (bmp != null) cache.put(path, bmp) else {
+            // Cap the negative cache: a long session probing many
+            // bad paths must not grow it without bound.
+            if (missing.size > 512) missing.clear()
+            missing.add(path)
+        }
         return bmp
     }
 }

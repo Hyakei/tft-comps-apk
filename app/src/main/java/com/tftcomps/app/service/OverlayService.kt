@@ -923,9 +923,9 @@ class OverlayService : Service() {
 
     /** Clamps a panel position so the panel stays fully
      *  on-screen for the current display metrics (the MiniBar has
-     *  clampedMiniPos; the panel's DragTouch never clamped, so the
-     *  panel could be dragged off an edge and stranded there
-     *  across an orientation switch). */
+     *  clampedMiniPos; without this the panel could be dragged
+     *  off an edge and stranded there across an orientation
+     *  switch). */
     private fun clampedPanelPos(
         params: WindowManager.LayoutParams, x: Int, y: Int
     ): Pair<Int, Int> {
@@ -1107,9 +1107,9 @@ class OverlayService : Service() {
                         dragging = false
                         dragCandidate = false
                         // A quick upward fling from the bar docks
-                        // (the <500ms duration guard matches
-                        // DragTouch: a slow upward drag to
-                        // reposition near the top must not dock).
+                        // (the <500ms duration guard matters: a
+                        // slow upward drag to reposition near the
+                        // top must not dock).
                         if (ev.actionMasked == MotionEvent.ACTION_UP &&
                             dy < -dp(50) && abs(dy) > abs(dx) * 1.2f &&
                             System.currentTimeMillis() - dragDownT < 500
@@ -1440,62 +1440,5 @@ class OverlayService : Service() {
         // Landscape (in-game): sit near the top so the panel clears
         // the game's own HUD; portrait keeps the lower default.
         pp.y = if (land0) dp(16) else dp(90)
-    }
-
-    /** Drags a window by its LayoutParams; a small quick touch counts
-     *  as a tap, and a quick upward fling counts as a swipe-up. */
-    private inner class DragTouch(
-        private val params: WindowManager.LayoutParams,
-        private val view: View,
-        private val onTap: Runnable?,
-        private val onSwipeUp: Runnable? = null
-    ) : View.OnTouchListener {
-        private var startX = 0
-        private var startY = 0
-        private var downX = 0f
-        private var downY = 0f
-        private var downT = 0L
-
-        override fun onTouch(v: View, e: MotionEvent): Boolean {
-            return when (e.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = params.x
-                    startY = params.y
-                    downX = e.rawX
-                    downY = e.rawY
-                    downT = System.currentTimeMillis()
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val (cx, cy) = clampedPanelPos(
-                        params,
-                        startX + (e.rawX - downX).toInt(),
-                        startY + (e.rawY - downY).toInt()
-                    )
-                    params.x = cx
-                    params.y = cy
-                    safeUpdateViewLayout(view, params)
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val dy = e.rawY - downY
-                    val dx = e.rawX - downX
-                    val dt = System.currentTimeMillis() - downT
-                    if (onSwipeUp != null && dy < -dp(50) &&
-                        abs(dy) > abs(dx) * 1.2f && dt < 500
-                    ) {
-                        onSwipeUp.run()
-                    } else if (onTap != null &&
-                        abs(dx) < dp(8) &&
-                        abs(dy) < dp(8) &&
-                        dt < 350
-                    ) {
-                        onTap.run()
-                    }
-                    true
-                }
-                else -> false
-            }
-        }
     }
 }
