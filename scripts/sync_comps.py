@@ -31,8 +31,32 @@ from urllib.parse import quote
 from common import get  # retrying fetch (scripts/common.py)
 
 ROOT = Path(__file__).parent.parent
-PATCH = '19.1c'  # label shown on tftacademy.com/tierlist/comps
+PATCH_FALLBACK = '19.1c'  # only if the tierlist page can't be read
 EXCLUDE = {'set-19-classic-rock'}
+
+
+def current_patch():
+    """Patch label from the tierlist page, e.g. 'Patch 19.1c'.
+
+    The tierlist API carries no patch field, which is why this was
+    hardcoded — and why a stale label froze auto-sync
+    2026-12-09..13. Falls back to PATCH_FALLBACK with a loud
+    warning if the page/label can't be read, so a site redesign
+    degrades to the old behaviour instead of breaking the sync.
+    The validator still cross-checks all datasets, so a wrong
+    label fails validation rather than publishing.
+    """
+    try:
+        html = get('https://tftacademy.com/tierlist/comps').decode('utf-8', 'replace')
+        m = re.search(r'Patch\s+(\d+\.\d+[a-z]?)', html)
+        if m:
+            return m.group(1)
+        print('WARNING no Patch label on tierlist page; using', PATCH_FALLBACK,
+              file=sys.stderr)
+    except Exception as e:
+        print(f'WARNING patch label unreadable ({e}); using {PATCH_FALLBACK}',
+              file=sys.stderr)
+    return PATCH_FALLBACK
 
 # parent slug -> variant slugs (display order follows displayIndex)
 FAMILIES = {
@@ -343,7 +367,7 @@ def main():
     if orphans:
         print('WARNING unreachable guides (not in tiers/subs):', orphans)
 
-    data = {'patch': PATCH, 'tiers': tiers, 'guides': guides_out, 'subs': subs}
+    data = {'patch': current_patch(), 'tiers': tiers, 'guides': guides_out, 'subs': subs}
     text = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
 
     out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'data.json'

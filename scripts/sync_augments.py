@@ -177,11 +177,28 @@ def main():
     # those get a neutral placeholder (with a warning) instead of
     # failing the whole sync — the data itself is still valid.
     missing_icons = []
+    # Icons that are not the real art yet (CDN fallback or
+    # placeholder): retried every sync. Everything else with a
+    # file on disk is skipped — re-downloading ~352 unchanged
+    # icons every 6h only churns CI time and risks a transient
+    # CDN failure replacing good art. Delete a file (or pass
+    # --refresh-icons) to force its re-fetch; upstream art
+    # changes are otherwise NOT picked up automatically.
+    retry_file = ASSETS / 'augments' / '.retry-icons.json'
+    try:
+        retry_apis = set(json.loads(retry_file.read_text()))
+    except Exception:
+        retry_apis = set()
+    still_retry = []
     for api in all_apis:
         if not API_RE.match(api):
             missing_icons.append((api, 'bad apiName'))
             continue
         dest = ASSETS / 'augments' / f'{api}.webp'
+        if (dest.exists() and dest.stat().st_size > 0
+                and api not in retry_apis
+                and '--refresh-icons' not in sys.argv):
+            continue
         try:
             fetch_icon(api, dest)
         except Exception as ex:
@@ -190,6 +207,7 @@ def main():
                 try:
                     fetch_icon(fb, dest)
                     missing_icons.append((api, f'{ex} (fallback icon {fb})'))
+                    still_retry.append(api)
                     continue
                 except Exception:
                     pass
@@ -197,9 +215,23 @@ def main():
                 # Transient CDN/DNS failure: keep the icon from a previous
                 # sync instead of overwriting it with a placeholder.
                 missing_icons.append((api, f'{ex} (kept existing)'))
+                if api in retry_apis:
+                    still_retry.append(api)
             else:
                 missing_icons.append((api, str(ex)))
                 placeholder_icon(dest)
+                still_retry.append(api)
+    retry_file.write_text(json.dumps(sorted(still_retry)))
+    # Prune icons upstream no longer references (tier lists +
+    # guide recommendations are the authoritative set here).
+    # Guarded by a floor so an empty-but-200 upstream response
+    # can never wipe the folder.
+    if len(all_apis) >= 330:
+        keep = {f'{api}.webp' for api in all_apis}
+        for f in (ASSETS / 'augments').glob('*.webp'):
+            if f.name not in keep:
+                f.unlink()
+                print(f'pruned stale augment icon {f.name}', file=sys.stderr)
     if missing_icons:
         for api, err in missing_icons:
             print(f'WARNING icon {api}: {err}', file=sys.stderr)
@@ -211,9 +243,9 @@ def main():
 
     data = {'patch': patch, 'lists': lists, 'augments': augments}
     text = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
-    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'augments.json'
+    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else ROOT / 'augments.json'
     out_path.write_text(text)
-    if len(sys.argv) <= 1:
+    if out_path == ROOT / 'augments.json':
         (ASSETS / 'augments.json').write_text(text)
     print(f'wrote {out_path}: {len(text)} bytes, {len(lists)} lists, '
           f'{len(augments)} augments, {len(all_apis)} icons')

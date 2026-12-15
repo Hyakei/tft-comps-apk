@@ -181,6 +181,24 @@ def main():
                     continue
                 need_file(f"traits/{api}.webp", f"stats trait {t.get('name')}")
 
+    # Coverage: every unit shown in a guide must resolve in
+    # stats.json, or its tile is dead on tap (the popup lookup is
+    # by icon filename). sync_stats.py keeps a minimal fallback
+    # entry for guide units without a source record; this check
+    # is what notices if that fallback ever stops covering one.
+    if data is not None and stats is not None \
+            and isinstance(stats.get("units"), dict):
+        seen = {}
+        for slug, g in (data.get("guides") or {}).items():
+            for section in ("board", "early", "flex", "alt", "lvlup", "unlock"):
+                for e in g.get(section) or []:
+                    if isinstance(e, list) and len(e) >= 2 and e[1]:
+                        seen.setdefault(e[1], (e[0], slug))
+        for icon, (name, slug) in sorted(seen.items()):
+            if icon not in stats["units"]:
+                err(f"guide unit {name} ({icon}, e.g. {slug}) has no "
+                    f"stats.json entry — tile will be dead on tap")
+
     # 2c. augments.json parses, bundled copy matches, and every tierlisted
     # augment has a detail entry and an icon file.
     try:
