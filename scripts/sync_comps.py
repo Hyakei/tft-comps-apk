@@ -364,6 +364,22 @@ def main():
         main_slugs.add(best['compSlug'])
         print(f"NOTE promoted {best['compSlug']} ({best['tier']}) to "
               f"main row: family parent {parent} is not a main")
+    # Orphan promotion: a variant Academy shows in its tier row
+    # but that belongs to no FAMILIES entry (19.2: Chordekaiser,
+    # Senna Steel) would otherwise be unreachable in the app list
+    # — the validator only warns. Promote every guide that is
+    # neither a main nor reachable through a family's Sub Comps
+    # to a main row in its own tier, matching the website.
+    reachable = set(main_slugs)
+    for parent, children in FAMILIES.items():
+        reachable.add(parent)
+        reachable.update(children)
+    for g in api_guides:
+        if g['compSlug'] not in reachable:
+            mains.append(g)
+            main_slugs.add(g['compSlug'])
+            print(f"NOTE promoted orphan {g['compSlug']} ({g['tier']}) "
+                  f"to main row: not in any family")
     mains.sort(key=lambda g: g['displayIndex'])
     tiers = []
     for tier in ['S', 'A', 'B', 'C', 'X']:
