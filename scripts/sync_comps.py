@@ -340,9 +340,38 @@ def main():
 
     mains = sorted((g for g in api_guides if g['displayIndex'] < 1000),
                    key=lambda g: g['displayIndex'])
+    # Family promotion: Academy marks variants with displayIndex
+    # >= 1000 and shows them in their tier row on the website, but
+    # the app list only carries mains, reaching variants through
+    # the parent guide's Sub Comps. When a family's parent drops
+    # out of the mains (19.2: Foxtrot Ahri), every variant becomes
+    # unreachable from the list. Promote the family's best-tier
+    # member to a main row so the family always has an entry
+    # point; families with a main member are untouched.
+    main_slugs = {g['compSlug'] for g in mains}
+    tier_rank = {'S': 0, 'A': 1, 'B': 2, 'C': 3, 'X': 4}
+    for parent, children in FAMILIES.items():
+        members = [parent] + list(children)
+        if any(m in main_slugs for m in members):
+            continue
+        candidates = [by_slug[m] for m in members if m in by_slug]
+        if not candidates:
+            continue
+        best = min(candidates,
+                   key=lambda g: (tier_rank.get(g['tier'], 9),
+                                  g['displayIndex']))
+        mains.append(best)
+        main_slugs.add(best['compSlug'])
+        print(f"NOTE promoted {best['compSlug']} ({best['tier']}) to "
+              f"main row: family parent {parent} is not a main")
+    mains.sort(key=lambda g: g['displayIndex'])
     tiers = []
     for tier in ['S', 'A', 'B', 'C', 'X']:
-        rows = [[display_name(g['compSlug']), g['compSlug']] for g in mains if g['tier'] == tier]
+        # Academy's own title, not a slug-derived name: titles
+        # change across patches while slugs stay (19.2 renamed
+        # Jazz Pentakill's guide to Swiftstriker Kayle), and
+        # slug-derived names silently diverged from the website.
+        rows = [[g['title'], g['compSlug']] for g in mains if g['tier'] == tier]
         if rows:
             tiers.append([tier, rows])
 
