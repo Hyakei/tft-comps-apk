@@ -104,18 +104,19 @@ class CompData(
     /** The family (parent + variants) a comp belongs to, as
      *  [name, tier, slug] entries including itself, or null. */
     fun familyOf(name: String, tier: String, slug: String): List<Triple<String, String, String>>? {
-        subs[slug]?.let { return listOf(Triple(name, tier, slug)) + it }
-        for ((parent, variants) in subs) {
-            if (variants.any { it.third == slug }) {
-                var pn = parent
-                var pt = ""
-                for ((t, comps) in tiers) {
-                    val f = comps.find { it.second == parent }
-                    if (f != null) { pn = f.first; pt = t; break }
-                }
-                if (pt.isEmpty()) PARENT_INFO[parent]?.let { pn = it.first; pt = it.second }
-                return listOf(Triple(pn, pt, parent)) + variants
-            }
+        // subs entries are the family's public members with real
+        // Academy title/tier, parent included when public (sync
+        // script). Return them as-is: synthesizing a parent row
+        // here resurrected non-public parents with a stale
+        // hardcoded tier (Foxtrot Ahri showed as A in 19.2 while
+        // Academy had it non-public B). Old bundled data lacks
+        // the parent entry; prepend self only in that case.
+        subs[slug]?.let { entries ->
+            return if (entries.any { it.third == slug }) entries
+            else listOf(Triple(name, tier, slug)) + entries
+        }
+        for ((_, variants) in subs) {
+            if (variants.any { it.third == slug }) return variants
         }
         return null
     }

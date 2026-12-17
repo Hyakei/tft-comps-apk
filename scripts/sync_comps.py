@@ -398,12 +398,18 @@ def main():
         if rows:
             tiers.append([tier, rows])
 
+    # Sub Comps entries are the family's PUBLIC members (parent
+    # included when public), with Academy's real title/tier — the
+    # website's family dropdown exactly. Non-public members
+    # (19.2: Foxtrot Ahri) stay out, matching the tier list.
     subs = {}
     for parent, children in FAMILIES.items():
         entries = []
-        for child in sorted(children, key=lambda s: by_slug[s]['displayIndex']):
-            cg = by_slug[child]
-            entries.append([cg['title'], cg['tier'], child])
+        for member in [parent] + sorted(
+                children, key=lambda s: by_slug[s]['displayIndex']):
+            mg = by_slug.get(member)
+            if mg is not None and mg.get('isPublic'):
+                entries.append([mg['title'], mg['tier'], member])
         subs[parent] = entries
 
     reachable = {slug for _, rows in tiers for _, slug in rows}
