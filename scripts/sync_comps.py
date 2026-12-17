@@ -11,12 +11,21 @@ Sources:
   than publishing stale unlock data (user decision, 2026-12-13).
 
 Rules (settled with the user over several syncs — do not change casually):
-- Non-public guides are KEPT (the app intentionally carries more than the site).
+- Non-public guides are HIDDEN from the tier list and Sub Comps,
+  matching the Academy website (user decision 2026-12-17, reversing
+  the 2026-12-03 keep-them choice). Guide data stays in data.json
+  so favorites/recents still open.
 - Classic Rock stays OUT (EXCLUDE) until the user says otherwise.
 - Team codes pad the unit slots to 10 with '000' segments.
 - Play style labels drop the cost except for rerolls ('4-Cost Fast 8' -> 'Fast 8').
-- Main-list display names are slug-derived; variant names use guide titles.
+- Display names are Academy guide titles, never slug-derived
+  (titles change across patches while slugs stay).
 - Variants group under FAMILIES (editorial; no source field exists).
+  Sub Comps entries are the family's public members with real
+  title/tier. A family whose parent is not a main row promotes its
+  highest-tier public member; a public guide in no family and not
+  a main row promotes itself — every public guide stays reachable
+  from the main list, as on the website.
 - Sona's board lists Rakan 3x with identical items (Academy data noise):
   exact-duplicate finalComp entries are deduped.
 
