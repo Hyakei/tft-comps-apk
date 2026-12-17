@@ -338,7 +338,13 @@ def main():
             out['unlock'] = unlock
         guides_out[slug] = out
 
-    mains = sorted((g for g in api_guides if g['displayIndex'] < 1000),
+    # Non-public guides are hidden from the tier list, matching
+    # the Academy website (user decision 2026-12-17, reversing the
+    # 2026-12-03 keep-them choice). Their guide data stays in
+    # guides_out so favorites/recents still open; they just get
+    # no main row and are never promoted.
+    mains = sorted((g for g in api_guides
+                    if g['displayIndex'] < 1000 and g.get('isPublic')),
                    key=lambda g: g['displayIndex'])
     # Family promotion: Academy marks variants with displayIndex
     # >= 1000 and shows them in their tier row on the website, but
@@ -354,7 +360,8 @@ def main():
         members = [parent] + list(children)
         if any(m in main_slugs for m in members):
             continue
-        candidates = [by_slug[m] for m in members if m in by_slug]
+        candidates = [by_slug[m] for m in members
+                      if m in by_slug and by_slug[m].get('isPublic')]
         if not candidates:
             continue
         best = min(candidates,
@@ -375,7 +382,7 @@ def main():
         reachable.add(parent)
         reachable.update(children)
     for g in api_guides:
-        if g['compSlug'] not in reachable:
+        if g['compSlug'] not in reachable and g.get('isPublic'):
             mains.append(g)
             main_slugs.add(g['compSlug'])
             print(f"NOTE promoted orphan {g['compSlug']} ({g['tier']}) "
