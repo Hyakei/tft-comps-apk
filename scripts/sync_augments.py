@@ -150,6 +150,12 @@ def main():
         for g in (comp_data.get('guides') or {}).values():
             for api in g.get('augs') or []:
                 recommended.add(api)
+            # Required (main) augment too: it may not appear in augs
+            # (19.2b: DA_19_HundredPercentChanceOfSlay), and the
+            # validator requires its icon file.
+            reqaug = g.get('reqaug')
+            if reqaug:
+                recommended.add(reqaug[0])
     except Exception:
         pass
     all_apis = sorted(set(tierlisted) | recommended)

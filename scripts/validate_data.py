@@ -319,7 +319,12 @@ def main():
                           ("augments.json", augments_data), ("lbb.json", lbb))
         if isinstance(obj, dict) and obj.get("patch")
     }
-    if len(set(patch_values.values())) > 1:
+    # Letter suffixes are hotfix labels (19.2b): sources flip at
+    # different times (Academy 19.2b while LBB still says 19.2),
+    # so compare the numeric base; a real patch gap still fails.
+    bases = {v.rstrip('abcdefghijklmnopqrstuvwxyz')
+             for v in patch_values.values()}
+    if len(bases) > 1:
         err(f"patch mismatch across datasets: {patch_values}")
 
     if data is None or not data_keys_ok:
