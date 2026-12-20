@@ -195,11 +195,11 @@ def main():
             top_api = max(final_units,
                           key=lambda a: (champs.get(a) or {}).get('cost', 0))
             carry_names = [unit_entry(top_api)[0]]
-        # Main trait = highest active count on the final board,
+        # Main trait = highest active count on the final board
+        # (real unit counts since the 2026-12-20 fix above),
         # excluding per-unit unique traits; ties go to a trait
-        # the top carry contributes to (Pentakill over
-        # Choreographer, both 2, because Mordekaiser is
-        # Pentakill), then alphabetical for determinism.
+        # the top carry contributes to, then alphabetical for
+        # determinism.
         carry_traits = set(
             (champs.get(top_api) or {}).get('traitContributions') or {})
         named_traits = [
