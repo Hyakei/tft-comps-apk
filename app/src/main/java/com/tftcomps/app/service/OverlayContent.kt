@@ -453,9 +453,8 @@ internal fun OverlayContent(
                     LazyColumn(
                         Modifier.fillMaxSize()
                             .background(MaterialTheme.colorScheme.background)
-                            .padding(horizontal = 12.dp),
-                        state = duListState,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 10.dp),
+                        state = duListState
                     ) {
                         item { Spacer(Modifier.height(44.dp)) }
                         doubleUpTierItems(du.comps, overlay = true) { comp ->

@@ -826,48 +826,59 @@ private fun CompRow(
                     }
                 }
             } else {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    guide.board.forEach { e ->
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                            HexUnit(unitPath(e.icon), e.cost, 26.dp)
-                            if (e.items.isNotEmpty()) {
-                                // Round items along the bottom perimeter of
-                                // the hex (same design as the positioning
-                                // board): 1 centered on the bottom vertex,
-                                // 2 touching under it, 3 along both lower
-                                // edges. Border = unit cost color.
-                                val iw = 26.dp * 0.36f
-                                val sideY = iw * 0.5f - (26.dp * 1.155f) * 0.12f
-                                val placed = remember(e) {
-                                    when (e.items.size) {
-                                        1 -> listOf(Triple(e.items[0], 0.dp, iw * 0.5f))
-                                        2 -> listOf(
-                                            Triple(e.items[0], -(26.dp * 0.17f), iw * 0.5f),
-                                            Triple(e.items[1], 26.dp * 0.17f, iw * 0.5f)
-                                        )
-                                        else -> listOf(
-                                            Triple(e.items[0], -(26.dp * 0.33f), sideY),
-                                            Triple(e.items[1], 0.dp, iw * 0.5f),
-                                            Triple(e.items[2], 26.dp * 0.33f, sideY)
-                                        )
-                                    }
-                                }
-                                placed.forEach { (api, xo, yo) ->
-                                    // Ring + portrait in one node (see
-                                    // UnitTile): saves a Box per item in
-                                    // every row of the scrolling list.
-                                    AssetImage(
-                                        itemPath(api),
-                                        Modifier.align(Alignment.BottomCenter)
-                                            .offset(x = xo, y = yo)
-                                            .size(iw)
-                                            .background(ringColor(e.cost), CircleShape)
-                                            .padding(iw * 0.08f)
-                                            .clip(CircleShape)
-                                    )
-                                }
-                            }
+                CompBoardStrip(guide.board)
+            }
+        }
+    }
+}
+
+
+/**
+ * Final-board unit strip shared by Comps and Double Up rows:
+ * weight-spaced 26dp hexes with item fans along the bottom edge, so
+ * every unit fits the row width on both surfaces.
+ */
+@Composable
+internal fun CompBoardStrip(board: List<UnitEntry>) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        board.forEach { e ->
+            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                HexUnit(unitPath(e.icon), e.cost, 26.dp)
+                if (e.items.isNotEmpty()) {
+                    // Round items along the bottom perimeter of
+                    // the hex (same design as the positioning
+                    // board): 1 centered on the bottom vertex,
+                    // 2 touching under it, 3 along both lower
+                    // edges. Border = unit cost color.
+                    val iw = 26.dp * 0.36f
+                    val sideY = iw * 0.5f - (26.dp * 1.155f) * 0.12f
+                    val placed = remember(e) {
+                        when (e.items.size) {
+                            1 -> listOf(Triple(e.items[0], 0.dp, iw * 0.5f))
+                            2 -> listOf(
+                                Triple(e.items[0], -(26.dp * 0.17f), iw * 0.5f),
+                                Triple(e.items[1], 26.dp * 0.17f, iw * 0.5f)
+                            )
+                            else -> listOf(
+                                Triple(e.items[0], -(26.dp * 0.33f), sideY),
+                                Triple(e.items[1], 0.dp, iw * 0.5f),
+                                Triple(e.items[2], 26.dp * 0.33f, sideY)
+                            )
                         }
+                    }
+                    placed.forEach { (api, xo, yo) ->
+                        // Ring + portrait in one node (see
+                        // UnitTile): saves a Box per item in
+                        // every row of the scrolling list.
+                        AssetImage(
+                            itemPath(api),
+                            Modifier.align(Alignment.BottomCenter)
+                                .offset(x = xo, y = yo)
+                                .size(iw)
+                                .background(ringColor(e.cost), CircleShape)
+                                .padding(iw * 0.08f)
+                                .clip(CircleShape)
+                        )
                     }
                 }
             }
