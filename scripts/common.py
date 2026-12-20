@@ -80,3 +80,27 @@ def get(url, timeout=60):
                   f'in {delay}s: {url} ({last})', file=sys.stderr)
             time.sleep(delay)
     raise last
+
+
+def current_patch():
+    """Patch label from the Academy tierlist page, e.g. '19.2b'.
+
+    The tierlist API carries no patch field, which is why this was
+    hardcoded — and why a stale label froze auto-sync
+    2026-12-09..13. Falls back to PATCH_FALLBACK with a loud
+    warning if the page/label can't be read, so a site redesign
+    degrades to the old behaviour instead of breaking the sync.
+    The validator cross-checks all datasets, so a wrong label
+    fails validation rather than publishing.
+    """
+    try:
+        html = get('https://tftacademy.com/tierlist/comps').decode('utf-8', 'replace')
+        label = parse_patch_label(html)
+        if label:
+            return label
+        print('WARNING no Patch label on tierlist page; using', PATCH_FALLBACK,
+              file=sys.stderr)
+    except Exception as e:
+        print(f'WARNING patch label unreadable ({e}); using {PATCH_FALLBACK}',
+              file=sys.stderr)
+    return PATCH_FALLBACK

@@ -310,13 +310,33 @@ def main():
                 err(f"lbb twistedFate hand {hand.get('hand')!r} has no loot content")
                 break
 
-    # Patch labels must agree across all four datasets; a scraper
+    # 2e. doubleup.json (MetaTFT Double Up): optional dataset, so
+    #     absence is fine (its sync step is continue-on-error);
+    #     when present it must parse, match the bundled copy, and
+    #     carry comps — a truncated publish must not ship.
+    doubleup = None
+    if (ROOT / "doubleup.json").exists():
+        try:
+            doubleup = json.loads((ROOT / "doubleup.json").read_text())
+        except Exception as ex:
+            err(f"doubleup.json does not parse: {ex}")
+        try:
+            bundled_du = json.loads((ASSETS / "doubleup.json").read_text())
+            if doubleup is not None and bundled_du != doubleup:
+                err("assets/doubleup.json != doubleup.json (bundled fallback drifted)")
+        except Exception as ex:
+            err(f"assets/doubleup.json does not parse: {ex}")
+        if doubleup is not None and not doubleup.get("comps"):
+            err("doubleup.json has no comps")
+
+    # Patch labels must agree across all datasets; a scraper
     # drifting to a new patch (or a stale hardcode) is an error, not
     # a silently mixed-version bundle.
     patch_values = {
         name: obj.get("patch")
         for name, obj in (("data.json", data), ("stats.json", stats),
-                          ("augments.json", augments_data), ("lbb.json", lbb))
+                          ("augments.json", augments_data), ("lbb.json", lbb),
+                          ("doubleup.json", doubleup))
         if isinstance(obj, dict) and obj.get("patch")
     }
     # Letter suffixes are hotfix labels (19.2b): sources flip at

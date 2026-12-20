@@ -41,6 +41,13 @@ jobs:
       - name: Sync stats (MetaTFT)
         run: python3 scripts/sync_stats.py
 
+      # Optional menu: a MetaTFT Double Up outage must not block
+      # the ranked datasets, so this step may fail and the sync
+      # publishes the previous doubleup.json unchanged.
+      - name: Sync Double Up comps (MetaTFT)
+        continue-on-error: true
+        run: python3 scripts/sync_doubleup.py
+
       - name: Sync augment tier list + icons (TFT Academy)
         run: python3 scripts/sync_augments.py
 
@@ -59,6 +66,7 @@ jobs:
             stats.json
             augments.json
             lbb.json
+            doubleup.json
             app/src/main/assets
           if-no-files-found: error
 
@@ -86,17 +94,17 @@ jobs:
           path: synced
       - name: Copy synced data into the fresh checkout
         run: |
-          cp synced/data.json synced/stats.json synced/augments.json synced/lbb.json .
+          cp synced/data.json synced/stats.json synced/augments.json synced/lbb.json synced/doubleup.json .
           # rsync --delete (not cp -r) so icons pruned by the sync
           # (e.g. stale augment art) are deleted in the repo too;
           # cp -r only ever added/overwrote, so prunes never landed.
           rsync -a --delete synced/app/src/main/assets/ app/src/main/assets/
       - name: Commit and push changes
         run: |
-          if [ -n "$(git status --porcelain -- data.json stats.json augments.json lbb.json app/src/main/assets)" ]; then
+          if [ -n "$(git status --porcelain -- data.json stats.json augments.json lbb.json doubleup.json app/src/main/assets)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data.json stats.json augments.json lbb.json app/src/main/assets
+            git add data.json stats.json augments.json lbb.json doubleup.json app/src/main/assets
             git commit -m "Auto-sync data (GitHub Actions)"
             git push
           else

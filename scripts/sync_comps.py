@@ -37,35 +37,12 @@ import sys
 from pathlib import Path
 from urllib.parse import quote
 
-from common import (PATCH_FALLBACK, SET, SET_SLUG_PREFIX, get, slug,
-                    parse_patch_label, team_code)  # scripts/common.py
+from common import (SET, SET_SLUG_PREFIX, current_patch, get, slug,
+                    team_code)  # scripts/common.py
 
 ROOT = Path(__file__).parent.parent
 EXCLUDE = {slug('classic-rock')}
 
-
-def current_patch():
-    """Patch label from the tierlist page, e.g. 'Patch 19.1c'.
-
-    The tierlist API carries no patch field, which is why this was
-    hardcoded — and why a stale label froze auto-sync
-    2026-12-09..13. Falls back to PATCH_FALLBACK with a loud
-    warning if the page/label can't be read, so a site redesign
-    degrades to the old behaviour instead of breaking the sync.
-    The validator still cross-checks all datasets, so a wrong
-    label fails validation rather than publishing.
-    """
-    try:
-        html = get('https://tftacademy.com/tierlist/comps').decode('utf-8', 'replace')
-        label = parse_patch_label(html)
-        if label:
-            return label
-        print('WARNING no Patch label on tierlist page; using', PATCH_FALLBACK,
-              file=sys.stderr)
-    except Exception as e:
-        print(f'WARNING patch label unreadable ({e}); using {PATCH_FALLBACK}',
-              file=sys.stderr)
-    return PATCH_FALLBACK
 
 # parent slug -> variant slugs (display order follows displayIndex)
 FAMILIES = {
