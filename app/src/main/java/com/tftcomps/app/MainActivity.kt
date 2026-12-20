@@ -37,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -393,7 +392,7 @@ class MainActivity : ComponentActivity() {
                                     selected = dest == 3,
                                     onClick = { if (doubleUp != null) dest = 3 },
                                     enabled = doubleUp != null,
-                                    icon = { Icon(Icons.Filled.People, "Double Up") },
+                                    icon = { Icon(AppIcons.People, "Double Up") },
                                     label = { Text("Double Up") }
                                 )
                                 NavigationBarItem(
