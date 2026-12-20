@@ -5,9 +5,10 @@ Double Up has no editorial guides anywhere we can mirror (Academy
 covers ranked only), so this publishes MetaTFT's clustered comp
 data for queue 1160 instead: overall avg placement/games per
 cluster, the most common board at levels 7/8/9, and the top
-3-item build per unit. Names/tiers are derived (two highest-cost
-units; avg-placement bands) because MetaTFT clusters carry
-neither — the app labels the source so nobody mistakes these for
+3-item build per unit. Names/tiers are derived to match the
+MetaTFT website's presentation (main trait + carry; avg bands
+estimated from the site) because the API clusters carry neither
+— the app labels the source so nobody mistakes these for
 Academy guides.
 
 Unit names/costs/hexIndex come from Academy PocketBase champions:
@@ -56,11 +57,12 @@ def icon_file(api_name):
 
 
 def tier_of(avg):
-    # Bands settled with the user from the approved mockup; avg
-    # placement in Double Up runs lower than ranked (4 teams), so
-    # these are tighter than the Stats tab's unit bands.
-    return 'S' if avg <= 4.05 else 'A' if avg <= 4.20 else \
-        'B' if avg <= 4.35 else 'C'
+    # Bands estimated from the MetaTFT website (user asked to
+    # match it 2026-12-20; their S included avg 4.09 while our
+    # original S<=4.05 left one comp in S). MetaTFT does not
+    # publish thresholds, so these are an estimate, not theirs.
+    return 'S' if avg <= 4.10 else 'A' if avg <= 4.25 else \
+        'B' if avg <= 4.40 else 'C'
 
 
 def main():
@@ -149,11 +151,56 @@ def main():
                 best_build.items(), key=lambda kv: -kv[1]['count'])
         ]
 
-        final = boards[final_level]['units']
-        carries = sorted(final, key=lambda u: -u[2])[:2]
+        # Name like the MetaTFT website: main trait + top carry
+        # ("Slayer Viego", "Pentakill Mordekaiser Mel",
+        # "Renegade Qiyana" — verified against the site
+        # 2026-12-20). Carry = most 3-item-build games in the
+        # cluster; a second carry is named only when it is a
+        # high-cost unit with a real share of those games (Mel,
+        # 4-cost at 38% of Mordekaiser's, is named; Amumu and
+        # Evelynn, 3-costs at 87%/53%, are not — a pure share
+        # threshold cannot reproduce the site's names).
+        build_games = {}
+        for row in cluster_builds.get('builds') or []:
+            if row.get('num_items') == 3 and row['unit'] in final_units:
+                build_games[row['unit']] = \
+                    build_games.get(row['unit'], 0) + row['count']
+        ranked = sorted(build_games.items(), key=lambda kv: -kv[1])
+        if ranked:
+            top_api, top_games = ranked[0]
+            carry_names = [unit_entry(top_api)[0]]
+            if len(ranked) > 1:
+                second_api, second_games = ranked[1]
+                second_cost = (champs.get(second_api) or {}).get('cost', 0)
+                if second_cost >= 4 and second_games >= 0.30 * top_games:
+                    carry_names.append(unit_entry(second_api)[0])
+        else:
+            # No build data (should not happen): fall back to the
+            # highest-cost unit so the row still has a name.
+            top_api = max(final_units,
+                          key=lambda a: (champs.get(a) or {}).get('cost', 0))
+            carry_names = [unit_entry(top_api)[0]]
+        # Main trait = highest active count on the final board,
+        # excluding per-unit unique traits; ties go to a trait
+        # the top carry contributes to (Pentakill over
+        # Choreographer, both 2, because Mordekaiser is
+        # Pentakill), then alphabetical for determinism.
+        carry_traits = set(
+            (champs.get(top_api) or {}).get('traitContributions') or {})
+        named_traits = [
+            t for t in boards[final_level]['traits']
+            if 'UniqueTrait' not in t[0] and 'SuperstarTrait' not in t[0]
+        ] or boards[final_level]['traits']
+        main_trait = ''
+        if named_traits:
+            main_trait = max(
+                named_traits,
+                key=lambda t: (t[2], t[0] in carry_traits, t[1]))[1]
+        name = ' '.join([main_trait] + carry_names).strip()
+
         comps.append({
             'id': cluster,
-            'name': ' & '.join(u[0] for u in carries),
+            'name': name,
             'tier': tier_of(avg),
             'avg': round(avg, 2),
             'games': games,
