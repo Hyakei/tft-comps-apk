@@ -6,6 +6,9 @@ import com.tftcomps.app.ui.guide.*
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
@@ -16,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,11 +85,30 @@ internal fun OverlayContent(
     initialData: CompData? = null,
     initialStats: StatsData? = null,
     initialAugments: AugmentTierData? = null,
-    onDataLoaded: (CompData?, StatsData?, AugmentTierData?) -> Unit = { _, _, _ -> }
+    initialDoubleUp: DoubleUpData? = null,
+    onDataLoaded: (CompData?, StatsData?, AugmentTierData?, DoubleUpData?) -> Unit =
+        { _, _, _, _ -> },
+    // Double Up panel state owned by OverlayService, same
+    // pattern as the guide scroll: tab + open detail + list
+    // scroll survive dock/reopen; selecting a Double Up comp
+    // pins it to the MiniBar via onSelectDoubleUp.
+    initialTab: String = "comps",
+    onTabChanged: (String) -> Unit = {},
+    initialDuDetailId: String? = null,
+    onDuDetailChanged: (String?) -> Unit = {},
+    onSelectDoubleUp: (DuComp) -> Unit = {},
+    initialDuListIndex: Int = 0,
+    initialDuListOffset: Int = 0,
+    onDuListScrollChanged: (Int, Int) -> Unit = { _, _ -> },
+    initialDuDetailScroll: Int = 0,
+    onDuDetailScrollChanged: (String?, Int) -> Unit = { _, _ -> }
 ) {
     var data by remember { mutableStateOf(initialData) }
     var stats by remember { mutableStateOf(initialStats) }
     var augmentData by remember { mutableStateOf(initialAugments) }
+    var doubleUp by remember { mutableStateOf(initialDoubleUp) }
+    var tab by remember { mutableStateOf(initialTab) }
+    var duDetailId by remember { mutableStateOf(initialDuDetailId) }
     var loadFailed by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(Prefs.favorites(context)) }
     var recents by remember { mutableStateOf(Prefs.recents(context)) }
@@ -129,6 +154,17 @@ internal fun OverlayContent(
                     refresh = { AugmentRepo.refresh(context) },
                     autoSync = autoSync
                 )
+            },
+            async {
+                // Silent failure like stats: no Double Up data
+                // only empties its tab, Comps is unaffected.
+                loadChain(
+                    current = { doubleUp }, setValue = { doubleUp = it },
+                    loadCached = { DoubleUpRepo.loadCached(context) },
+                    loadBundled = { DoubleUpRepo.loadBundled(context) },
+                    refresh = { DoubleUpRepo.refresh(context) },
+                    autoSync = autoSync
+                )
             }
             ).awaitAll()
         }
@@ -137,7 +173,9 @@ internal fun OverlayContent(
     // Keep the service's copies current, so the next fresh
     // composition (the next reopen from the edge tab) starts with
     // this data already in hand and never flashes the loading state.
-    LaunchedEffect(data, stats, augmentData) { onDataLoaded(data, stats, augmentData) }
+    LaunchedEffect(data, stats, augmentData, doubleUp) {
+        onDataLoaded(data, stats, augmentData, doubleUp)
+    }
     // Hoisted above the mode branches: selecting a comp unmounts the
     // list (mini bar / guide branch), which used to reset its scroll
     // to the top when coming back to the full tier list.
@@ -221,6 +259,30 @@ internal fun OverlayContent(
         snapshotFlow { guideScrollState.value }
             .collect { v -> onGuideScrollChanged(slug, v) }
     }
+    val duListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialDuListIndex,
+        initialFirstVisibleItemScrollOffset = initialDuListOffset
+    )
+    LaunchedEffect(duListState) {
+        snapshotFlow {
+            duListState.firstVisibleItemIndex to
+                duListState.firstVisibleItemScrollOffset
+        }.collect { (i, o) -> onDuListScrollChanged(i, o) }
+    }
+    val duDetailScrollState = rememberScrollState(initial = initialDuDetailScroll)
+    var duDetailScrollId by remember { mutableStateOf(initialDuDetailId) }
+    LaunchedEffect(duDetailId) {
+        val id = duDetailId
+        if (id != null && id != duDetailScrollId) {
+            duDetailScrollState.scrollTo(0)
+            duDetailScrollId = id
+        }
+    }
+    LaunchedEffect(duDetailScrollState, duDetailId) {
+        val id = duDetailId
+        snapshotFlow { duDetailScrollState.value }
+            .collect { v -> onDuDetailScrollChanged(id, v) }
+    }
     LaunchedEffect(Unit) {
         // The service already holds this session's payloads (the
         // panel was reopened, or shown after the MiniBar window):
@@ -234,7 +296,7 @@ internal fun OverlayContent(
         // already filled and swaps in only a changed payload,
         // so nothing flashes. A missing payload (cold start, or
         // stats failed once) always reloads immediately.
-        val seeded = initialData != null && initialStats != null
+        val seeded = initialData != null && initialStats != null && initialDoubleUp != null
         val due = System.currentTimeMillis() - lastOverlayLoadMs > 3_600_000L
         if (seeded && !due) return@LaunchedEffect
         lastOverlayLoadMs = System.currentTimeMillis()
@@ -299,37 +361,164 @@ internal fun OverlayContent(
             onStop = { onStop() },
             scrollState = guideScrollState
         )
+        tab == "doubleup" && duDetailId != null &&
+            doubleUp?.comps?.any { it.id == duDetailId } == true -> {
+            val comp = doubleUp!!.comps.first { it.id == duDetailId }
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier.size(38.dp).clickable {
+                            duDetailId = null
+                            onDuDetailChanged(null)
+                        },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(AppIcons.Back, "Back to Double Up list", Modifier.size(20.dp))
+                    }
+                    Text(
+                        comp.name, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    // Pin to MiniBar, mirroring how closing a
+                    // guide lands on the MiniBar.
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable { onSelectDoubleUp(comp) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            "MiniBar", fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Box(
+                        Modifier.size(38.dp).clickable { onDock() },
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Minus, "Dock panel", Modifier.size(16.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Box(
+                        Modifier.size(38.dp).clickable { onStop() },
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Close, "Close panel", Modifier.size(16.dp))
+                        }
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    DoubleUpDetail(comp, onCopy, scrollState = duDetailScrollState)
+                }
+            }
+        }
         else -> Box(Modifier.fillMaxSize()) {
             // The list fills the whole panel and its LazyColumn
-            // scrolls up BEHIND the overlaid —/✕ controls (the
+            // scrolls up BEHIND the overlaid tab/control bar (the
             // guide, by contrast, keeps its controls in a fixed top
-            // bar above its scroll content). The controls used to be
-            // an in-flow header row
-            // stacked above the LazyColumn: a mostly-empty ~48dp
-            // dark band (a weight-1 spacer plus two small circles)
-            // that capped the list's viewport, so cards clipped at
-            // the band's bottom edge instead of flowing up to the
-            // top of the panel. topContentPadding keeps the first
-            // tier header clear of the buttons at index 0 only.
-            CompList(
-                d, "", {},
-                onOpen = { n, t, s ->
-                    recents = Prefs.recordRecent(context, s)
-                    onSelectComp(Triple(n, t, s))
-                },
-                onOpenExternal = { slug -> onOpenExternal(slug) },
-                overlay = true,
-                topContentPadding = 48.dp,
-                listState = overlayListState,
-                compact = Prefs.compactMode(context),
-                favorites = favorites,
-                recents = recents,
-                onToggleFavorite = { slug ->
-                    favorites = Prefs.toggleFavorite(context, slug)
-                },
-                showFavorites = Prefs.showFavorites(context),
-                showRecents = Prefs.showRecents(context)
-            )
+            // bar above its scroll content). topContentPadding
+            // keeps the first row clear of the bar at index 0 only.
+            if (tab == "doubleup") {
+                val du = doubleUp
+                if (du == null) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "Double Up data unavailable",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        Modifier.fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .padding(horizontal = 12.dp),
+                        state = duListState,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item { Spacer(Modifier.height(44.dp)) }
+                        items(du.comps, key = { it.id }) { comp ->
+                            DoubleUpRow(comp) {
+                                duDetailId = comp.id
+                                onDuDetailChanged(comp.id)
+                            }
+                        }
+                        item { Spacer(Modifier.height(12.dp)) }
+                    }
+                }
+            } else {
+                CompList(
+                    d, "", {},
+                    onOpen = { n, t, s ->
+                        recents = Prefs.recordRecent(context, s)
+                        onSelectComp(Triple(n, t, s))
+                    },
+                    onOpenExternal = { slug -> onOpenExternal(slug) },
+                    overlay = true,
+                    topContentPadding = 48.dp,
+                    listState = overlayListState,
+                    compact = Prefs.compactMode(context),
+                    favorites = favorites,
+                    recents = recents,
+                    onToggleFavorite = { slug ->
+                        favorites = Prefs.toggleFavorite(context, slug)
+                    },
+                    showFavorites = Prefs.showFavorites(context),
+                    showRecents = Prefs.showRecents(context)
+                )
+            }
+            Row(
+                Modifier.align(Alignment.TopStart)
+                    .padding(start = 10.dp, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("comps" to "Comps", "doubleup" to "Double Up")
+                    .forEach { (id, label) ->
+                        val active = tab == id
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .clickable {
+                                    tab = id
+                                    onTabChanged(id)
+                                }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                label, fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (active)
+                                    MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+            }
             Row(Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 8.dp)) {
                 // 38dp hit areas, 30dp visual circles aligned to
                 // the end edge so they sit flush, not inset.

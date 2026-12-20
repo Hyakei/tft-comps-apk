@@ -181,6 +181,20 @@ class OverlayService : Service() {
     // own window and is not a panel mode anymore.
     private var curMode by mutableStateOf("list")
     private var current by mutableStateOf<Triple<String, String, String>?>(null)
+    // Double Up selection, parallel to `current`: cluster id
+    // (e.g. "431008"), never a guide slug, so the two namespaces
+    // cannot collide. Exactly one of current/currentDuId drives
+    // the MiniBar; selecting either kind clears the other.
+    private var currentDuId by mutableStateOf<String?>(null)
+    // Panel tab ("comps" / "doubleup") and open Double Up detail,
+    // service-held like the scroll ints so dock/reopen restores
+    // them; stopping the overlay resets.
+    private var savedOverlayTab = "comps"
+    private var savedDuDetailId: String? = null
+    private var savedDuListIndex = 0
+    private var savedDuListOffset = 0
+    private var savedDuDetailScroll = 0
+    private var savedDuDetailScrollId: String? = null
 
     // Scroll positions persisted OUTSIDE the composition, as plain
     // ints: if the panel's ComposeView is ever fully recreated (not
@@ -207,6 +221,7 @@ class OverlayService : Service() {
     // seeded-reopen path skipped their load and the guide's Augments
     // section vanished after every dock/reopen.
     private var loadedAugments by mutableStateOf<AugmentTierData?>(null)
+    private var loadedDoubleUp by mutableStateOf<DoubleUpData?>(null)
 
     // Favorites mirror for the MiniBar: its composition reads this
     // snapshot state so toggling the star recomposes it in place.
@@ -857,7 +872,9 @@ class OverlayService : Service() {
      *  practice — selecting a comp requires the loaded list — so
      *  the panel, which loads the data, is the fallback). */
     private fun showMini() {
-        if (current == null || loadedData == null) {
+        val duReady = currentDuId != null &&
+            loadedDoubleUp?.comps?.any { it.id == currentDuId } == true
+        if (!duReady && (current == null || loadedData == null)) {
             showPanel()
             return
         }
@@ -993,7 +1010,25 @@ class OverlayService : Service() {
             ) {
                 val d = loadedData
                 val cur = current
-                if (d != null && cur != null) {
+                val duComp = loadedDoubleUp?.comps
+                    ?.firstOrNull { it.id == currentDuId }
+                if (duComp != null) {
+                    DoubleUpMiniBar(
+                        duComp,
+                        expanded = miniExpanded,
+                        initialScroll =
+                            if (savedMiniSlug == "du:" + duComp.id)
+                                savedMiniScroll else 0,
+                        onScrollChanged = { slug, v ->
+                            savedMiniSlug = slug; savedMiniScroll = v
+                        },
+                        onToggleExpand = { toggleMiniExpanded() },
+                        onCopy = { copyFromOverlay(it) },
+                        onList = { backToList() },
+                        onDock = { dock() },
+                        onStop = { stopSelf() }
+                    )
+                } else if (d != null && cur != null) {
                     MiniBar(
                         d, cur.first, cur.second, cur.third,
                         favorite = cur.third in favoritesState,
@@ -1011,6 +1046,7 @@ class OverlayService : Service() {
                         onToggleExpand = { toggleMiniExpanded() },
                         onOpenComp = { sel ->
                             current = sel
+                            currentDuId = null
                             favoritesState = Prefs.favorites(this@OverlayService)
                         },
                         onCopy = { copyFromOverlay(it) },
@@ -1238,6 +1274,14 @@ class OverlayService : Service() {
     /** Lifecycle/viewmodel/saved-state owners for the overlay's ComposeView. */
     private fun selectComp(sel: Triple<String, String, String>) {
         current = sel
+        currentDuId = null
+        showMini()
+    }
+
+    private fun selectDoubleUp(comp: DuComp) {
+        currentDuId = comp.id
+        current = null
+        savedOverlayTab = "doubleup"
         showMini()
     }
 
@@ -1246,6 +1290,9 @@ class OverlayService : Service() {
     }
 
     private fun backToList() {
+        // Land on the tab the pinned comp came from.
+        savedOverlayTab = if (currentDuId != null) "doubleup" else "comps"
+        if (currentDuId != null) savedDuDetailId = null
         applyMode("list")
         showPanel()
     }
@@ -1305,8 +1352,27 @@ class OverlayService : Service() {
                     initialData = loadedData,
                     initialStats = loadedStats,
                     initialAugments = loadedAugments,
-                    onDataLoaded = { d, s, a ->
-                        loadedData = d; loadedStats = s; loadedAugments = a
+                    initialDoubleUp = loadedDoubleUp,
+                    onDataLoaded = { d, s, a, du ->
+                        loadedData = d; loadedStats = s
+                        loadedAugments = a; loadedDoubleUp = du
+                    },
+                    initialTab = savedOverlayTab,
+                    onTabChanged = { savedOverlayTab = it },
+                    initialDuDetailId = savedDuDetailId,
+                    onDuDetailChanged = { savedDuDetailId = it },
+                    onSelectDoubleUp = { selectDoubleUp(it) },
+                    initialDuListIndex = savedDuListIndex,
+                    initialDuListOffset = savedDuListOffset,
+                    onDuListScrollChanged = { i, o ->
+                        savedDuListIndex = i; savedDuListOffset = o
+                    },
+                    initialDuDetailScroll =
+                        if (savedDuDetailScrollId == savedDuDetailId)
+                            savedDuDetailScroll else 0,
+                    onDuDetailScrollChanged = { id, v ->
+                        savedDuDetailScrollId = id
+                        savedDuDetailScroll = v
                     },
                     onOpenExternal = { slug ->
                         try {

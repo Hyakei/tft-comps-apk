@@ -541,7 +541,7 @@ fun MiniBar(
 }
 
 @Composable
-private fun MiniButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun MiniButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     // Fixed 28dp circle with no weighted or shared measurement:
     // it renders at exactly this size in every bar, so a long comp
     // name can never squeeze it (the old 38dp hit boxes plus the
