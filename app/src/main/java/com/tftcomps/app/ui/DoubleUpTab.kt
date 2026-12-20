@@ -1,6 +1,10 @@
 package com.tftcomps.app.ui
 
 import com.tftcomps.app.data.*
+import com.tftcomps.app.ui.guide.FlowTiles
+import com.tftcomps.app.ui.guide.PillButton
+import com.tftcomps.app.ui.guide.SectionTitle
+import com.tftcomps.app.ui.guide.TraitChips
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -32,7 +36,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +61,15 @@ private fun fmtAvg(avg: Double): String = String.format(Locale.US, "%.2f", avg)
 
 private fun fmtGames(games: Int): String =
     if (games >= 1000) "${games / 1000}k games" else "$games games"
+
+
+/** Top carry unit (most build games), for the row/detail hex. */
+private fun DuComp.topCarry(): DuUnit? {
+    val board = finalBoard
+    val top = builds.maxByOrNull { it.games }
+    return board?.units?.firstOrNull { it.name == top?.name }
+        ?: board?.units?.maxByOrNull { it.cost }
+}
 
 /**
  * Double Up menu: MetaTFT clustered comps, not Academy guides, so
@@ -168,10 +180,7 @@ internal fun DoubleUpRow(
     val tierColor = TIER_COLORS[comp.tier] ?: Color.Gray
     val board = comp.finalBoard
     val carry = remember(comp) {
-        val top = comp.builds.maxByOrNull { it.games }
-        val unit = board?.units?.firstOrNull { it.name == top?.name }
-            ?: board?.units?.maxByOrNull { it.cost }
-        unit?.let { it.icon to it.cost }
+        comp.topCarry()?.let { it.icon to it.cost }
     }
     Column {
         Column(
@@ -272,96 +281,120 @@ internal fun DoubleUpDetail(
 ) {
     Column(
         Modifier.fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.surface)
             .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(18.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TierBadge(comp.tier, 40.dp)
-            Spacer(Modifier.width(12.dp))
-            Column {
+        // Title row, exactly the guide's: name + chip left, carry
+        // hex right. No star (Double Up has no favorites) and no
+        // tier badge (the guide header has none either).
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(comp.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(5.dp))
+                PlayChip("AVG ${fmtAvg(comp.avg)}")
+                Spacer(Modifier.height(5.dp))
                 Text(
-                    comp.name,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    "Avg ${fmtAvg(comp.avg)} · ${fmtGames(comp.games)} · MetaTFT",
-                    fontSize = 13.sp,
+                    "${fmtGames(comp.games)} · MetaTFT",
+                    fontSize = 12.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            comp.topCarry()?.let { carry ->
+                Spacer(Modifier.width(8.dp))
+                HexUnit(unitPath(carry.icon), carry.cost, 44.dp)
             }
         }
 
         DoubleUpSections(comp, onCopy)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(28.dp))
     }
 }
 
 /**
  * Detail body shared by the main-app detail, the overlay panel
- * detail and the expanded Double Up MiniBar: team code, boards
- * per level with traits, carry builds. Header/scroll belong to
- * the host surface, which differ per window.
+ * detail and the expanded Double Up MiniBar, in the guide
+ * detail's order and components: Team Code, Final Board (the
+ * level-8 board), the other level boards, Traits, Carry Items.
+ * No Augments card — MetaTFT clusters carry no augment data.
+ * [compact] mirrors the guide MiniBar's smaller scale.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DoubleUpSections(comp: DuComp, onCopy: (String) -> Unit) {
-    comp.teamcode?.let { code ->
-        Spacer(Modifier.height(14.dp))
-        Button(onClick = { onCopy(code) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Copy team code (level 8 board)")
-        }
+internal fun DoubleUpSections(
+    comp: DuComp,
+    onCopy: (String) -> Unit,
+    compact: Boolean = false
+) {
+    val itemsByUnit = remember(comp) {
+        comp.builds.associate { it.name to it.items }
     }
+    fun entries(board: DuBoard): List<UnitEntry> =
+        board.units.map { unit ->
+            UnitEntry(
+                unit.name, unit.icon,
+                itemsByUnit[unit.name].orEmpty(), unit.cost
+            )
+        }
 
-    comp.boards.forEach { board ->
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Level ${board.level} board",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Text(
-            "Avg ${fmtAvg(board.avg)} · ${fmtGames(board.games)}",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(8.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            board.units.forEach { unit ->
-                UnitTile(
-                    UnitEntry(unit.name, unit.icon, emptyList(), unit.cost),
-                    size = 54.dp
+    // Team code, guide style: gold header + Copy pill right.
+    comp.teamcode?.let { code ->
+        Spacer(Modifier.height(if (compact) 0.dp else 14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Team Code", fontSize = if (compact) 14.sp else 15.sp,
+                fontWeight = FontWeight.Bold, color = LocalAccentGold.current,
+                modifier = Modifier.weight(1f)
+            )
+            PillButton(onClick = { onCopy(code) }) {
+                Icon(AppIcons.Copy, null, Modifier.size(if (compact) 14.dp else 15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Copy", fontSize = if (compact) 12.5.sp else 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
-        if (board.traits.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                board.traits.forEach { (api, name, count) ->
-                    TraitChip(api, name, count)
-                }
-            }
+    }
+
+    val tileSize = if (compact) 52.dp else 58.dp
+    val final = comp.finalBoard
+    if (final != null && final.units.isNotEmpty()) {
+        SectionTitle("Final Board")
+        Text(
+            "Level ${final.level} · Avg ${fmtAvg(final.avg)} · ${fmtGames(final.games)}",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        FlowTiles(entries(final), tileSize)
+    }
+    comp.boards.filter { it.level != final?.level }
+        .sortedBy { it.level }
+        .forEach { board ->
+            if (board.units.isEmpty()) return@forEach
+            SectionTitle("Level ${board.level} Board")
+            Text(
+                "Avg ${fmtAvg(board.avg)} · ${fmtGames(board.games)}",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            FlowTiles(entries(board), tileSize)
         }
+
+    // Traits of the final board, guide chips. Breakpoint level
+    // isn't in doubleup.json, so chips use the plain (level 0)
+    // border instead of faking an active highlight.
+    val traits = final?.traits.orEmpty()
+    if (traits.isNotEmpty()) {
+        SectionTitle("Traits")
+        TraitChips(traits.map { (api, name, count) ->
+            TraitEntry(api, name, count, 0)
+        })
     }
 
     if (comp.builds.isNotEmpty()) {
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Carry builds",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(Modifier.height(8.dp))
+        SectionTitle("Carry Items")
         comp.builds.forEach { build ->
             Row(
                 Modifier.fillMaxWidth()
@@ -532,9 +565,9 @@ internal fun DoubleUpMiniBar(
             Column(
                 Modifier.fillMaxWidth().weight(1f)
                     .verticalScroll(miniScrollState)
-                    .padding(top = 4.dp)
+                    .padding(top = 8.dp)
             ) {
-                DoubleUpSections(comp, onCopy)
+                DoubleUpSections(comp, onCopy, compact = true)
                 Spacer(Modifier.height(16.dp))
             }
         }
