@@ -92,13 +92,28 @@ def main():
 
     def board_entry(board):
         units = [a for a in board['units_list'].split('&') if a]
+        # MetaTFT's traits_list names the board's ACTIVE traits,
+        # but its numeric suffix is the breakpoint tier reached
+        # (DA_Mosher19_1 = Slayer tier 1), not the unit count —
+        # publishing it showed "Slayer 3" for a 6-Slayer board
+        # (user-spotted 2026-12-20). Keep MetaTFT's active set
+        # (it already excludes inactive traits and role
+        # pseudo-traits like Attack Fighter) and count units
+        # from Academy trait contributions instead; unique
+        # traits naturally count 1.
+        counts = {}
+        for api in units:
+            for trait_api, n in ((champs.get(api) or {})
+                                 .get('traitContributions') or {}).items():
+                counts[trait_api] = counts.get(trait_api, 0) + n
         traits = []
         for raw in (board.get('traits_list') or '').split('&'):
             if not raw:
                 continue
-            api, _, count = raw.rpartition('_')
-            if api in trait_names and count.isdigit():
-                traits.append([api, trait_names[api], int(count)])
+            api, _, tier = raw.rpartition('_')
+            if api in trait_names and tier.isdigit() \
+                    and counts.get(api):
+                traits.append([api, trait_names[api], counts[api]])
         traits.sort(key=lambda e: (-e[2], e[1]))
         return {
             'units': [unit_entry(a) for a in units],
