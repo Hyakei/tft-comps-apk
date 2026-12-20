@@ -424,7 +424,7 @@ internal fun OverlayContent(
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    DoubleUpDetail(comp, onCopy, scrollState = duDetailScrollState)
+                    DoubleUpDetail(comp, onCopy, stats = stats, overlay = true, scrollState = duDetailScrollState)
                 }
             }
         }

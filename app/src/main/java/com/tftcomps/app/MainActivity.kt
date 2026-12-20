@@ -475,7 +475,7 @@ class MainActivity : ComponentActivity() {
                     }
                     dest == 3 && doubleUp != null -> {
                         BackHandler { dest = 0 }
-                        doubleUp?.let { DoubleUpScreen(it) { code -> copyCode(code) } }
+                        doubleUp?.let { DoubleUpScreen(it, stats = stats) { code -> copyCode(code) } }
                     }
                     showSettings -> {
                         BackHandler { showSettings = false }

@@ -5,8 +5,11 @@ import com.tftcomps.app.ui.guide.FlowTiles
 import com.tftcomps.app.ui.guide.PillButton
 import com.tftcomps.app.ui.guide.SectionTitle
 import com.tftcomps.app.ui.guide.TraitChips
+import com.tftcomps.app.ui.stats.ItemStatsSheet
+import com.tftcomps.app.ui.stats.UnitStatsSheet
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,12 +80,12 @@ private fun DuComp.topCarry(): DuUnit? {
  * play style, and the header names the source.
  */
 @Composable
-fun DoubleUpScreen(data: DoubleUpData, onCopy: (String) -> Unit) {
+fun DoubleUpScreen(data: DoubleUpData, stats: StatsData? = null, onCopy: (String) -> Unit) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = data.comps.firstOrNull { it.id == selectedId }
     if (selected != null) {
         BackHandler { selectedId = null }
-        DoubleUpDetail(selected, onCopy)
+        DoubleUpDetail(selected, onCopy, stats = stats)
         return
     }
     LazyColumn(
@@ -275,10 +278,28 @@ internal fun DoubleUpRow(
 internal fun DoubleUpDetail(
     comp: DuComp,
     onCopy: (String) -> Unit,
+    stats: StatsData? = null,
+    overlay: Boolean = false,
     // Hoisted by the overlay panel so detail scroll survives
     // dock/reopen like the guide's; main app uses the default.
     scrollState: ScrollState = remember(comp.id) { ScrollState(0) }
 ) {
+    var drawerUnit by remember(comp.id) { mutableStateOf<UnitEntry?>(null) }
+    var itemSheet by remember(comp.id) { mutableStateOf<ItemStat?>(null) }
+    val openUnit: (UnitEntry) -> Unit = { u ->
+        if (stats?.units?.containsKey(u.icon) == true) drawerUnit = u
+    }
+    val openItem: (String) -> Unit = { api ->
+        stats?.items?.firstOrNull { it.api == api }?.let { itemSheet = it }
+    }
+    // Back closes an open sheet first (main app only; the overlay
+    // window has no back dispatcher), like the guide.
+    if (LocalOnBackPressedDispatcherOwner.current != null) {
+        BackHandler(enabled = itemSheet != null || drawerUnit != null) {
+            if (itemSheet != null) itemSheet = null else drawerUnit = null
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
@@ -306,8 +327,41 @@ internal fun DoubleUpDetail(
             }
         }
 
-        DoubleUpSections(comp, onCopy)
+        DoubleUpSections(comp, onCopy, onUnit = openUnit, onItem = openItem)
         Spacer(Modifier.height(28.dp))
+    }
+    DoubleUpSheets(
+        stats, overlay, drawerUnit, itemSheet,
+        onCloseUnit = { drawerUnit = null },
+        onCloseItem = { itemSheet = null },
+        onOpenUnit = { entry -> itemSheet = null; drawerUnit = entry }
+    )
+    }
+}
+
+/** Unit/item stats sheets over a Double Up detail, identical to
+ *  the guide's: lookup by icon filename, nothing shown when stats
+ *  are unavailable or the unit is unknown. */
+@Composable
+private fun DoubleUpSheets(
+    stats: StatsData?,
+    overlay: Boolean,
+    drawerUnit: UnitEntry?,
+    itemSheet: ItemStat?,
+    onCloseUnit: () -> Unit,
+    onCloseItem: () -> Unit,
+    onOpenUnit: (UnitEntry) -> Unit
+) {
+    val duStats = if (drawerUnit != null) stats?.units?.get(drawerUnit.icon) else null
+    if (drawerUnit != null && duStats != null && stats != null) {
+        UnitStatsSheet(drawerUnit, duStats, stats.patch, overlay = overlay) {
+            onCloseUnit()
+        }
+    }
+    if (itemSheet != null && stats != null) {
+        ItemStatsSheet(
+            itemSheet, stats, onClose = onCloseItem, overlay = overlay
+        ) { entry, _ -> onOpenUnit(entry) }
     }
 }
 
@@ -323,7 +377,9 @@ internal fun DoubleUpDetail(
 internal fun DoubleUpSections(
     comp: DuComp,
     onCopy: (String) -> Unit,
-    compact: Boolean = false
+    compact: Boolean = false,
+    onUnit: ((UnitEntry) -> Unit)? = null,
+    onItem: ((String) -> Unit)? = null
 ) {
     val itemsByUnit = remember(comp) {
         comp.builds.associate { it.name to it.items }
@@ -366,7 +422,7 @@ internal fun DoubleUpSections(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        FlowTiles(entries(final), tileSize)
+        FlowTiles(entries(final), tileSize, onUnit = onUnit)
     }
     comp.boards.filter { it.level != final?.level }
         .sortedBy { it.level }
@@ -379,7 +435,7 @@ internal fun DoubleUpSections(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            FlowTiles(entries(board), tileSize)
+            FlowTiles(entries(board), tileSize, onUnit = onUnit)
         }
 
     // Traits of the final board, guide chips. Breakpoint level
@@ -413,6 +469,18 @@ internal fun DoubleUpSections(
                             MaterialTheme.colorScheme.outline,
                             CircleShape
                         )
+                        .then(
+                            if (onUnit != null) Modifier.clickable {
+                                onUnit(
+                                    UnitEntry(
+                                        build.name, build.icon, build.items,
+                                        comp.finalBoard?.units
+                                            ?.firstOrNull { it.name == build.name }
+                                            ?.cost ?: 0
+                                    )
+                                )
+                            } else Modifier
+                        )
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -433,6 +501,11 @@ internal fun DoubleUpSections(
                         AssetImage(
                             itemPath(api),
                             Modifier.size(34.dp).clip(CircleShape)
+                                .then(
+                                    if (onItem != null)
+                                        Modifier.clickable { onItem(api) }
+                                    else Modifier
+                                )
                         )
                     }
                 }
@@ -458,7 +531,8 @@ internal fun DoubleUpMiniBar(
     onCopy: (String) -> Unit,
     onList: () -> Unit,
     onDock: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    stats: StatsData? = null
 ) {
     // Same hoisting as the guide MiniBar: survives collapse, and
     // the service's saved value seeds it across dock/reopen. The
@@ -468,6 +542,15 @@ internal fun DoubleUpMiniBar(
         snapshotFlow { miniScrollState.value }
             .collect { v -> onScrollChanged("du:" + comp.id, v) }
     }
+    var drawerUnit by remember(comp.id) { mutableStateOf<UnitEntry?>(null) }
+    var itemSheet by remember(comp.id) { mutableStateOf<ItemStat?>(null) }
+    val openUnit: (UnitEntry) -> Unit = { u ->
+        if (stats?.units?.containsKey(u.icon) == true) drawerUnit = u
+    }
+    val openItem: (String) -> Unit = { api ->
+        stats?.items?.firstOrNull { it.api == api }?.let { itemSheet = it }
+    }
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 10.dp, vertical = 7.dp)
@@ -567,9 +650,16 @@ internal fun DoubleUpMiniBar(
                     .verticalScroll(miniScrollState)
                     .padding(top = 8.dp)
             ) {
-                DoubleUpSections(comp, onCopy, compact = true)
+                DoubleUpSections(comp, onCopy, compact = true, onUnit = openUnit, onItem = openItem)
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+    DoubleUpSheets(
+        stats, overlay = true, drawerUnit, itemSheet,
+        onCloseUnit = { drawerUnit = null },
+        onCloseItem = { itemSheet = null },
+        onOpenUnit = { entry -> itemSheet = null; drawerUnit = entry }
+    )
     }
 }

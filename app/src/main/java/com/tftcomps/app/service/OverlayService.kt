@@ -1026,7 +1026,8 @@ class OverlayService : Service() {
                         onCopy = { copyFromOverlay(it) },
                         onList = { backToList() },
                         onDock = { dock() },
-                        onStop = { stopSelf() }
+                        onStop = { stopSelf() },
+                        stats = loadedStats
                     )
                 } else if (d != null && cur != null) {
                     MiniBar(
