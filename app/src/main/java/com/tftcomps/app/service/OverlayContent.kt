@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
@@ -459,11 +458,9 @@ internal fun OverlayContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         item { Spacer(Modifier.height(44.dp)) }
-                        items(du.comps, key = { it.id }) { comp ->
-                            DoubleUpRow(comp) {
-                                duDetailId = comp.id
-                                onDuDetailChanged(comp.id)
-                            }
+                        doubleUpTierItems(du.comps, overlay = true) { comp ->
+                            duDetailId = comp.id
+                            onDuDetailChanged(comp.id)
                         }
                         item { Spacer(Modifier.height(12.dp)) }
                     }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
@@ -59,8 +60,8 @@ private fun fmtGames(games: Int): String =
 
 /**
  * Double Up menu: MetaTFT clustered comps, not Academy guides, so
- * rows lead with avg placement/games instead of play style, and
- * the header names the source. Detail state is local (no
+ * rows mirror the Comps cards with an AVG chip instead of play
+ * style, and the header names the source. Detail state is local (no
  * favorites/recents/overlay): this dataset is reference-only.
  */
 @Composable
@@ -93,54 +94,136 @@ fun DoubleUpScreen(data: DoubleUpData, onCopy: (String) -> Unit) {
                 )
             }
         }
-        // Already sorted by avg in the sync; tier badge carries
-        // the grouping, a separate header per tier would push
-        // the single S comp's row below a mostly-empty section.
-        items(data.comps, key = { it.id }) { comp ->
-            DoubleUpRow(comp) { selectedId = comp.id }
+        doubleUpTierItems(data.comps, overlay = false) { comp ->
+            selectedId = comp.id
         }
         item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
+/**
+ * Tier sections + rows shared by the main-app tab and the overlay
+ * panel, mirroring the Comps list: a tier header per non-empty
+ * tier, then comp cards in avg order (the sync pre-sorts).
+ */
+internal fun LazyListScope.doubleUpTierItems(
+    comps: List<DuComp>,
+    overlay: Boolean,
+    onOpen: (DuComp) -> Unit
+) {
+    val tiers = listOf("S", "A", "B", "C") +
+        comps.map { it.tier }.distinct().filter { it !in listOf("S", "A", "B", "C") }
+    for (tier in tiers) {
+        val shown = comps.filter { it.tier == tier }
+        if (shown.isEmpty()) continue
+        item(key = "du-h-$tier", contentType = "du-tier-header") {
+            Row(
+                Modifier.fillMaxWidth()
+                    .padding(top = if (overlay) 10.dp else 16.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TierBadge(tier, if (overlay) 24.dp else 30.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "$tier Tier",
+                    fontSize = if (overlay) 13.sp else 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${shown.size} comp${if (shown.size == 1) "" else "s"}",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        items(shown, key = { "du-${it.id}" }, contentType = { "du-comp" }) { comp ->
+            DoubleUpRow(comp, overlay) { onOpen(comp) }
+        }
+    }
+}
+
 @Composable
-internal fun DoubleUpRow(comp: DuComp, onClick: () -> Unit) {
+private fun AvgChip(avg: Double) {
+    Box(
+        Modifier.background(
+            MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50)
+        ).padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(
+            "AVG ${fmtAvg(avg)}", fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1
+        )
+    }
+}
+
+/**
+ * Row styled after the Comps list cards: tier-outlined card, name
+ * with an AVG chip where Comps shows its play-style chip, active
+ * traits as the subtitle, and the final board in weight-spaced
+ * slots so every unit fits the card (fixed-size hexes clipped the
+ * 8th unit in the narrower overlay panel).
+ */
+@Composable
+internal fun DoubleUpRow(comp: DuComp, overlay: Boolean = false, onClick: () -> Unit) {
+    val tierColor = TIER_COLORS[comp.tier] ?: Color.Gray
+    val board = comp.finalBoard
     Column(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, tierColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
             .clickable { onClick() }
-            .padding(12.dp)
+            .padding(horizontal = 12.dp, vertical = if (overlay) 10.dp else 12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TierBadge(comp.tier, 36.dp)
-            Spacer(Modifier.width(10.dp))
             Text(
                 comp.name,
-                fontSize = 17.sp,
+                fontSize = if (overlay) 13.5.sp else 16.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                fmtAvg(comp.avg),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = LocalAccentGold.current
-            )
             Spacer(Modifier.width(8.dp))
-            Text(
-                fmtGames(comp.games),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            AvgChip(comp.avg)
         }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            comp.finalBoard?.units?.forEach { unit ->
-                HexUnit(unitPath(unit.icon), unit.cost, 38.dp)
+        // Subtitle: top active traits (strongest first in the data),
+        // games kept at the end so the sample size stays visible.
+        val traits = board?.traits.orEmpty().take(3)
+            .joinToString(" · ") { (_, name, count) -> "$name $count" }
+        Text(
+            if (traits.isEmpty()) fmtGames(comp.games)
+            else "$traits · ${fmtGames(comp.games)}",
+            fontSize = if (overlay) 11.sp else 12.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp)
+        )
+        if (board != null && board.units.isNotEmpty()) {
+            val itemsByUnit = remember(comp) {
+                comp.builds.associate { it.name to it.items }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                board.units.forEach { unit ->
+                    Box(
+                        Modifier.weight(1f),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        UnitTile(
+                            UnitEntry(
+                                unit.name, unit.icon,
+                                itemsByUnit[unit.name].orEmpty(), unit.cost
+                            ),
+                            size = if (overlay) 26.dp else 30.dp,
+                            showName = false
+                        )
+                    }
+                }
             }
         }
     }
