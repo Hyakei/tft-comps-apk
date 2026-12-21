@@ -101,8 +101,14 @@ def main():
         # pseudo-traits like Attack Fighter) and count units
         # from Academy trait contributions instead; unique
         # traits naturally count 1.
+        # MetaTFT boards occasionally list a unit twice (cluster
+        # 431002 level 8: Amumu/Draven/Kai'Sa x2, verified in the
+        # raw payload 2026-12-21 — it is their most-played board,
+        # so the board stays as source). Derivatives must not
+        # double-count: trait counts are per UNIQUE unit, or
+        # Trickshot reads 6 instead of 4.
         counts = {}
-        for api in units:
+        for api in dict.fromkeys(units):
             for trait_api, n in ((champs.get(api) or {})
                                  .get('traitContributions') or {}).items():
                 counts[trait_api] = counts.get(trait_api, 0) + n
@@ -224,8 +230,13 @@ def main():
             # hexIndex only exists for known champions; an unknown
             # unit would produce a short code the game rejects, so
             # publish no code rather than a wrong one.
+            # Dedupe duplicate board units (see board_entry):
+            # encoding a unit twice makes a code the game
+            # misreads; unique units in board order, padded
+            # to 10 slots by team_code as usual.
             'teamcode': team_code(
-                champs[a].get('hexIndex') or '' for a in final_units)
+                champs[a].get('hexIndex') or ''
+                for a in dict.fromkeys(final_units))
             if all(a in champs for a in final_units) else None,
         })
 
