@@ -82,7 +82,7 @@ object Prefs {
         return cur
     }
 
-    /** Recently opened comp slugs, most recent first, capped at 3. */
+    /** Recently opened comp slugs, most recent first, capped at 2. */
     fun recents(ctx: Context): List<String> = try {
         sp(ctx).getString(RECENT_COMPS, null)
             ?.split(',')?.filter { SLUG_RE.matches(it) } ?: emptyList()
@@ -92,7 +92,7 @@ object Prefs {
 
     fun recordRecent(ctx: Context, slug: String): List<String> {
         if (!SLUG_RE.matches(slug)) return recents(ctx)
-        val next = (listOf(slug) + recents(ctx).filter { it != slug }).take(3)
+        val next = (listOf(slug) + recents(ctx).filter { it != slug }).take(2)
         sp(ctx).edit().putString(RECENT_COMPS, next.joinToString(",")).apply()
         return next
     }
