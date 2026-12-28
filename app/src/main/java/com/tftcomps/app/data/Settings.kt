@@ -85,7 +85,7 @@ object Prefs {
     /** Recently opened comp slugs, most recent first, capped at 2. */
     fun recents(ctx: Context): List<String> = try {
         sp(ctx).getString(RECENT_COMPS, null)
-            ?.split(',')?.filter { SLUG_RE.matches(it) } ?: emptyList()
+            ?.split(',')?.filter { SLUG_RE.matches(it) }?.take(2) ?: emptyList()
     } catch (e: ClassCastException) {
         emptyList()
     }
