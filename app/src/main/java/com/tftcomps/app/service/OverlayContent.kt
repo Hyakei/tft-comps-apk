@@ -392,7 +392,7 @@ internal fun OverlayContent(
                     // Pin to MiniBar, mirroring how closing a
                     // guide lands on the MiniBar.
                     Box(
-                        Modifier.clip(RoundedCornerShape(50))
+                        Modifier.height(38.dp).clip(RoundedCornerShape(50))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { onSelectDoubleUp(comp) }
                             .padding(horizontal = 12.dp, vertical = 7.dp)
@@ -463,7 +463,7 @@ internal fun OverlayContent(
                             .padding(horizontal = 10.dp),
                         state = duListState
                     ) {
-                        item { Spacer(Modifier.height(44.dp)) }
+                        item { Spacer(Modifier.height(52.dp)) }
                         doubleUpTierItems(du.comps, overlay = true) { comp ->
                             duDetailId = comp.id
                             onDuDetailChanged(comp.id)
@@ -488,7 +488,7 @@ internal fun OverlayContent(
                     },
                     onOpenExternal = { slug -> onOpenExternal(slug) },
                     overlay = true,
-                    topContentPadding = 48.dp,
+                    topContentPadding = 56.dp,
                     listState = overlayListState,
                     compact = Prefs.compactMode(context),
                     favorites = favorites,
@@ -510,7 +510,12 @@ internal fun OverlayContent(
                     .forEach { (id, label) ->
                         val active = tab == id
                         Box(
-                            Modifier.clip(RoundedCornerShape(50))
+                            // Fixed height: with a large system font
+                            // scale the tab text grew the bar past the
+                            // search row's top padding and the pill
+                            // overlapped the tabs (device screenshot).
+                            Modifier.height(38.dp)
+                                .clip(RoundedCornerShape(50))
                                 .background(
                                     if (active) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceVariant
@@ -519,7 +524,8 @@ internal fun OverlayContent(
                                     tab = id
                                     onTabChanged(id)
                                 }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 label, fontSize = 13.sp,
