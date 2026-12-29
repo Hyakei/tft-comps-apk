@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +31,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
@@ -40,8 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -64,11 +64,13 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -399,7 +401,7 @@ fun XBadge(letter: String) {
 @Composable
 fun UnlockBadge(count: Int) {
     Row(
-        Modifier.height(24.dp).background(Color(0xFF3A2C14), CircleShape)
+        Modifier.background(Color(0xFF3A2C14), CircleShape)
             .border(1.dp, Color(0xFF8A6D1F), CircleShape)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -413,7 +415,7 @@ fun UnlockBadge(count: Int) {
 @Composable
 private fun PinnedHeader(title: String, count: Int, overlay: Boolean, favorite: Boolean) {
     Row(
-        Modifier.fillMaxWidth().padding(top = if (overlay) 6.dp else 16.dp, bottom = if (overlay) 6.dp else 8.dp),
+        Modifier.fillMaxWidth().padding(top = if (overlay) 10.dp else 16.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (favorite) {
@@ -607,7 +609,14 @@ fun CompList(
                 .thenBy { it.first.name }
         ).map { it.first }
     }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            // Overlay window has a fixed height and ADJUST_RESIZE does
+            // not shrink it above the IME (landscape keyboard covered
+            // the results); pad the content by the IME inset instead.
+            // Main app already resizes, so no padding there.
+            .then(if (overlay) Modifier.imePadding() else Modifier)
+    ) {
         if (header != null) header()
         run {
             Row(
@@ -620,27 +629,43 @@ fun CompList(
                         bottom = 2.dp
                     )
                     .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Search, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextField(
+                Icon(Icons.Filled.Search, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(8.dp))
+                // BasicTextField, not Material3 TextField: the latter
+                // carries ~16dp of internal vertical padding, so any
+                // height under ~56dp clips the text/placeholder to a
+                // sliver (the 42dp polish build). Here the 48dp row
+                // is all usable text height.
+                BasicTextField(
                     value = query,
                     onValueChange = onQuery,
-                    placeholder = { Text("Search comp, unit, trait…", fontSize = 13.5.sp) },
                     singleLine = true,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
+                    textStyle = TextStyle(
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
                     ),
-                    modifier = Modifier.weight(1f).height(42.dp)
-                        .onFocusChanged { onSearchFocusChange(it.isFocused) }
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.weight(1f).height(48.dp)
+                        .onFocusChanged { onSearchFocusChange(it.isFocused) },
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    "Search comp, unit, trait…",
+                                    fontSize = 14.sp, maxLines = 1,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            inner()
+                        }
+                    }
                 )
                 if (query.isNotEmpty()) {
                     Box(
-                        Modifier.size(36.dp).clip(CircleShape)
+                        Modifier.size(40.dp).clip(CircleShape)
                             .clickable { onQuery("") },
                         contentAlignment = Alignment.Center
                     ) {
@@ -663,7 +688,7 @@ fun CompList(
             modifier = Modifier.weight(1f)
                 .padding(horizontal = if (overlay) 10.dp else 14.dp),
             // Overlay search row already cleared the tab bar above.
-            contentPadding = PaddingValues(top = if (overlay) 6.dp else topContentPadding)
+            contentPadding = PaddingValues(top = if (overlay) 8.dp else topContentPadding)
         ) {
             if (!anyShown) {
                 item(key = "empty", contentType = "empty") {
@@ -727,13 +752,13 @@ fun CompList(
                         Modifier.fillMaxWidth()
                             .then(
                                 if (overlay) {
-                                    Modifier.clip(RoundedCornerShape(14.dp))
+                                    Modifier.clip(RoundedCornerShape(16.dp))
                                         .background(MaterialTheme.colorScheme.surfaceContainer)
                                         .border(
                                             1.dp,
                                             (TIER_COLORS[entry.tier] ?: Color.Gray)
                                                 .copy(alpha = 0.55f),
-                                            RoundedCornerShape(14.dp)
+                                            RoundedCornerShape(16.dp)
                                         )
                                 } else Modifier
                             )
@@ -771,7 +796,7 @@ fun CompList(
                 if (shown.isEmpty()) continue
                 item(key = "h-$tier", contentType = "tier-header") {
                     Row(
-                        Modifier.fillMaxWidth().padding(top = if (overlay) 6.dp else 16.dp, bottom = if (overlay) 6.dp else 8.dp),
+                        Modifier.fillMaxWidth().padding(top = if (overlay) 10.dp else 16.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TierBadge(tier, if (overlay) 24.dp else 30.dp)
@@ -810,11 +835,10 @@ fun CompList(
 @Composable
 fun PlayChip(play: String) {
     Box(
-        Modifier.height(24.dp).background(
+        Modifier.background(
             MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50)
         )
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 7.dp, vertical = 2.dp)
     ) {
         Text(
             play.uppercase(), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
@@ -847,9 +871,9 @@ private fun CompRow(
         Modifier.fillMaxWidth()
             .then(
                 if (overlay) {
-                    Modifier.clip(RoundedCornerShape(14.dp))
+                    Modifier.clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .border(1.dp, tierColor.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                        .border(1.dp, tierColor.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                 } else {
                     // Minimalist main list: no card fill, no tier border.
                     Modifier
@@ -859,7 +883,7 @@ private fun CompRow(
             .padding(
                 horizontal = if (overlay) 12.dp else 2.dp,
                 vertical = when {
-                    pinned -> 10.dp
+                    pinned -> 8.dp
                     compact && overlay -> 7.dp
                     compact -> 8.dp
                     overlay -> 10.dp
@@ -893,7 +917,7 @@ private fun CompRow(
                     // tier headers below) — otherwise a favorite/recent
                     // comp shows no tier at all.
                     if (pinned) {
-                        TierBadge(tier, if (overlay) 24.dp else 26.dp)
+                        TierBadge(tier, if (overlay) 22.dp else 26.dp)
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(
@@ -916,7 +940,7 @@ private fun CompRow(
                     }
                     Spacer(Modifier.width(2.dp))
                     Box(
-                        Modifier.size(if (overlay) 36.dp else 48.dp).clip(CircleShape)
+                        Modifier.size(48.dp).clip(CircleShape)
                             .clickable { onToggleFavorite() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -961,11 +985,11 @@ private fun CompRow(
                 // sparse at small sizes and their item fans render as
                 // clutter on 20–22dp hexes, so both are dropped here.
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     guide.board.forEach { e ->
-                        HexUnit(unitPath(e.icon), e.cost, 22.dp)
+                        HexUnit(unitPath(e.icon), e.cost, 20.dp)
                     }
                 }
             } else {
@@ -1041,7 +1065,7 @@ private fun PlainRow(
         Modifier.fillMaxWidth()
             .then(
                 if (overlay) {
-                    Modifier.clip(RoundedCornerShape(14.dp))
+                    Modifier.clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surface)
                 } else {
                     Modifier
@@ -1056,7 +1080,7 @@ private fun PlainRow(
     ) {
         Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Box(
-            Modifier.size(if (overlay) 36.dp else 48.dp).clip(CircleShape)
+            Modifier.size(48.dp).clip(CircleShape)
                 .clickable { onToggleFavorite() },
             contentAlignment = Alignment.Center
         ) {
