@@ -100,13 +100,20 @@ internal fun OverlayContent(
     initialDuListOffset: Int = 0,
     onDuListScrollChanged: (Int, Int) -> Unit = { _, _ -> },
     initialDuDetailScroll: Int = 0,
-    onDuDetailScrollChanged: (String?, Int) -> Unit = { _, _ -> }
+    onDuDetailScrollChanged: (String?, Int) -> Unit = { _, _ -> },
+    // Search keyboard: the panel window is FLAG_NOT_FOCUSABLE so it
+    // never steals focus from the game; the service drops that flag
+    // only while the search field is focused, so the IME can show.
+    onSearchFocusChange: (Boolean) -> Unit = {}
 ) {
     var data by remember { mutableStateOf(initialData) }
     var stats by remember { mutableStateOf(initialStats) }
     var augmentData by remember { mutableStateOf(initialAugments) }
     var doubleUp by remember { mutableStateOf(initialDoubleUp) }
     var tab by remember { mutableStateOf(initialTab) }
+    // Panel-local: a fresh composition on reopen starts empty, so
+    // the query resets whenever the panel closes/docks.
+    var query by remember { mutableStateOf("") }
     var duDetailId by remember { mutableStateOf(initialDuDetailId) }
     var loadFailed by remember { mutableStateOf(false) }
     var favorites by remember { mutableStateOf(Prefs.favorites(context)) }
@@ -466,7 +473,15 @@ internal fun OverlayContent(
                 }
             } else {
                 CompList(
-                    d, "", {},
+                    d, query,
+                    onQuery = { newQuery ->
+                        if (newQuery != query) {
+                            query = newQuery
+                            // Filter change restarts at the top, same
+                            // as the main app.
+                            scope.launch { overlayListState.scrollToItem(0) }
+                        }
+                    },
                     onOpen = { n, t, s ->
                         recents = Prefs.recordRecent(context, s)
                         onSelectComp(Triple(n, t, s))
@@ -482,7 +497,8 @@ internal fun OverlayContent(
                         favorites = Prefs.toggleFavorite(context, slug)
                     },
                     showFavorites = Prefs.showFavorites(context),
-                    showRecents = Prefs.showRecents(context)
+                    showRecents = Prefs.showRecents(context),
+                    onSearchFocusChange = onSearchFocusChange
                 )
             }
             Row(

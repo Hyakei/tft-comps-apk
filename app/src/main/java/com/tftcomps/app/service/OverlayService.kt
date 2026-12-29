@@ -773,7 +773,31 @@ class OverlayService : Service() {
      *  WindowRecomposer is cancelled by removeView(), and reusing
      *  it revives a composition whose clicks and recompositions are
      *  dead). Everything worth keeping lives in the service fields. */
+    /** Search keyboard focus: the panel is FLAG_NOT_FOCUSABLE so it
+     *  never steals window focus from the game, but a non-focusable
+     *  window cannot show the IME. Drop the flag only while the
+     *  search field is focused; ADJUST_RESIZE shrinks the panel
+     *  above the keyboard instead of hiding results behind it. */
+    private fun setPanelSearchFocus(focused: Boolean) {
+        val pp = panelParams ?: return
+        pp.softInputMode =
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        pp.flags = if (focused) {
+            pp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            pp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        val root = panelRoot
+        if (panelShown && root != null) safeUpdateViewLayout(root, pp)
+    }
+
     private fun hidePanelWindow() {
+        // Never reopen focusable: a stale search focus must not let
+        // the panel steal focus from the game on the next show.
+        panelParams?.let { pp ->
+            pp.flags = pp.flags or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
         if (!panelShown) return
         switchToken++
         cancelPendingSwitch()
@@ -1375,6 +1399,9 @@ class OverlayService : Service() {
                         savedDuDetailScrollId = id
                         savedDuDetailScroll = v
                     },
+                    onSearchFocusChange = { focused ->
+                        setPanelSearchFocus(focused)
+                    },
                     onOpenExternal = { slug ->
                         try {
                             val i = Intent(
@@ -1485,6 +1512,8 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         )
         panelParams = pp
+        pp.softInputMode =
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         pp.gravity = Gravity.TOP or Gravity.START
         pp.x = dp(10)
         // Landscape (in-game): sit near the top so the panel clears

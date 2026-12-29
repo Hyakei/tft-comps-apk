@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.PlatformTextStyle
@@ -474,6 +475,68 @@ private fun CompEntryRow(
     }
 }
 
+
+// ---------- Universal search ----------
+
+// Punctuation-insensitive matching: "kaisa" finds Kai'Sa and
+// "ksante" finds K'Sante, case never matters.
+private fun normalizeSearch(text: String): String =
+    text.lowercase().filter { it.isLetterOrDigit() }
+
+/** One searchable comp: main tier rows plus public sub comps. */
+private data class SearchEntry(
+    val name: String,
+    val tier: String,
+    val slug: String,
+    val nameNorm: String,
+    val boardNorm: List<String>,
+    val traitNorm: List<String>
+)
+
+private fun searchEntries(data: CompData): List<SearchEntry> {
+    val seen = HashSet<String>()
+    val out = mutableListOf<SearchEntry>()
+    fun add(name: String, tier: String, slug: String) {
+        if (!seen.add(slug)) return
+        val guide = data.guides[slug]
+        out.add(
+            SearchEntry(
+                name, tier, slug,
+                normalizeSearch(name),
+                // Final Board only: flex/alt/level-up/unlock/early
+                // units are deliberately not searchable (user call).
+                guide?.board?.map { normalizeSearch(it.name) } ?: emptyList(),
+                // Active traits only (level > 0); a 1-count inactive
+                // trait would match half the tier list.
+                guide?.traits?.filter { it.level > 0 }
+                    ?.map { normalizeSearch(it.name) } ?: emptyList()
+            )
+        )
+    }
+    for ((tier, comps) in data.tiers) for ((name, slug) in comps) add(name, tier, slug)
+    // Public sub comps are searchable too. A family parent whose
+    // slug is the subs key and which holds no main tier row is the
+    // non-public/promoted-out variant (e.g. Foxtrot Ahri): it stays
+    // hidden, exactly as in the tier list.
+    for ((parent, variants) in data.subs) {
+        for ((name, tier, slug) in variants) {
+            if (slug == parent && slug !in seen) continue
+            add(name, tier, slug)
+        }
+    }
+    return out
+}
+
+/** Relevance rank for one token: name 0, board unit 1, trait 2. */
+private fun tokenRank(entry: SearchEntry, token: String): Int? = when {
+    entry.nameNorm.contains(token) -> 0
+    entry.boardNorm.any { it.contains(token) } -> 1
+    entry.traitNorm.any { it.contains(token) } -> 2
+    else -> null
+}
+
+private val TIER_ORDER = mapOf("S" to 0, "A" to 1, "B" to 2, "C" to 3, "X" to 4)
+
 // ---------- Comp list ----------
 
 @Composable
@@ -492,7 +555,8 @@ fun CompList(
     recents: List<String> = emptyList(),
     onToggleFavorite: (String) -> Unit = {},
     showFavorites: Boolean = true,
-    showRecents: Boolean = true
+    showRecents: Boolean = true,
+    onSearchFocusChange: (Boolean) -> Unit = {}
 ) {
     val q = query.trim().lowercase()
     // Pinned sections (favorites, then recents) shown above the tier
@@ -523,11 +587,38 @@ fun CompList(
             else bySlug[slug]?.let { Triple(it.first, it.second, slug) }
         }
     }
+    // Universal search: every whitespace-separated token must match
+    // the comp name, a Final Board unit, or an active trait (tokens
+    // may match different fields, so "ahri yuumi" works). Results
+    // are one flat list ranked by relevance, then tier.
+    val searchTokens = remember(query) {
+        query.split(Regex("\\s+")).map { normalizeSearch(it) }.filter { it.isNotEmpty() }
+    }
+    val entries = remember(data) { searchEntries(data) }
+    val searchResults = remember(entries, searchTokens) {
+        if (searchTokens.isEmpty()) emptyList()
+        else entries.mapNotNull { entry ->
+            val ranks = searchTokens.map { tokenRank(entry, it) }
+            if (ranks.any { it == null }) null
+            else entry to ranks.sumOf { it!! }
+        }.sortedWith(
+            compareBy<Pair<SearchEntry, Int>> { it.second }
+                .thenBy { TIER_ORDER[it.first.tier] ?: 99 }
+                .thenBy { it.first.name }
+        ).map { it.first }
+    }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (header != null) header()
-        if (!overlay) {
+        run {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp)
+                Modifier.fillMaxWidth()
+                    .padding(
+                        start = if (overlay) 10.dp else 14.dp,
+                        end = if (overlay) 10.dp else 14.dp,
+                        // Overlay: clear the overlaid tab/control bar.
+                        top = if (overlay) topContentPadding else 2.dp,
+                        bottom = 2.dp
+                    )
                     .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .padding(horizontal = 14.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -536,7 +627,7 @@ fun CompList(
                 TextField(
                     value = query,
                     onValueChange = onQuery,
-                    placeholder = { Text("Search a comp…", fontSize = 14.sp) },
+                    placeholder = { Text("Search comp, unit, trait…", fontSize = 14.sp) },
                     singleLine = true,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
@@ -545,6 +636,7 @@ fun CompList(
                         unfocusedIndicatorColor = Color.Transparent
                     ),
                     modifier = Modifier.weight(1f).height(52.dp)
+                        .onFocusChanged { onSearchFocusChange(it.isFocused) }
                 )
                 if (query.isNotEmpty()) {
                     Box(
@@ -561,9 +653,7 @@ fun CompList(
                 }
             }
         }
-        val anyShown = data.tiers.any { (_, comps) ->
-            q.isEmpty() || comps.any { it.first.lowercase().contains(q) }
-        }
+        val anyShown = q.isEmpty() || searchResults.isNotEmpty()
         LazyColumn(
             state = listState,
             // weight, not fillMaxSize: inside this Column the list must
@@ -572,7 +662,8 @@ fun CompList(
             // (which threw the bottom navigation bar to the top).
             modifier = Modifier.weight(1f)
                 .padding(horizontal = if (overlay) 10.dp else 14.dp),
-            contentPadding = PaddingValues(top = topContentPadding)
+            // Overlay search row already cleared the tab bar above.
+            contentPadding = PaddingValues(top = if (overlay) 8.dp else topContentPadding)
         ) {
             if (!anyShown) {
                 item(key = "empty", contentType = "empty") {
@@ -624,8 +715,59 @@ fun CompList(
                     )
                 }
             }
-            for ((tier, comps) in data.tiers) {
-                val shown = if (q.isEmpty()) comps else comps.filter { it.first.lowercase().contains(q) }
+            if (q.isNotEmpty()) {
+                // Flat result list: tier badge + comp name only, no
+                // group headers, hints, board strip, or labels.
+                itemsIndexed(
+                    searchResults,
+                    key = { _, it -> "s-${it.slug}" },
+                    contentType = { _, _ -> "search-result" }
+                ) { index, entry ->
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .then(
+                                if (overlay) {
+                                    Modifier.clip(RoundedCornerShape(16.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                        .border(
+                                            1.dp,
+                                            (TIER_COLORS[entry.tier] ?: Color.Gray)
+                                                .copy(alpha = 0.55f),
+                                            RoundedCornerShape(16.dp)
+                                        )
+                                } else Modifier
+                            )
+                            .clickable { onOpen(entry.name, entry.tier, entry.slug) }
+                            .padding(
+                                horizontal = if (overlay) 12.dp else 2.dp,
+                                vertical = if (overlay) 10.dp else 12.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TierBadge(entry.tier, if (overlay) 24.dp else 26.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            entry.name,
+                            fontSize = if (overlay) 13.5.sp else 16.5.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (overlay) {
+                        Spacer(Modifier.height(8.dp))
+                    } else if (index < searchResults.lastIndex) {
+                        Box(
+                            Modifier.fillMaxWidth().height(1.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                )
+                        )
+                    }
+                }
+            }
+            for ((tier, comps) in if (q.isEmpty()) data.tiers else emptyList()) {
+                val shown = comps
                 if (shown.isEmpty()) continue
                 item(key = "h-$tier", contentType = "tier-header") {
                     Row(
